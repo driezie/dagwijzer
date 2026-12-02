@@ -126,15 +126,11 @@
   .wdag .pijl { font-size: 5vmin; color: var(--zacht); margin-left: 2vmin; }
   .lijst .wdag.vandaag { background: var(--accent); }
   .lijst .wdag.vandaag .wnaam, .lijst .wdag.vandaag .wdatum, .lijst .wdag.vandaag .pijl { color: var(--op-accent, #fff); }
-  /* Terug naar de week: een duidelijke, volle knop die altijd bovenaan blijft staan */
-  .terug { display: block; width: 100%; font: 700 4.2vmin var(--font); padding: 1.8vmin 3vmin; border-radius: 99px; border: 0;
-    background: var(--accent); color: var(--op-accent, #fff); margin: .4vmin 0 1.4vmin; cursor: pointer; text-align: left; }
-  .terug:active { transform: scale(.98); }
   /* Vast stuk onder de kop: de terugknop en wat de hele dag duurt, scrollt niet mee */
   .vast { flex: none; padding: 0 .6vmin; }
   .vast:empty { display: none; }
   .vast .rij.heledag { background: var(--accent); color: var(--op-accent, #fff); margin: 1vmin 0 0; padding-top: 1.4vmin; padding-bottom: 1.4vmin;
-    grid-template-columns: auto 7vmin 1fr; }
+    grid-template-columns: auto 1fr; }
   .vast .rij.heledag .tijd { color: var(--op-accent, #fff); white-space: nowrap; font-size: 3.6vmin; }
   .vast .rij.heledag > :last-child:empty { display: none; }
   body[data-dagdeel="nacht"] .vast { display: none; }
@@ -472,9 +468,10 @@
   }
 
   // ── Weergave Vandaag / Week / één dag, en omlaag slepen ─────────────
-  // Na 5 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
+  // Na 2 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
-  const TERUG_NA_MS = 5 * 60000;
+  const TERUG_NA_MS = 2 * 60000;
+  const BERICHT_WEG_MS = 5 * 60000;  // een nieuw bericht mag wat langer in beeld blijven
   let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
   let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
   let laatsteAanraking = 0;
@@ -534,9 +531,9 @@
 
   // Eén dag uit de week: het hele programma van die dag, met een knop terug
   const vastEl = document.getElementById('vast');
+  // Hele dag: geen icoon, alleen "Hele dag" en wat het is
   const heleDagHtml = (items) => items.map((i) => `<div class="rij heledag">
         <span class="tijd">Hele dag</span>
-        <span class="icoon">${i.icoon}</span>
         <span class="titel">${i.titel}</span><span></span>
       </div>`).join('');
 
@@ -548,7 +545,7 @@
     const alles = DW.vandaag(x);
     // Terugknop en hele-dag-dingen staan vast bovenaan; de rest scrollt
     vastEl.dataset.html = '';
-    vastEl.innerHTML = `<button class="terug" data-terug>‹  Terug naar de week</button>` + heleDagHtml(alles.filter((i) => i.heleDag));
+    vastEl.innerHTML = heleDagHtml(alles.filter((i) => i.heleDag));  // terug naar de week: via de knop "Week" bovenaan
     const items = alles.filter((i) => !i.heleDag);
     let h = '';
     h += items.map((i) => `<div class="rij straks ${i.heleDag ? 'heledag' : ''}">
@@ -568,12 +565,6 @@
       if (BEWEEG) G.fromTo([].slice.call(vastEl.children).concat([].slice.call(lijstEl.querySelectorAll('.rij'))), { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
       return;
     }
-  });
-  vastEl.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-terug]')) return;
-    laatsteAanraking = Date.now();
-    weergave = 'week'; naarNu = true; teken();
-    if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.wdag'), { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
   });
 
   // ── Geluid: een zacht belletje (drie oplopende tonen), nooit een alarm ──
@@ -640,7 +631,7 @@
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
     clearTimeout(berichtTimer);
-    berichtTimer = setTimeout(() => { try { localStorage.setItem('dagwijzer-bericht-weggezet', b.id); } catch (e) {} sluitBericht(); }, TERUG_NA_MS);
+    berichtTimer = setTimeout(() => { try { localStorage.setItem('dagwijzer-bericht-weggezet', b.id); } catch (e) {} sluitBericht(); }, BERICHT_WEG_MS);
   }
   function sluitBericht() {
     clearTimeout(berichtTimer);
@@ -721,7 +712,7 @@
     toonBericht(s);
     const lijst = lijstEl;
 
-    // 5 minuten niet aangeraakt? Alles terug naar Vandaag, met nu in beeld
+    // 2 minuten niet aangeraakt? Alles terug naar Vandaag, met nu in beeld
     const stil = Date.now() - laatsteAanraking > TERUG_NA_MS;
     if (stil && weergave !== 'vandaag') { weergave = 'vandaag'; naarNu = true; }
     if (stil) sluitGeschiedenis();
