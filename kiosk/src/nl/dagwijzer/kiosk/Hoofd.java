@@ -12,6 +12,7 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
@@ -175,6 +176,31 @@ public class Hoofd extends Activity {
         }
     }
 
+    // ── Debug: 4 keer snel op terug (binnen 5 seconden) = wifi-instellingen, vergrendeling 10 minuten open ──
+    // Voor als de tablet op een ander wifi-netwerk moet. Na 10 minuten gaat alles vanzelf weer op slot.
+    private final long[] terugTikken = new long[4];
+    private int terugAantal = 0;
+
+    private void terugGetikt() {
+        long nu = SystemClock.uptimeMillis();
+        terugTikken[terugAantal % 4] = nu;
+        terugAantal++;
+        long oudste = terugTikken[terugAantal % 4];  // de eerste van de laatste vier tikken
+        if (terugAantal >= 4 && nu - oudste <= 5000) {
+            terugAantal = 0;
+            Log.w(TAG, "4x terug: wifi-instellingen geopend (onderhoud 10 min)");
+            onderhoud(10);
+            hand.postDelayed(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ex) {
+                    try { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch (Exception ignored) { Log.e(TAG, "Instellingen openen mislukt", ignored); }
+                }
+            }, 400);  // eerst de vergrendeling los, dan pas de instellingen
+        }
+    }
+
     private boolean inOnderhoud() { return System.currentTimeMillis() < prefs().getLong("onderhoudTot", 0); }
 
     @Override
@@ -238,7 +264,11 @@ public class Hoofd extends Activity {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_MENU
+        if (code == KeyEvent.KEYCODE_BACK) {
+            if (e.getRepeatCount() == 0) terugGetikt();
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_MENU
                 || code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return true;
         return super.onKeyDown(code, e);
     }
