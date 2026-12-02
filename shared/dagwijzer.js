@@ -54,18 +54,9 @@ const DW = (() => {
   // ── Dagritme (voorbeeld, gebruikt als er geen Google Sheet is) ─────
   // dagen: leeg = elke dag, anders lijst met 0=zo … 6=za
   // datum: 'jjjj-mm-dd' voor een losse afspraak op één dag
+  // Vast dagritme (afspraken komen uit Google Agenda)
   let RITME = [
-    { tijd: '08:00', duur: 45, titel: 'Ontbijt', icoon: '🍞', hint: 'Boterham en een kopje thee', melding: true, zin: 'Tijd voor het ontbijt' },
-    { tijd: '09:00', duur: 60, titel: 'Pillen', icoon: '💊', hint: 'Het doosje staat in de keuken', melding: true, zin: 'Tijd voor de ochtendpillen' },
-    { tijd: '10:30', duur: 30, titel: 'Koffie', icoon: '☕', hint: 'Zin in een kopje koffie?' },
-    { tijd: '12:30', duur: 60, titel: 'Warm eten', icoon: '🍽️', hint: 'Het eten wordt gebracht', melding: true, zin: 'Tijd voor het warme eten' },
-    { tijd: '10:00', duur: 90, titel: 'Zingen bij het koor', icoon: '🎵', hint: 'Ria haalt je om kwart voor tien op', dagen: [4] },
-    { tijd: '13:30', duur: 60, titel: 'Even rusten', icoon: '🛋️', hint: 'Even rustig aan, lekker in de stoel' },
-    { tijd: '15:00', duur: 90, titel: 'Bezoek van Sanne', icoon: '💛', hint: 'Sanne, je kleindochter, komt langs', dagen: [2, 6] },
-    { tijd: '15:00', duur: 30, titel: 'Thee', icoon: '🍵', hint: 'Zin in een kopje thee?', dagen: [0, 1, 3, 4, 5] },
-    { tijd: '17:30', duur: 45, titel: 'Avondeten', icoon: '🍲', hint: 'Een boterham of soep', melding: true, zin: 'Heb je trek?' },
-    { tijd: '19:00', duur: 60, titel: 'Pillen', icoon: '💊', hint: 'Het doosje staat in de keuken', melding: true, zin: 'Tijd voor de avondpillen' },
-    { tijd: '20:00', duur: 60, titel: 'Televisie', icoon: '📺', hint: 'Het journaal begint' },
+    { tijd: '17:00', duur: 45, titel: 'Avondeten', icoon: '🍲', hint: 'Een boterham of soep', melding: true, zin: 'Heb je trek?' },
     { tijd: '22:00', duur: 30, titel: 'Bedtijd', icoon: '🛏️', hint: 'Fijn om te gaan slapen als je moe bent' },
   ];
 
