@@ -313,7 +313,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 function statisch(res, map, rel) {
   const vol = path.normalize(path.join(map, rel));
   if (!vol.startsWith(map) || !fs.existsSync(vol) || fs.statSync(vol).isDirectory()) return stuur(res, 404, { fout: 'niet gevonden' });
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(vol)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(vol)] || 'application/octet-stream', 'Cache-Control': vol.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' });
   fs.createReadStream(vol).pipe(res);
 }
 const NOVNC = path.join(HIER, 'node_modules', '@novnc', 'novnc');
