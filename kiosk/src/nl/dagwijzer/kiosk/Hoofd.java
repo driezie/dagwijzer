@@ -110,7 +110,8 @@ public class Hoofd extends Activity {
             return;
         }
         try {
-            dpm.setLockTaskPackages(beheerder, new String[]{getPackageName(), Brug.VNC_PAKKET});
+            // SystemUI mag ook: anders kan de eenmalige vraag "scherm opnemen?" van droidVNC-NG niet verschijnen
+            dpm.setLockTaskPackages(beheerder, new String[]{getPackageName(), Brug.VNC_PAKKET, "com.android.systemui"});
             dpm.setKeyguardDisabled(beheerder, true);      // geen vergrendelscherm / pincode
             dpm.setStatusBarDisabled(beheerder, true);     // statusbalk niet uit te trekken
             dpm.setGlobalSetting(beheerder, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7"); // aan de lader: scherm blijft aan

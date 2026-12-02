@@ -114,37 +114,99 @@ public class Brug {
     @JavascriptInterface
     public void schermDelen() {
         JSONObject v = config.optJSONObject("vnc");
-        if (v == null || v.optString("accessKey").isEmpty()) { Log.w(Hoofd.TAG, "Geen VNC-instellingen"); return; }
-        String host = Uri.parse(config.optString("hubUrl")).getHost();
-        String pre = "net.christianbeier.droidvnc_ng.";
+        if (v == null || v.optString("accessKey").isEmpty()) { vncStatus = "geen VNC-instellingen"; return; }
+        luisterNaarVnc();
+        vncStatus = "starten…";
         try {
-            Intent start = new Intent(pre + "ACTION_START")
+            // Stap 1: server starten. Het antwoord (ACTION_START) komt pas als de schermopname mag;
+            // de eerste keer vraagt Android dat met een melding. Pas daarna (stap 2) verbinden met de hub.
+            Intent start = new Intent(PRE + "ACTION_START")
                     .setClassName(VNC_PAKKET, VNC_PAKKET + ".MainService")
-                    .putExtra(pre + "EXTRA_ACCESS_KEY", v.optString("accessKey"))
-                    .putExtra(pre + "EXTRA_PORT", -1) // niet zelf luisteren; alleen naar buiten verbinden
-                    .putExtra(pre + "EXTRA_PASSWORD", v.optString("wachtwoord"))
-                    .putExtra(pre + "EXTRA_SCALING", (float) v.optDouble("schaal", 0.6))
-                    .putExtra(pre + "EXTRA_VIEW_ONLY", false);
+                    .putExtra(PRE + "EXTRA_ACCESS_KEY", v.optString("accessKey"))
+                    .putExtra(PRE + "EXTRA_REQUEST_ID", "dw-start")
+                    .putExtra(PRE + "EXTRA_PORT", -1) // niet zelf luisteren; alleen naar buiten verbinden
+                    .putExtra(PRE + "EXTRA_PASSWORD", v.optString("wachtwoord"))
+                    .putExtra(PRE + "EXTRA_SCALING", (float) v.optDouble("schaal", 0.6))
+                    .putExtra(PRE + "EXTRA_VIEW_ONLY", false);
             app.startService(start);
-            Intent verbind = new Intent(pre + "ACTION_CONNECT_REPEATER")
-                    .setClassName(VNC_PAKKET, VNC_PAKKET + ".MainService")
-                    .putExtra(pre + "EXTRA_ACCESS_KEY", v.optString("accessKey"))
-                    .putExtra(pre + "EXTRA_REQUEST_ID", "dagwijzer-hub")
-                    .putExtra(pre + "EXTRA_HOST", v.optString("host", host))
-                    .putExtra(pre + "EXTRA_PORT", v.optInt("poort", 5500))
-                    .putExtra(pre + "EXTRA_REPEATER_ID", v.optString("id", "dagwijzer"))
-                    .putExtra(pre + "EXTRA_RECONNECT_TRIES", 3);
-            android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-            // Even wachten tot de server draait
-            h.postDelayed(() -> app.startService(verbind), 2500);
-            // droidVNC-NG opent soms zijn eigen beheerscherm: Dagwijzer daarna altijd weer naar voren halen
-            Runnable terug = () -> app.startActivity(new Intent(app, Hoofd.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-            h.postDelayed(terug, 4500);
-            h.postDelayed(terug, 10000);
+            // Niets gehoord na 90 seconden? Dan Dagwijzer gewoon weer naar voren
+            h.removeCallbacks(terugNaarDagwijzer);
+            h.postDelayed(terugNaarDagwijzer, 90000);
         } catch (Exception e) {
+            vncStatus = "starten mislukt: " + e.getMessage();
             Log.e(Hoofd.TAG, "schermDelen", e);
         }
+    }
+
+    // ── Antwoorden van droidVNC-NG (gelukt / mislukt) ──
+    static final String PRE = "net.christianbeier.droidvnc_ng.";
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile String vncStatus = "";
+    private boolean luistert = false;
+    private final Runnable terugNaarDagwijzer = this::naarVoren;
+
+    private void naarVoren() {
+        app.startActivity(new Intent(app, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+    }
+
+    private void verbindMetHub() {
+        JSONObject v = config.optJSONObject("vnc");
+        String host = Uri.parse(config.optString("hubUrl")).getHost();
+        Intent verbind = new Intent(PRE + "ACTION_CONNECT_REPEATER")
+                .setClassName(VNC_PAKKET, VNC_PAKKET + ".MainService")
+                .putExtra(PRE + "EXTRA_ACCESS_KEY", v.optString("accessKey"))
+                .putExtra(PRE + "EXTRA_REQUEST_ID", "dw-hub")
+                .putExtra(PRE + "EXTRA_HOST", v.optString("host", host))
+                .putExtra(PRE + "EXTRA_PORT", v.optInt("poort", 5500))
+                .putExtra(PRE + "EXTRA_REPEATER_ID", v.optString("id", "dagwijzer"))
+                .putExtra(PRE + "EXTRA_RECONNECT_TRIES", 3);
+        app.startService(verbind);
+    }
+
+    private void luisterNaarVnc() {
+        if (luistert) return;
+        luistert = true;
+        IntentFilter f = new IntentFilter();
+        f.addAction(PRE + "ACTION_START");
+        f.addAction(PRE + "ACTION_CONNECT_REPEATER");
+        f.addAction(PRE + "ACTION_STOP");
+        app.registerReceiver(new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(android.content.Context c, Intent i) {
+                String actie = String.valueOf(i.getAction()).replace(PRE, "");
+                boolean ok = i.getBooleanExtra(PRE + "EXTRA_REQUEST_SUCCESS", false);
+                Log.i(Hoofd.TAG, "droidVNC-NG: " + actie + " " + ok);
+                if (actie.equals("ACTION_START")) {
+                    vncStatus = ok ? "server draait, verbinden met hub…" : "server starten mislukt";
+                    if (ok) h.postDelayed(Brug.this::verbindMetHub, 800);
+                } else if (actie.equals("ACTION_CONNECT_REPEATER")) {
+                    vncStatus = ok ? "verbonden met hub" : "verbinden met hub mislukt";
+                    h.removeCallbacks(terugNaarDagwijzer);
+                    h.postDelayed(terugNaarDagwijzer, 1500);
+                } else if (actie.equals("ACTION_STOP")) {
+                    vncStatus = "gestopt";
+                }
+            }
+        }, f);
+    }
+
+    /** Voor de hartslag: hoe staat het scherm delen ervoor (zichtbaar op de beheerpagina). */
+    @JavascriptInterface
+    public String vncStatus() { return vncStatus; }
+
+    /** Instellingen openen (vergrendeling 10 minuten open), bv. toegankelijkheid om bediening op afstand aan te zetten. */
+    @JavascriptInterface
+    public void instellingen(final String welke) {
+        app.opUi(() -> {
+            app.onderhoud(10);
+            String actie = "toegankelijkheid".equals(welke) ? android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
+                    : "wifi".equals(welke) ? android.provider.Settings.ACTION_WIFI_SETTINGS
+                    : android.provider.Settings.ACTION_SETTINGS;
+            h.postDelayed(() -> {
+                try { app.startActivity(new Intent(actie).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception e) { Log.e(Hoofd.TAG, "instellingen", e); }
+            }, 400);
+        });
     }
 
     private void stuur(String pad, String json) {

@@ -320,7 +320,7 @@ const NOVNC = path.join(HIER, 'node_modules', '@novnc', 'novnc');
 const PUBLIEK = path.join(HIER, 'publiek');
 
 // ── Routes ────────────────────────────────────────────────────────────
-const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'geluid', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
+const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
 
 // ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
 const UPDATES = path.join(CFG.data, 'updates');

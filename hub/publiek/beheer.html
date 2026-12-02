@@ -56,6 +56,8 @@
         <button class="zacht" id="herladen">Pagina herladen</button>
       </div>
       <div class="melding" id="liveMelding"></div>
+      <p class="klein" id="vncStatus"></p>
+      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op de tablet)</button></div>
     </section>
 
     <section class="kaart">
@@ -144,6 +146,7 @@
     }
     $('agendaInfo').textContent = s.agenda.fout ? s.agenda.fout : `${s.agenda.aantal} afspraken${s.agenda.bron ? ' uit ' + s.agenda.bron : ''} · bijgewerkt ${geleden(s.agenda.bijgewerkt)}`;
     $('log').innerHTML = s.log.map((l) => `<li><b>${tijd(l.tijd)}</b><span>${escape(l.tekst)}</span></li>`).join('');
+    $('vncStatus').textContent = t.vnc ? `Scherm delen op de tablet: ${t.vnc}` : '';
     const lb = s.laatsteBericht, gl = t.berichtGelezen;
     const uur = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
     const aw = s.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
@@ -162,6 +165,7 @@
 
   $('shot').onclick = async () => { await opdracht('screenshot'); $('shot').disabled = true; $('shot').textContent = 'Wacht op tablet…'; setTimeout(() => { $('shot').disabled = false; $('shot').textContent = 'Nieuwe screenshot'; }, 70000); };
   $('herladen').onclick = () => opdracht('herladen');
+  $('toegang').onclick = () => opdracht('instellingen', 'toegankelijkheid');
   $('bericht').onclick = async () => {
     if (!$('tekst').value.trim()) return;
     const opties = $('opties').value.split(',').map((o) => o.trim()).filter(Boolean).slice(0, 4).map((o) => o.slice(0, 30));
