@@ -413,6 +413,7 @@ const DW = (() => {
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
+    else if (o.type === 'geluid') window.dispatchEvent(new CustomEvent('dw-geluid', { detail: o.waarde || {} }));
     else if (o.type === 'testtijd') {
       const w = o.waarde || {};
       if (!w.tijd) { localStorage.removeItem('dagwijzer-testtijd'); return; }

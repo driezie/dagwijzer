@@ -567,31 +567,51 @@
     }
   });
 
-  // ── Geluid: een zacht belletje (drie oplopende tonen), nooit een alarm ──
+  // ── Geluid: een paar rustige geluiden om uit te kiezen (via de beheerpagina), nooit een alarm ──
   // Gemaakt met Web Audio, dus er hoeft geen geluidsbestand mee. Niet 's nachts, en nooit twee keer vlak na elkaar.
   let geluidCtx = null, laatsteGeluid = 0;
-  function geluid(soort) {
-    if (document.body.dataset.dagdeel === 'nacht' || Date.now() - laatsteGeluid < 8000) return;
+  // Eén toon: golfvorm, frequentie, starttijd, hardheid, hoe lang hij naklinkt
+  function toon(type, f, t, hard, lengte) {
+    const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(hard, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + lengte);
+    o.connect(g); g.connect(geluidCtx.destination);
+    o.start(t); o.stop(t + lengte + 0.1);
+  }
+  const GELUIDEN = {
+    // Drie zachte oplopende tonen (het eerste geluid)
+    belletje: (t, bericht) => (bericht ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99]).forEach((f, n) => toon('sine', f, t + n * 0.3, 0.4, 1.6)),
+    // Deurbel: ding… dong, lager en voller
+    dingdong: (t) => { [[659.25, 0], [523.25, 0.55]].forEach(([f, d]) => { toon('sine', f, t + d, 0.8, 2.2); toon('sine', f * 2, t + d, 0.25, 1.2); }); },
+    // Klok: één lage, warme slag met boventonen (als een kerkklokje)
+    klok: (t) => { [[392, 0.9, 3.2], [392 * 2.76, 0.3, 1.8], [392 * 5.4, 0.12, 1.0], [196, 0.4, 3.5]].forEach(([f, h, l]) => toon('sine', f, t, h, l)); },
+    // Marimba: vier korte, heldere tikjes omhoog
+    marimba: (t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, n) => { toon('triangle', f, t + n * 0.18, 0.9, 0.6); toon('sine', f * 4, t + n * 0.18, 0.15, 0.15); }),
+    // Hard: hetzelfde belletje, maar zo luid als kan en iets lager (goed te horen voor ouderen)
+    hard: (t) => [392, 493.88, 587.33].forEach((f, n) => { toon('triangle', f, t + n * 0.35, 0.95, 2.0); toon('sine', f, t + n * 0.35, 0.6, 2.0); }),
+  };
+  const gekozenGeluid = () => { try { return localStorage.getItem('dagwijzer-geluid') || 'belletje'; } catch (e) { return 'belletje'; } };
+  function geluid(soort, naam) {
+    // naam = een test vanaf de beheerpagina: altijd laten horen
+    if (!naam && (document.body.dataset.dagdeel === 'nacht' || Date.now() - laatsteGeluid < 8000)) return;
     laatsteGeluid = Date.now();
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!geluidCtx) geluidCtx = new AC();
       if (geluidCtx.state === 'suspended') geluidCtx.resume();
-      const tonen = soort === 'bericht' ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99];
-      const start = geluidCtx.currentTime + 0.05;
-      tonen.forEach((f, n) => {
-        const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
-        o.type = 'sine'; o.frequency.value = f;
-        const t = start + n * 0.3;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.4, t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-        o.connect(g); g.connect(geluidCtx.destination);
-        o.start(t); o.stop(t + 1.7);
-      });
+      const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
+      speel(geluidCtx.currentTime + 0.05, soort === 'bericht');
     } catch (e) { /* geen geluid mogelijk */ }
   }
+  // Vanaf de beheerpagina: een geluid laten horen of kiezen
+  window.addEventListener('dw-geluid', (e) => {
+    const w = e.detail || {};
+    if (w.kies && GELUIDEN[w.naam]) { try { localStorage.setItem('dagwijzer-geluid', w.naam); } catch (x) { /* geen opslag */ } }
+    geluid('test', GELUIDEN[w.naam] ? w.naam : gekozenGeluid());
+  });
   // Sommige browsers willen eerst een tik voordat er geluid mag; de kiosk-app staat het altijd toe
   document.addEventListener('pointerdown', () => { if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume(); }, { passive: true });
 

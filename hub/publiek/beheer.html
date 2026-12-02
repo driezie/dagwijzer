@@ -73,6 +73,15 @@
       <label for="volume">Geluid <span class="klein" id="volumeWaarde">70%</span></label>
       <input id="volume" type="range" min="0" max="100" step="10" value="70">
       <div class="knoppen"><button id="volumeZet">Toepassen</button></div>
+      <label for="geluidNaam">Soort geluid</label>
+      <select id="geluidNaam">
+        <option value="belletje">Belletje (zacht, drie tonen)</option>
+        <option value="dingdong">Ding-dong (deurbel)</option>
+        <option value="klok">Klok (lage, warme slag)</option>
+        <option value="marimba">Marimba (vier heldere tikjes)</option>
+        <option value="hard">Hard (zo luid als kan, iets lager)</option>
+      </select>
+      <div class="knoppen"><button class="zacht" id="geluidTest">▶ Laat horen op de tablet</button><button id="geluidKies">Dit geluid gebruiken</button></div>
       <label for="helder">Helderheid <span class="klein" id="helderWaarde">100%</span></label>
       <input id="helder" type="range" min="10" max="100" step="5" value="100">
       <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
@@ -168,6 +177,8 @@
   $('opheffen').onclick = () => { if (confirm('Weet je het zeker? De tablet is daarna weer een gewone tablet, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };
   $('volumeZet').onclick = () => opdracht('volume', Number($('volume').value));
+  $('geluidTest').onclick = () => opdracht('geluid', { naam: $('geluidNaam').value });
+  $('geluidKies').onclick = () => opdracht('geluid', { naam: $('geluidNaam').value, kies: true });
   $('helder').oninput = () => { $('helderWaarde').textContent = $('helder').value + '%'; };
   $('uiterlijk').onclick = () => opdracht('helderheid', Number($('helder').value));
   async function googleVak() {
