@@ -420,6 +420,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(303, { Location: '/', 'Set-Cookie': `dw_sessie=${maakSessie()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 3600}${veilig}` });
       return res.end();
     }
+    // Openbare privacyverklaring (nodig voor Google-inlog)
+    if (p === '/privacy' || p === '/privacy.html') return statisch(res, PUBLIEK, 'privacy.html');
+
     // Welke manieren van inloggen zijn er (voor de inlogpagina)
     if (p === '/api/inlog-opties') return stuur(res, 200, { google: GOOGLE_AAN, wachtwoord: !!CFG.wachtwoord });
 
