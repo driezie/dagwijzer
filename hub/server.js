@@ -50,6 +50,20 @@ fs.mkdirSync(CFG.data, { recursive: true });
 // ── Opgeslagen toestand ───────────────────────────────────────────────
 const STAAT_BESTAND = path.join(CFG.data, 'staat.json');
 const SCREENSHOT = path.join(CFG.data, 'screenshot.png');
+// Batterijgeschiedenis: om te zien of de tablet sneller leegloopt dan hij oplaadt
+const BATTERIJ_BESTAND = path.join(CFG.data, 'batterij.json');
+let batterijLog = [];
+try { batterijLog = JSON.parse(fs.readFileSync(BATTERIJ_BESTAND, 'utf8')); } catch { /* nog leeg */ }
+function noteerBatterij(info) {
+  if (typeof info.batterij !== 'number') return;
+  const nu = Date.now(), vorige = batterijLog[batterijLog.length - 1];
+  if (vorige && nu - vorige.t < 2 * 60e3) return;
+  const d = info.batterijDetails || {};
+  batterijLog.push({ t: nu, b: info.batterij, laadt: !!info.laadt, lader: d.lader || null, status: d.status || null,
+    temp: d.temp ?? null, mV: d.mV ?? null, mA: d.mA ?? null, helder: d.helderheid ?? null });
+  batterijLog = batterijLog.filter((x) => nu - x.t < 4 * 24 * 3600e3);
+  fs.writeFile(BATTERIJ_BESTAND, JSON.stringify(batterijLog), () => {});
+}
 let staat = { laatsteHartslag: 0, tablet: {}, opdrachten: [], offlineGemeld: false, batterijGemeld: false, log: [], screenshotTijd: 0 };
 try { staat = { ...staat, ...JSON.parse(fs.readFileSync(STAAT_BESTAND, 'utf8')) }; } catch { /* eerste start */ }
 let opslaanTimer = null;
@@ -369,6 +383,7 @@ const server = http.createServer(async (req, res) => {
         const wasOffline = staat.offlineGemeld;
         staat.laatsteHartslag = Date.now();
         staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
+        noteerBatterij(info);
         // Antwoord van oma op een bericht (ja/nee/…): één keer melden, ook als het pas later binnenkomt
         const a = info.antwoord;
         if (a && a.id && a.tekst && !(staat.antwoord && staat.antwoord.id === a.id && staat.antwoord.tijd === a.tijd)) {
@@ -490,7 +505,7 @@ const server = http.createServer(async (req, res) => {
 
     const publiceert = CFG.updateToken.length >= 24 &&
       gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.updateToken) &&
-      (p.startsWith('/api/beheer/update') || p === '/api/beheer/status');
+      (p.startsWith('/api/beheer/update') || p === '/api/beheer/status' || p === '/api/beheer/batterij');
     if (!sessieGeldig(req) && !publiceert) {
       if (p.startsWith('/api/')) return stuur(res, 401, { fout: 'niet ingelogd' });
       return statisch(res, PUBLIEK, 'login.html');
@@ -498,6 +513,7 @@ const server = http.createServer(async (req, res) => {
 
     // ── Beheer (alleen ingelogd) ──
     if (p === '/' || p === '/index.html') return statisch(res, PUBLIEK, 'beheer.html');
+    if (p === '/api/beheer/batterij') return stuur(res, 200, batterijLog);
     if (p === '/api/beheer/status') {
       return stuur(res, 200, {
         laatsteHartslag: staat.laatsteHartslag,

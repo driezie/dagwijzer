@@ -74,6 +74,23 @@ public class Brug {
             int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             j.put("niveau", Math.round(niveau * 100f / schaal));
             j.put("laadt", status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL);
+            // Voor het meten van verbruik vs. opladen: soort lader, temperatuur, spanning, stroom, conditie
+            int stekker = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            j.put("lader", stekker == BatteryManager.BATTERY_PLUGGED_AC ? "stopcontact" : stekker == BatteryManager.BATTERY_PLUGGED_USB ? "usb"
+                    : stekker == BatteryManager.BATTERY_PLUGGED_WIRELESS ? "draadloos" : stekker == 0 ? "geen" : "anders");
+            j.put("status", status == BatteryManager.BATTERY_STATUS_CHARGING ? "laden" : status == BatteryManager.BATTERY_STATUS_DISCHARGING ? "ontladen"
+                    : status == BatteryManager.BATTERY_STATUS_NOT_CHARGING ? "niet laden" : status == BatteryManager.BATTERY_STATUS_FULL ? "vol" : "onbekend");
+            j.put("temp", b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0);
+            j.put("mV", b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0));
+            int conditie = b.getIntExtra(BatteryManager.EXTRA_HEALTH, 0);
+            j.put("conditie", conditie == BatteryManager.BATTERY_HEALTH_GOOD ? "goed" : conditie == BatteryManager.BATTERY_HEALTH_DEAD ? "kapot"
+                    : conditie == BatteryManager.BATTERY_HEALTH_OVERHEAT ? "te warm" : conditie == BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE ? "te hoge spanning" : "onbekend");
+            try {
+                BatteryManager bm = (BatteryManager) app.getSystemService(android.content.Context.BATTERY_SERVICE);
+                int ua = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                if (ua != Integer.MIN_VALUE && ua != 0) j.put("mA", Math.round(ua / 1000f));
+            } catch (Exception geenStroom) { /* niet elke tablet meet de stroom */ }
+            j.put("helderheid", app.prefs().getInt("helderheid", 100));
         } catch (Exception ignored) { }
         return j.toString();
     }

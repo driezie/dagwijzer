@@ -33,6 +33,8 @@
   textarea { min-height: 64px; resize: vertical; }
   ul { list-style: none; } li { padding: 7px 0; border-bottom: 1px solid #EFEAE0; font-size: 14px; display: flex; gap: 10px; }
   li:last-child { border: 0; } li b { min-width: 92px; font-variant-numeric: tabular-nums; }
+  .batgrafiek { width: 100%; height: 180px; display: block; }
+  .batcijfers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
 </style>
 </head>
@@ -114,6 +116,13 @@
       <ul id="log"></ul>
     </section>
   </div>
+
+  <section class="kaart" style="margin-top:18px">
+    <h2>Batterij (afgelopen 2 dagen) <span class="klein" id="batInfo"></span></h2>
+    <svg class="batgrafiek" id="batGrafiek" viewBox="0 0 1000 180" preserveAspectRatio="none"></svg>
+    <div class="batcijfers" id="batCijfers"></div>
+    <p class="klein" style="margin-top:8px">Groene vlakken = aan de lader. Een dalende lijn in een groen vlak betekent: de lader is te zwak voor wat de tablet verbruikt.</p>
+  </section>
 </div>
 
 <script type="module">
@@ -238,7 +247,49 @@
   }
   $('liveStop').onclick = stopLive;
 
-  ververs(); agenda();
+  // ── Batterijgeschiedenis: laadt hij sneller op dan hij verbruikt? ──
+  async function batterij() {
+    const log = await api('/api/beheer/batterij');
+    const nu = Date.now(), van = nu - 48 * 3600e3;
+    const pts = log.filter((x) => x.t >= van);
+    const svg = $('batGrafiek');
+    if (pts.length < 2) { svg.innerHTML = '<text x="500" y="95" text-anchor="middle" font-size="16" fill="#6B6357">Nog te weinig metingen — elke 2 minuten komt er een bij</text>'; $('batCijfers').innerHTML = ''; return; }
+    const X = (t) => ((t - van) / (nu - van)) * 1000, Y = (b) => 170 - b * 1.6;
+    let h = '';
+    // laad-vlakken
+    let start = null;
+    pts.forEach((x, i) => {
+      if (x.laadt && start === null) start = x.t;
+      if ((!x.laadt || i === pts.length - 1) && start !== null) { h += `<rect x="${X(start)}" y="0" width="${Math.max(1, X(x.t) - X(start))}" height="170" fill="#DDF2E3"/>`; start = null; }
+    });
+    [0, 50, 100].forEach((b) => { h += `<line x1="0" x2="1000" y1="${Y(b)}" y2="${Y(b)}" stroke="#EFEAE0"/><text x="4" y="${Y(b) - 3}" font-size="11" fill="#6B6357">${b}%</text>`; });
+    h += `<polyline fill="none" stroke="#124F8C" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((x) => `${X(x.t).toFixed(1)},${Y(x.b).toFixed(1)}`).join(' ')}"/>`;
+    svg.innerHTML = h;
+    // tempo per uur, apart voor laden en niet laden (laatste 6 uur)
+    const tempo = (laadt) => {
+      let d = 0, ms = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        if (b.t < nu - 6 * 3600e3 || a.laadt !== laadt || b.laadt !== laadt || b.t - a.t > 10 * 60e3) continue;
+        d += b.b - a.b; ms += b.t - a.t;
+      }
+      return ms > 20 * 60e3 ? (d / (ms / 3600e3)) : null;
+    };
+    const fmt = (v) => v == null ? 'nog onbekend' : `${v > 0 ? '+' : ''}${v.toFixed(1)}% per uur`;
+    const l = pts[pts.length - 1];
+    $('batCijfers').innerHTML = `
+      <span class="pil">Aan de lader: ${fmt(tempo(true))}</span>
+      <span class="pil">Zonder lader: ${fmt(tempo(false))}</span>
+      ${l.lader ? `<span class="pil">Lader: ${escape(l.lader)}</span>` : ''}
+      ${l.mA != null ? `<span class="pil">Stroom: ${l.mA} mA</span>` : ''}
+      ${l.temp != null ? `<span class="pil">${l.temp} °C</span>` : ''}
+      ${l.mV ? `<span class="pil">${(l.mV / 1000).toFixed(2)} V</span>` : ''}
+      ${l.helder != null ? `<span class="pil">Helderheid ${l.helder}%</span>` : ''}`;
+    $('batInfo').textContent = `${pts.length} metingen`;
+  }
+
+  ververs(); agenda(); batterij();
+  setInterval(batterij, 2 * 60000);
   setInterval(ververs, 10000);
   setInterval(agenda, 5 * 60000);
 </script>
