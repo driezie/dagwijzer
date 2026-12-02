@@ -266,6 +266,11 @@ const DW = (() => {
   }
 
   function nu() {
+    // Test vanaf de beheerpagina (bv. nachtmodus): een paar minuten doen alsof het een andere tijd is
+    try {
+      const t = JSON.parse(localStorage.getItem('dagwijzer-testtijd'));
+      if (t && Date.now() < t.tot) return new Date(Date.now() + t.verschil);
+    } catch (e) { /* geen test */ }
     const d = new Date();
     if (override != null) d.setHours(Math.floor(override / 60), override % 60, 0, 0);
     return d;
@@ -417,6 +422,14 @@ const DW = (() => {
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
+    else if (o.type === 'testtijd') {
+      const w = o.waarde || {};
+      if (!w.tijd) { localStorage.removeItem('dagwijzer-testtijd'); return; }
+      const [h, mi] = String(w.tijd).split(':').map(Number), doel = new Date();
+      doel.setHours(h, mi || 0, 0, 0);
+      if (doel < new Date()) doel.setDate(doel.getDate() + 1);  // vooruit in de tijd: dezelfde nacht, niet vannacht om 0:00 al voorbij
+      localStorage.setItem('dagwijzer-testtijd', JSON.stringify({ verschil: doel - Date.now(), tot: Date.now() + Math.min(30, w.minuten || 5) * 60000 }));
+    }
     else if (o.type === 'screenshot' && KIOSK && KIOSK.screenshot) KIOSK.screenshot();
     else if (o.type === 'scherm-delen' && KIOSK && KIOSK.schermDelen) KIOSK.schermDelen();
     else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);

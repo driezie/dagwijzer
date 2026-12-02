@@ -92,6 +92,8 @@
         <button class="zacht" id="onderhoud">Vergrendeling 10 minuten open</button>
         <button class="zacht" id="opheffen">Vergrendeling definitief opheffen…</button>
         <button class="zacht" id="update">Nu zoeken naar update</button>
+        <button class="zacht" id="nachtTest">Nachtmodus testen (5 min)</button>
+        <button class="zacht" id="testStop">Test stoppen</button>
       </div>
       <p class="klein" id="updateInfo" style="margin-top:8px"></p>
     </section>
@@ -160,6 +162,8 @@
   $('berichtWeg').onclick = () => opdracht('bericht-weg');
   $('onderhoud').onclick = () => opdracht('onderhoud', 10);
   $('update').onclick = () => opdracht('update');
+  $('nachtTest').onclick = () => opdracht('testtijd', { tijd: '23:00', minuten: 5 });
+  $('testStop').onclick = () => opdracht('testtijd', { tijd: null });
   api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: Dagwijzer ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
   $('opheffen').onclick = () => { if (confirm('Weet je het zeker? De tablet is daarna weer een gewone tablet, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };
