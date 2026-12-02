@@ -361,7 +361,8 @@ const DW = (() => {
   // Met een hub komt het bericht van de beheerpagina (of de sheet), niet het voorbeeldbericht
   if (HUB && !BRON.bericht) BERICHT = null;
 
-  const AGENDACACHE = 'dagwijzer-agenda';
+  const AGENDACACHE = 'dagwijzer-agenda-v2'; // v2: oude test-afspraken niet meer gebruiken
+  try { localStorage.removeItem('dagwijzer-agenda'); } catch (e) { /* opruimen */ }
   let AGENDA = [];
   try { AGENDA = JSON.parse(localStorage.getItem(AGENDACACHE)) || []; } catch (e) { AGENDA = []; }
 

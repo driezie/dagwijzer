@@ -76,23 +76,29 @@
   .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--op-accent, #fff); }
   body[data-dagdeel="nacht"] .tabs { display: none; }
   .lijst {
-    flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: .6vmin .6vmin 14vmin;
+    flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 2.6vmin .6vmin 14vmin;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin;
-    -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent); mask-image: linear-gradient(to bottom, #000 86%, transparent);
+    /* Zachte overgang boven én onder: regels lopen rustig weg in plaats van hard afgesneden te worden */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 6%, #000 86%, transparent);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 6%, #000 86%, transparent);
   }
   body[data-dagdeel="nacht"] .lijst { overflow: hidden; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
   .lijst h2 { font-size: 4vmin; color: var(--zacht); margin-bottom: 2vmin; }
-  /* De kop ("Vandaag", "Deze week") blijft bovenaan staan tijdens het slepen */
-  .lijst h2 { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 1.2vmin 0; margin: 0 0 .8vmin; }
+  /* De kop ("Vandaag", "Deze week", een dag) staat vast boven de lijst */
+  .lijstkop { flex: none; font-size: 4vmin; font-weight: 700; color: var(--zacht); margin: 0 0 .2vmin .6vmin; }
+  body[data-dagdeel="nacht"] .lijstkop { display: none; }
 
   /* Geen (gele) focusrand na een tik: oma tikt, ze navigeert niet met een toetsenbord */
   :focus { outline: none; }
   * { -webkit-tap-highlight-color: transparent; }
 
-  /* Week: elke dag is aan te tikken; een dag openen toont het hele programma van die dag */
-  .wdag { cursor: pointer; }
-  .wdag .pijl { font-size: 5vmin; color: var(--zacht); justify-self: end; }
-  .wdag { grid-template-columns: 36% 1fr auto; }
+  /* Week: per dag alleen de dagnaam en de datum; tik voor het hele programma */
+  .lijst .wdag { cursor: pointer; grid-template-columns: 1fr auto auto; padding: 2.4vmin 3vmin; margin: 0 0 1.2vmin; box-shadow: none; }
+  .wdag .wnaam { font-size: 4.8vmin; font-weight: 700; }
+  .wdag .wdatum { font-size: 4.2vmin; color: var(--zacht); }
+  .wdag .pijl { font-size: 5vmin; color: var(--zacht); margin-left: 2vmin; }
+  .lijst .wdag.vandaag { background: var(--accent); }
+  .lijst .wdag.vandaag .wnaam, .lijst .wdag.vandaag .wdatum, .lijst .wdag.vandaag .pijl { color: var(--op-accent, #fff); }
   .terug { font: 700 3.8vmin var(--font); padding: 1.4vmin 3vmin; border-radius: 99px; border: .4vmin solid var(--zacht); background: var(--kaart); color: var(--ink); margin: .4vmin 0 1.6vmin; cursor: pointer; }
 
   /* Nieuw bericht: volledig scherm, af te tikken als gelezen */
@@ -120,6 +126,12 @@
     box-shadow: 0 0 0 .6vmin var(--accent), 0 1.5vmin 4vmin rgba(0,0,0,.12);
   }
   .rij.nu .tijd { color: var(--accent); }
+  /* Wat nú is: een vol vlak in de accentkleur met witte tekst (sterker dan een rand, ook in elk thema) */
+  .lijst .rij.nu { background: var(--accent); color: var(--op-accent, #fff); box-shadow: 0 1.4vmin 3.6vmin rgba(0, 0, 0, .14); border: 0; padding-left: 2.6vmin; }
+  .lijst .rij.nu .tijd, .lijst .rij.nu .titel { color: var(--op-accent, #fff); }
+  .lijst .rij.nu .hint { color: var(--op-accent, #fff); opacity: .9; }
+  .lijst .rij.nu .rij-knop { background: var(--op-accent, #fff); color: var(--accent); }
+  .lijst .rij.nu .gedaan-label { color: var(--op-accent, #fff); }
   /* In de nu-regel staat de knop onder de tekst, zodat de hint ruimte heeft */
   .rij.nu { grid-template-columns: 13vmin 7vmin 1fr; }
   .rij.nu > :last-child { grid-column: 3; justify-self: start; }
@@ -186,6 +198,7 @@
         <button data-w="vandaag" aria-pressed="true">Vandaag</button>
         <button data-w="week" aria-pressed="false">Week</button>
       </div>
+      <h2 class="lijstkop" id="lijstkop">Vandaag</h2>
       <div class="lijst" id="lijst"></div>
     </section>
   </main>
@@ -288,7 +301,6 @@
     const af = i.melding && DW.afvinkStatus(d, i) === 'gedaan';
     if (af) return '<span class="gedaan-label">✓ Gedaan</span>';
     if (i.fase === 'nu' && i.melding) return `<button class="rij-knop" data-af="${i.tijd}">✓ Gedaan</button>`;
-    if (i.fase === 'nu') return '<span class="nu-label">Nu</span>';
     return '<span></span>';
   }
 
@@ -423,25 +435,20 @@
 
   function weekHtml(d) {
     const basis = DW.logisch(d);
-    let h = '<h2>Deze week</h2>';
+    let h = '';
     for (let o = 0; o < 7; o++) {
       const x = new Date(basis);
       x.setDate(x.getDate() + o);
-      // Alleen wat bijzonder is: losse afspraken en dingen op hooguit 3 dagen per week
-      const bijzonder = DW.vandaag(x).filter((i) => i.datum || (i.dagen && i.dagen.length <= 3));
-      const dagnaam = DW.DAGEN[x.getDay()];
-      const naam = o === 0 ? 'Vandaag' : o === 1 ? 'Morgen' : DW.cap(dagnaam);
-      const sub = `${o <= 1 ? dagnaam + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}`;
       h += `<div class="wdag ${o === 0 ? 'vandaag' : ''}" data-o="${o}">
-        <div class="wkop"><b>${naam}</b><span>${sub}</span></div>
-        <div>${bijzonder.length
-          ? bijzonder.map((i) => `<div class="witem"><span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>${i.icoon} ${i.titel}</div>`).join('')
-          : '<div class="wleeg">Een gewone dag</div>'}</div>
+        <span class="wnaam">${DW.cap(DW.DAGEN[x.getDay()])}</span>
+        <span class="wdatum">${x.getDate()} ${DW.MAANDEN[x.getMonth()]}</span>
         <span class="pijl">›</span>
       </div>`;
     }
     return h;
   }
+
+  const kop = (t) => { document.getElementById('lijstkop').textContent = t; };
 
   // Eén dag uit de week: het hele programma van die dag, met een knop terug
   function dagHtml(d, o) {
@@ -449,7 +456,7 @@
     x.setDate(x.getDate() + o);
     const naam = o === 1 ? 'Morgen' : DW.cap(DW.DAGEN[x.getDay()]);
     let h = `<button class="terug" data-terug>‹ Terug naar de week</button>`;
-    h += `<h2>${naam} ${o === 1 ? DW.DAGEN[x.getDay()] + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}</h2>`;
+    kop(`${naam} ${o === 1 ? DW.DAGEN[x.getDay()] + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}`);
     const items = DW.vandaag(x);
     h += items.map((i) => `<div class="rij straks ${i.heleDag ? 'heledag' : ''}">
         <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
@@ -554,6 +561,7 @@
     }
 
     if (weergave === 'week') {
+      kop('Deze week');
       lijst.innerHTML = weekHtml(d);
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
@@ -565,7 +573,7 @@
     if (DW.BERICHT) {
       html += `<div class="bericht"><div class="foto"></div><div><small></small><span class="tekst"></span></div></div>`;
     }
-    html += '<h2>Vandaag</h2>';
+    kop('Vandaag');
     let lijnGezet = false;
     s.items.forEach((i) => {
       if (!s.huidig && !lijnGezet && i.fase === 'straks') {
