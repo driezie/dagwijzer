@@ -126,7 +126,15 @@
   .wdag .pijl { font-size: 5vmin; color: var(--zacht); margin-left: 2vmin; }
   .lijst .wdag.vandaag { background: var(--accent); }
   .lijst .wdag.vandaag .wnaam, .lijst .wdag.vandaag .wdatum, .lijst .wdag.vandaag .pijl { color: var(--op-accent, #fff); }
-  .terug { font: 700 3.8vmin var(--font); padding: 1.4vmin 3vmin; border-radius: 99px; border: .4vmin solid var(--zacht); background: var(--kaart); color: var(--ink); margin: .4vmin 0 1.6vmin; cursor: pointer; }
+  /* Terug naar de week: een duidelijke, volle knop die altijd bovenaan blijft staan */
+  .terug { display: block; width: 100%; font: 700 4.2vmin var(--font); padding: 1.8vmin 3vmin; border-radius: 99px; border: 0;
+    background: var(--accent); color: var(--op-accent, #fff); margin: .4vmin 0 1.4vmin; cursor: pointer; text-align: left; }
+  .terug:active { transform: scale(.98); }
+  /* Vast stuk onder de kop: de terugknop en wat de hele dag duurt, scrollt niet mee */
+  .vast { flex: none; padding: 0 .6vmin; }
+  .vast:empty { display: none; }
+  .vast .rij.heledag { background: var(--kaart); margin: 1vmin 0 0; padding-top: 1.4vmin; padding-bottom: 1.4vmin; }
+  body[data-dagdeel="nacht"] .vast { display: none; }
 
   /* Nieuw bericht: volledig scherm, af te tikken als gelezen */
   .b-foto { width: 22vmin; height: 22vmin; border-radius: 50%; margin: 2vmin auto 3vmin; display: grid; place-items: center; background: var(--accent); color: var(--op-accent, #fff); font-size: 11vmin; font-weight: 700; }
@@ -234,6 +242,7 @@
         <button data-w="week" aria-pressed="false">Week</button>
       </div>
       <h2 class="lijstkop" id="lijstkop">Vandaag</h2>
+      <div class="vast" id="vast"></div>
       <div class="lijst" id="lijst"></div>
     </section>
   </main>
@@ -521,18 +530,29 @@
   const kop = (t) => { document.getElementById('lijstkop').textContent = t; };
 
   // Eén dag uit de week: het hele programma van die dag, met een knop terug
+  const vastEl = document.getElementById('vast');
+  const heleDagHtml = (items) => items.map((i) => `<div class="rij heledag">
+        <span class="tijd">Hele dag</span>
+        <span class="icoon">${i.icoon}</span>
+        <span class="titel">${i.titel}</span><span></span>
+      </div>`).join('');
+
   function dagHtml(d, o) {
     const x = DW.logisch(d);
     x.setDate(x.getDate() + o);
     const naam = o === 1 ? 'Morgen' : DW.cap(DW.DAGEN[x.getDay()]);
-    let h = `<button class="terug" data-terug>‹ Terug naar de week</button>`;
     kop(`${naam} ${o === 1 ? DW.DAGEN[x.getDay()] + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}`);
-    const items = DW.vandaag(x);
+    const alles = DW.vandaag(x);
+    // Terugknop en hele-dag-dingen staan vast bovenaan; de rest scrollt
+    vastEl.dataset.html = '';
+    vastEl.innerHTML = `<button class="terug" data-terug>‹  Terug naar de week</button>` + heleDagHtml(alles.filter((i) => i.heleDag));
+    const items = alles.filter((i) => !i.heleDag);
+    let h = '';
     h += items.map((i) => `<div class="rij straks ${i.heleDag ? 'heledag' : ''}">
         <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
         <span class="icoon">${i.icoon}</span>
         <span class="titel">${i.titel}</span><span></span>
-      </div>`).join('') || '<p class="wleeg">Geen bijzonderheden</p>';
+      </div>`).join('') || (alles.length ? '' : '<p class="wleeg">Geen bijzonderheden</p>');
     return h;
   }
 
@@ -542,13 +562,15 @@
       const o = Number(dag.dataset.o);
       if (o === 0) { weergave = 'vandaag'; } else { weergave = 'dag'; gekozenDag = o; }
       naarNu = true; teken();
-      if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.rij, h2, .terug'), { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
+      if (BEWEEG) G.fromTo([].slice.call(vastEl.children).concat([].slice.call(lijstEl.querySelectorAll('.rij'))), { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
       return;
     }
-    if (e.target.closest('[data-terug]')) {
-      weergave = 'week'; naarNu = true; teken();
-      if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.wdag, h2'), { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
-    }
+  });
+  vastEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-terug]')) return;
+    laatsteAanraking = Date.now();
+    weergave = 'week'; naarNu = true; teken();
+    if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.wdag'), { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
   });
 
   // ── Geluid: een zacht belletje (drie oplopende tonen), nooit een alarm ──
@@ -726,6 +748,7 @@
 
     if (weergave === 'week') {
       kop('Deze week');
+      vastEl.innerHTML = ''; vastEl.dataset.html = '';
       lijst.innerHTML = weekHtml(d);
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
@@ -735,8 +758,11 @@
     // De hele dag staat in de lijst; je kunt omlaag en omhoog slepen
     let html = '';
     kop('Vandaag');
+    // Wat de hele dag duurt (bv. "Sanne komt logeren") blijft altijd zichtbaar onder "Vandaag"
+    const vastHtml = heleDagHtml(s.items.filter((i) => i.heleDag));
+    if (vastEl.dataset.html !== vastHtml) { vastEl.innerHTML = vastHtml; vastEl.dataset.html = vastHtml; }
     let lijnGezet = false;
-    s.items.forEach((i) => {
+    s.items.filter((i) => !i.heleDag).forEach((i) => {
       if (!s.huidig && !lijnGezet && i.fase === 'straks') {
         html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
         lijnGezet = true;
