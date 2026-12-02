@@ -140,6 +140,7 @@
   .lijst .rij.nu .tijd, .lijst .rij.nu .titel { color: var(--op-accent, #fff); }
   .lijst .rij.nu .hint { color: var(--op-accent, #fff); opacity: .9; }
   .lijst .rij.nu .rij-knop { background: var(--op-accent, #fff); color: var(--accent); }
+  .lijst .ruimte { height: 34vh; flex: none; }
   .lijst .rij.nu .gedaan-label { color: var(--op-accent, #fff); }
   /* In de nu-regel staat de knop onder de tekst, zodat de hint ruimte heeft */
   .rij.nu { grid-template-columns: 13vmin 7vmin 1fr; }
@@ -435,7 +436,12 @@
   let naarNu = true;
   const lijstEl = document.getElementById('lijst');
   ['pointerdown', 'touchstart', 'wheel'].forEach((e) =>
-    document.addEventListener(e, () => { laatsteAanraking = Date.now(); }, { passive: true }));
+    document.addEventListener(e, () => { laatsteAanraking = Date.now(); if (G) G.killTweensOf(lijstEl); }, { passive: true }));
+  // 20 seconden niets gedaan op Vandaag? Dan schuift "nu" rustig terug naar het midden
+  const MIDDEN_NA_MS = 20000;
+  setInterval(() => {
+    if (weergave === 'vandaag' && Date.now() - laatsteAanraking > MIDDEN_NA_MS) scrollNaarNu('smooth');
+  }, 2000);
   document.querySelectorAll('.tabs button').forEach((knop) => {
     knop.onclick = () => {
       if (weergave === knop.dataset.w) return;
@@ -456,8 +462,9 @@
     if (weergave !== 'vandaag') { lijstEl.scrollTo({ top: 0, behavior: gedrag }); return; }
     const doel = lijstEl.querySelector('.rij.nu, .nu-lijn');
     if (!doel) return;
-    // Het moment van nu op ongeveer een derde van de hoogte, zodat het vorige moment er net boven staat
-    const top = Math.max(0, doel.offsetTop - lijstEl.clientHeight * 0.3);
+    // Het moment van nu precies in het midden: evenveel van wat geweest is als van wat nog komt
+    const top = Math.max(0, Math.min(lijstEl.scrollHeight - lijstEl.clientHeight,
+      doel.offsetTop + doel.offsetHeight / 2 - lijstEl.clientHeight / 2));
     if (BEWEEG && gedrag === 'smooth' && window.ScrollToPlugin) {
       if (Math.abs(lijstEl.scrollTop - top) > 2) G.to(lijstEl, { scrollTo: { y: top }, duration: 1.2, ease: 'power2.inOut', overwrite: 'auto' });
     } else lijstEl.scrollTop = top;
@@ -619,6 +626,8 @@
       </div>`;
     });
     if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+    // Lege ruimte onderaan, zodat ook het laatste moment van de dag in het midden kan staan
+    html += '<div class="ruimte" aria-hidden="true"></div>';
     lijst.innerHTML = html;
     // Berichttekst via textContent: wat de familie typt, wordt nooit als HTML gelezen
     const b = DW.BERICHT;
