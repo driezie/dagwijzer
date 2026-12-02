@@ -133,7 +133,10 @@
   /* Vast stuk onder de kop: de terugknop en wat de hele dag duurt, scrollt niet mee */
   .vast { flex: none; padding: 0 .6vmin; }
   .vast:empty { display: none; }
-  .vast .rij.heledag { background: var(--kaart); margin: 1vmin 0 0; padding-top: 1.4vmin; padding-bottom: 1.4vmin; }
+  .vast .rij.heledag { background: var(--accent); color: var(--op-accent, #fff); margin: 1vmin 0 0; padding-top: 1.4vmin; padding-bottom: 1.4vmin;
+    grid-template-columns: auto 7vmin 1fr; }
+  .vast .rij.heledag .tijd { color: var(--op-accent, #fff); white-space: nowrap; font-size: 3.6vmin; }
+  .vast .rij.heledag > :last-child:empty { display: none; }
   body[data-dagdeel="nacht"] .vast { display: none; }
 
   /* Nieuw bericht: volledig scherm, af te tikken als gelezen */
