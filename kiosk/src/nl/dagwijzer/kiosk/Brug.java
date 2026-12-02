@@ -84,6 +84,9 @@ public class Brug {
     }
 
     @JavascriptInterface
+    public void volume(final int procent) { app.opUi(() -> app.zetVolume(procent)); }
+
+    @JavascriptInterface
     public void onderhoud(final int minuten) { app.opUi(() -> app.onderhoud(minuten)); }
 
     @JavascriptInterface

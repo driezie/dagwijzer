@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -52,6 +53,7 @@ public class Hoofd extends Activity {
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         zetHelderheid(prefs().getInt("helderheid", 100));
+        zetVolume(prefs().getInt("volume", 70));
 
         brug = new Brug(this);
         richtApparaatIn();
@@ -118,7 +120,8 @@ public class Hoofd extends Activity {
             dpm.addPersistentPreferredActivity(beheerder, thuis, new ComponentName(this, Hoofd.class));
             // Oma kan niet per ongeluk iets kapot instellen
             dpm.addUserRestriction(beheerder, UserManager.DISALLOW_SAFE_BOOT);
-            dpm.addUserRestriction(beheerder, UserManager.DISALLOW_ADJUST_VOLUME);
+            // Geen DISALLOW_ADJUST_VOLUME meer: die zet het geluid helemaal uit. De volumeknoppen doen gewoon niets (onKeyDown).
+            dpm.clearUserRestriction(beheerder, UserManager.DISALLOW_ADJUST_VOLUME);
 
             // droidVNC-NG (scherm delen) instellen als beheerder: niemand hoeft een sleutel of wachtwoord te typen
             org.json.JSONObject v = brug.vncConfig();
@@ -211,6 +214,20 @@ public class Hoofd extends Activity {
         getWindow().setAttributes(lp);
     }
 
+    /** Vast geluidsniveau (in te stellen via de beheerpagina); de volumeknoppen op de tablet doen niets. */
+    void zetVolume(int procent) {
+        int p = Math.max(0, Math.min(100, procent));
+        prefs().edit().putInt("volume", p).apply();
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            if (p > 0) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(max * p / 100f), 0);
+        } catch (Exception e) {
+            Log.w(TAG, "Volume zetten mislukt", e);
+        }
+    }
+
     SharedPreferences prefs() { return getSharedPreferences("dagwijzer", MODE_PRIVATE); }
 
     void opUi(Runnable r) { hand.post(r); }
@@ -221,7 +238,8 @@ public class Hoofd extends Activity {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_MENU) return true;
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_MENU
+                || code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return true;
         return super.onKeyDown(code, e);
     }
 

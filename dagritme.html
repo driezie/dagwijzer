@@ -186,6 +186,11 @@
   .m-ja { background: var(--accent); color: var(--op-accent, #fff); border: 0; }
   .m-later { background: transparent; color: var(--ink); border: .5vmin solid var(--zacht); }
   .m-knoppen button:active { transform: scale(.97); }
+  /* Antwoordknoppen bij een bericht: mogen naar een tweede regel als het er veel zijn */
+  #b-knoppen { flex-wrap: wrap; }
+  #b-knoppen button { margin: 1.4vmin 1.5vmin 0; }
+  #b-knoppen button + button { margin-left: 1.5vmin; }
+  .g-antwoord { font-size: 3.6vmin; color: var(--accent); font-weight: 700; margin-top: .8vmin; }
   .m-fijn { font-size: 7vmin; font-weight: 700; color: var(--accent); margin-top: 5vmin; }
 
   /* Weekweergave: per dag alleen wat bijzonder is (bezoek, afspraken) */
@@ -252,7 +257,7 @@
       <div class="b-foto" id="b-foto"></div>
       <div class="b-van" id="b-van"></div>
       <div class="b-tekst" id="b-tekst"></div>
-      <div class="m-knoppen"><button class="m-ja" id="b-gelezen">✓ Gelezen</button></div>
+      <div class="m-knoppen" id="b-knoppen"></div>
     </div>
   </div>
 
@@ -383,6 +388,7 @@
     m('m-knoppen').hidden = false;
     m('m-fijn').hidden = true;
     m('moment').hidden = false;
+    geluid('moment');
     if (BEWEEG) {
       G.fromTo(m('moment'), { opacity: 0 }, { opacity: 1, duration: 1.6, ease: 'power1.out' });
       G.from('.m-kaart > :not([hidden])', { opacity: 0, y: 28, duration: 1, stagger: 0.12, ease: 'power3.out', delay: 0.35 });
@@ -544,6 +550,34 @@
     }
   });
 
+  // ── Geluid: een zacht belletje (drie oplopende tonen), nooit een alarm ──
+  // Gemaakt met Web Audio, dus er hoeft geen geluidsbestand mee. Niet 's nachts, en nooit twee keer vlak na elkaar.
+  let geluidCtx = null, laatsteGeluid = 0;
+  function geluid(soort) {
+    if (document.body.dataset.dagdeel === 'nacht' || Date.now() - laatsteGeluid < 8000) return;
+    laatsteGeluid = Date.now();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!geluidCtx) geluidCtx = new AC();
+      if (geluidCtx.state === 'suspended') geluidCtx.resume();
+      const tonen = soort === 'bericht' ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99];
+      const start = geluidCtx.currentTime + 0.05;
+      tonen.forEach((f, n) => {
+        const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        const t = start + n * 0.3;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.4, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        o.connect(g); g.connect(geluidCtx.destination);
+        o.start(t); o.stop(t + 1.7);
+      });
+    } catch (e) { /* geen geluid mogelijk */ }
+  }
+  // Sommige browsers willen eerst een tik voordat er geluid mag; de kiosk-app staat het altijd toe
+  document.addEventListener('pointerdown', () => { if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume(); }, { passive: true });
+
   // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
   // Niet tikken: na 5 minuten gaat het vanzelf weg; terugkijken kan altijd via "Berichten" linksboven.
   let berichtOpen = null, berichtTimer = null;
@@ -557,7 +591,24 @@
     m('b-foto').textContent = (b.van || '?').charAt(0).toUpperCase();
     m('b-van').textContent = `Van ${b.van}`;
     m('b-tekst').textContent = b.tekst;
+    // Knoppen: de antwoorden die de familie meegaf, of anders gewoon "Gelezen"
+    const knoppen = m('b-knoppen');
+    knoppen.innerHTML = '';
+    const opties = b.opties && b.opties.length ? b.opties : null;
+    (opties || ['✓ Gelezen']).forEach((tekst, n) => {
+      const k = document.createElement('button');
+      k.className = 'm-ja';
+      k.textContent = tekst;
+      k.onclick = () => {
+        if (!berichtOpen) return;
+        if (opties) DW.beantwoord(berichtOpen, tekst); else DW.markeerGelezen(berichtOpen);
+        sluitBericht();
+        setTimeout(teken, 800);
+      };
+      knoppen.appendChild(k);
+    });
     m('bscherm').hidden = false;
+    geluid('bericht');
     if (BEWEEG) {
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power1.out' });
       G.from('#bscherm .m-kaart > *', { opacity: 0, y: 24, duration: 0.9, stagger: 0.1, ease: 'power3.out', delay: 0.3 });
@@ -572,11 +623,6 @@
     if (BEWEEG) G.to(el, { opacity: 0, duration: 0.7, onComplete: () => { el.hidden = true; } });
     else { el.classList.remove('zicht'); el.hidden = true; }
   }
-  m('b-gelezen').onclick = () => {
-    if (berichtOpen) DW.markeerGelezen(berichtOpen);
-    sluitBericht();
-    setTimeout(teken, 800);
-  };
 
   // ── Berichten terugkijken (knop naast de batterij) ───────────────────
   const tweeCijfers = (n) => (n < 10 ? '0' : '') + n;
@@ -605,7 +651,8 @@
       const tekst = document.createElement('div');
       const wie = document.createElement('div'); wie.className = 'g-wie'; wie.textContent = `${b.van}, ${wanneer(b.tijd)}`;
       const t = document.createElement('div'); t.className = 'g-tekst'; t.textContent = b.tekst;
-      tekst.appendChild(wie); tekst.appendChild(t); item.appendChild(foto); item.appendChild(tekst); doos.appendChild(item);
+      tekst.appendChild(wie); tekst.appendChild(t);
+      if (b.antwoord) { const a = document.createElement('div'); a.className = 'g-antwoord'; a.textContent = `Jij antwoordde: ${b.antwoord}`; tekst.appendChild(a); } item.appendChild(foto); item.appendChild(tekst); doos.appendChild(item);
     });
     doos.scrollTop = 0;
     // Wie de berichten openklapt, heeft het nieuwste bericht gezien
@@ -726,6 +773,7 @@
         if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });
       }
     }
+    if (!eersteRender && nu && nu !== vorigNu && !s.nacht) geluid('moment');
     eersteRender = false;
     vorigeTijd = tijd;
     vorigNu = nu;

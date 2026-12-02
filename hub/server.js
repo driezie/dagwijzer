@@ -320,7 +320,7 @@ const NOVNC = path.join(HIER, 'node_modules', '@novnc', 'novnc');
 const PUBLIEK = path.join(HIER, 'publiek');
 
 // ── Routes ────────────────────────────────────────────────────────────
-const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
+const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
 
 // ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
 const UPDATES = path.join(CFG.data, 'updates');
@@ -369,6 +369,16 @@ const server = http.createServer(async (req, res) => {
         const wasOffline = staat.offlineGemeld;
         staat.laatsteHartslag = Date.now();
         staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
+        // Antwoord van oma op een bericht (ja/nee/…): één keer melden, ook als het pas later binnenkomt
+        const a = info.antwoord;
+        if (a && a.id && a.tekst && !(staat.antwoord && staat.antwoord.id === a.id && staat.antwoord.tijd === a.tijd)) {
+          staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: Number(a.tijd) || Date.now() };
+          const lb = staat.laatsteBericht && staat.laatsteBericht.id === staat.antwoord.id ? staat.laatsteBericht : null;
+          log(`Oma antwoordde: ${staat.antwoord.tekst}`);
+          mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
+            `Oma tikte om ${klok(staat.antwoord.tijd)} op "${staat.antwoord.tekst}"` +
+            (lb ? `\n\nOp het bericht van ${lb.van}: "${lb.tekst}"` : '') + '\n');
+        }
         if (wasOffline) {
           staat.offlineGemeld = false;
           log('Tablet weer online');
@@ -500,6 +510,7 @@ const server = http.createServer(async (req, res) => {
         agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
         email: !!(CFG.resendKey && CFG.meldingAan),
         laatsteBericht: staat.laatsteBericht || null,
+        antwoord: staat.antwoord || null,
         log: staat.log.slice(0, 30),
       });
     }

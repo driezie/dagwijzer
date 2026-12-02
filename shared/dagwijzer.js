@@ -406,7 +406,7 @@ const DW = (() => {
       if (!b) return undefined;
       if (b.weg) return null;
       if (b.tot && b.tot < dagSleutel(logisch(nu()))) return undefined;
-      return { van: b.van, tekst: b.tekst, id: b.id };
+      return { van: b.van, tekst: b.tekst, id: b.id, opties: Array.isArray(b.opties) ? b.opties.slice(0, 4) : [] };
     } catch (e) { return undefined; }
   }
 
@@ -416,6 +416,7 @@ const DW = (() => {
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
+    else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
     else if (o.type === 'screenshot' && KIOSK && KIOSK.screenshot) KIOSK.screenshot();
     else if (o.type === 'scherm-delen' && KIOSK && KIOSK.schermDelen) KIOSK.schermDelen();
     else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);
@@ -444,6 +445,18 @@ const DW = (() => {
     try { localStorage.setItem('dagwijzer-gelezen', JSON.stringify({ id, tijd: Date.now() })); } catch (e) { /* geen opslag */ }
     hartslag();
   }
+  // Oma tikt op een antwoordknop: gaat mee met elke hartslag tot de hub het heeft (dus ook als het internet even weg is)
+  function beantwoord(id, tekst) {
+    const tijd = Date.now();
+    try {
+      localStorage.setItem('dagwijzer-antwoord', JSON.stringify({ id, tekst, tijd }));
+      localStorage.setItem('dagwijzer-gelezen', JSON.stringify({ id, tijd }));
+      const lijst = JSON.parse(localStorage.getItem(GESCHIEDENIS)) || [];
+      lijst.forEach((x) => { if (x.id === id) x.antwoord = tekst; });
+      localStorage.setItem(GESCHIEDENIS, JSON.stringify(lijst));
+    } catch (e) { /* geen opslag */ }
+    hartslag();
+  }
 
   // Elke 30 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
   async function hartslag(naRun) {
@@ -463,6 +476,7 @@ const DW = (() => {
           pagina: location.pathname.split('/').pop(), agenda: AGENDA.length,
           sheet: BRON.ritme ? laatsteSucces : null,
           berichtGelezen: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-gelezen')); } catch (e) { return null; } })(),
+          antwoord: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-antwoord')); } catch (e) { return null; } })(),
         }),
       });
       if (r.ok) {
@@ -541,7 +555,7 @@ const DW = (() => {
   const afvinkStatus = (d, i) => localStorage.getItem(afvinkSleutel(d, i)); // 'gedaan' | 'later' | null
   const zetAfvink = (d, i, waarde) => localStorage.setItem(afvinkSleutel(d, i), waarde);
 
-  return { nu, berichten, berichtGelezen, markeerGelezen, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  return { nu, berichten, berichtGelezen, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; } };
