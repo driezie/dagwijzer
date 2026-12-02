@@ -13,12 +13,16 @@ hub = cfg['hubUrl'].rstrip('/')
 
 jar = http.cookiejar.CookieJar()
 web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-ww = os.environ.get('DAGWIJZER_BEHEER_WACHTWOORD') or getpass.getpass('Beheerwachtwoord van de hub: ')
-web.open(hub + '/login', urllib.parse.urlencode({'wachtwoord': ww}).encode())
-if not any(c.name == 'dw_sessie' for c in jar):
-    sys.exit('Inloggen bij de hub mislukt')
+sleutel = cfg.get('updateToken')  # publiceersleutel (zelfde als UPDATE_TOKEN op de hub)
+if not sleutel:
+    ww = os.environ.get('DAGWIJZER_BEHEER_WACHTWOORD') or getpass.getpass('Beheerwachtwoord van de hub: ')
+    web.open(hub + '/login', urllib.parse.urlencode({'wachtwoord': ww}).encode())
+    if not any(c.name == 'dw_sessie' for c in jar):
+        sys.exit('Inloggen bij de hub mislukt')
 
 def stuur(pad, bestand, kop):
+    if sleutel:
+        kop = dict(kop, Authorization='Bearer ' + sleutel)
     req = urllib.request.Request(hub + pad, data=open(bestand, 'rb').read(), method='POST', headers=kop)
     print(pad, '->', json.loads(web.open(req).read()))
 

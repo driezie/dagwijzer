@@ -41,6 +41,15 @@
   .zij .datum { font-size: 5vmin; font-weight: 500; margin-top: 1.2vmin; }
   .zij > :not(.weer) { position: relative; z-index: 1; }
 
+  /* Batterij linksboven: klein en rustig, zodat jij (en de zorg) het op de tablet kunt zien */
+  .zij > .batterij { position: absolute; top: 2.6vmin; left: 3vmin; z-index: 2; display: flex; align-items: center; font-size: 3vmin; font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; }
+  .batterij[hidden] { display: none; }
+  .bat-romp { position: relative; width: 5.6vmin; height: 2.8vmin; border: .35vmin solid currentColor; border-radius: .7vmin; padding: .3vmin; margin-right: 1.2vmin; }
+  .bat-romp::after { content: ''; position: absolute; right: -1vmin; top: 50%; width: .6vmin; height: 1.2vmin; transform: translateY(-50%); background: currentColor; border-radius: 0 .3vmin .3vmin 0; }
+  .bat-vul { height: 100%; border-radius: .3vmin; background: currentColor; transition: width 1s; }
+  .batterij.laag .bat-vul { background: #B4472A; }
+  .bat-laad { margin-right: .6vmin; }
+
   /* Het weer als zachte achtergrond achter de linkerbalk */
   .weer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none; }
   .w-zon { position: absolute; top: -14vmin; right: -14vmin; width: 48vmin; height: 48vmin; border-radius: 50%;
@@ -186,6 +195,7 @@
   <main class="scherm">
     <aside class="zij">
       <div class="weer" id="weer" aria-hidden="true"></div>
+      <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
       <div class="klok" id="klok"></div>
       <div class="dag" id="dag"></div>
       <div class="datum" id="datum"></div>
@@ -395,6 +405,26 @@
 
   const teken = () => render(DW.nu());
 
+  // ── Batterij linksboven ──
+  // In de kiosk-app via de app zelf; in een gewone browser via navigator.getBattery (als die bestaat)
+  let batterijInfo = null;
+  if (!window.Kiosk && navigator.getBattery) {
+    navigator.getBattery().then((b) => {
+      const zet = () => { batterijInfo = { niveau: Math.round(b.level * 100), laadt: b.charging }; tekenBatterij(); };
+      zet(); b.addEventListener('levelchange', zet); b.addEventListener('chargingchange', zet);
+    }).catch(() => {});
+  }
+  function tekenBatterij() {
+    if (window.Kiosk && window.Kiosk.batterij) { try { batterijInfo = JSON.parse(window.Kiosk.batterij()); } catch (e) { /* onbekend */ } }
+    const el = document.getElementById('batterij');
+    if (!batterijInfo || typeof batterijInfo.niveau !== 'number') { el.hidden = true; return; }
+    el.hidden = false;
+    document.getElementById('bat-vul').style.width = Math.max(4, batterijInfo.niveau) + '%';
+    document.getElementById('bat-pct').textContent = batterijInfo.niveau + '%';
+    document.getElementById('bat-laad').hidden = !batterijInfo.laadt;
+    el.classList.toggle('laag', batterijInfo.niveau <= 15 && !batterijInfo.laadt);
+  }
+
   // ── Weergave Vandaag / Week / één dag, en omlaag slepen ─────────────
   // Na 5 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
@@ -522,6 +552,7 @@
   function render(d) {
     const dd = DW.dagdeel(d);
     tekenWeer(DW.WEER, dd.key === 'nacht');
+    tekenBatterij();
     document.body.dataset.dagdeel = dd.key;
     if (TOON_WIJZERKLOK) DW.analogeKlok(document.getElementById('klok'), d);
     document.getElementById('dag').textContent = DW.cap(DW.dagNaam(d));

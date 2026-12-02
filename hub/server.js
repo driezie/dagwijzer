@@ -27,6 +27,8 @@ const CFG = {
   meldingVan: process.env.MELDING_VAN || 'Dagwijzer <onboarding@resend.dev>',
   vncId: process.env.VNC_ID || 'dagwijzer',
   vncWachtwoord: process.env.VNC_WACHTWOORD || '',
+  // Sleutel voor kiosk/publiceer.py: mag alleen updates klaarzetten en de status lezen
+  updateToken: process.env.UPDATE_TOKEN || '',
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
@@ -473,7 +475,10 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/uitloggen') { res.writeHead(303, { Location: '/', 'Set-Cookie': 'dw_sessie=; Path=/; Max-Age=0' }); return res.end(); }
 
-    if (!sessieGeldig(req)) {
+    const publiceert = CFG.updateToken.length >= 24 &&
+      gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.updateToken) &&
+      (p.startsWith('/api/beheer/update') || p === '/api/beheer/status');
+    if (!sessieGeldig(req) && !publiceert) {
       if (p.startsWith('/api/')) return stuur(res, 401, { fout: 'niet ingelogd' });
       return statisch(res, PUBLIEK, 'login.html');
     }
