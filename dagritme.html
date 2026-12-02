@@ -163,6 +163,8 @@
   /* In de nu-regel staat de knop onder de tekst, zodat de hint ruimte heeft */
   .rij.nu { grid-template-columns: 13vmin 7vmin 1fr; }
   .rij.nu > :last-child { grid-column: 3; justify-self: start; }
+  /* Geen label (leeg)? Dan ook geen extra regel: evenveel ruimte boven als onder */
+  .rij.nu > :last-child:empty { display: none; }
   .rij.nu .titel { font-weight: 700; }
   .rij.nu .hint { display: block; font-size: 3.6vmin; color: var(--zacht); font-weight: 500; margin-top: .4vmin; }
   .hint { display: none; }
