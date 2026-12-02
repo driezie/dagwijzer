@@ -213,7 +213,7 @@
       <div class="weer" id="weer" aria-hidden="true"></div>
       <div class="statusbalk">
         <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
-        <button class="berichtknop" id="berichtknop" hidden><span class="env">✉</span>Berichten</button>
+        <button class="berichtknop" id="berichtknop"><span class="env">✉</span>Berichten</button>
       </div>
       <div class="klok" id="klok"></div>
       <div class="dag" id="dag"></div>
@@ -589,7 +589,6 @@
   function tekenBerichtknop() {
     const lijst = DW.berichten();
     const knop = m('berichtknop');
-    knop.hidden = !lijst.length;
     const b = DW.BERICHT;
     knop.classList.toggle('nieuw', !!(b && b.id && DW.berichtGelezen() !== b.id));
   }
