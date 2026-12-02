@@ -42,13 +42,33 @@
   .zij > :not(.weer) { position: relative; z-index: 1; }
 
   /* Batterij linksboven: klein en rustig, zodat jij (en de zorg) het op de tablet kunt zien */
-  .zij > .batterij { position: absolute; top: 2.6vmin; left: 3vmin; z-index: 2; display: flex; align-items: center; font-size: 3vmin; font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; }
+  .zij > .statusbalk { position: absolute; top: 2.2vmin; left: 3vmin; right: 3vmin; z-index: 2; display: flex; align-items: center; }
+  .batterij { display: flex; align-items: center; font-size: 3vmin; font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; }
   .batterij[hidden] { display: none; }
   .bat-romp { position: relative; width: 5.6vmin; height: 2.8vmin; border: .35vmin solid currentColor; border-radius: .7vmin; padding: .3vmin; margin-right: 1.2vmin; }
   .bat-romp::after { content: ''; position: absolute; right: -1vmin; top: 50%; width: .6vmin; height: 1.2vmin; transform: translateY(-50%); background: currentColor; border-radius: 0 .3vmin .3vmin 0; }
   .bat-vul { height: 100%; border-radius: .3vmin; background: currentColor; transition: width 1s; }
   .batterij.laag .bat-vul { background: #B4472A; }
   .bat-laad { margin-right: .6vmin; }
+  /* Knop naast de batterij: alle berichten nog eens rustig teruglezen */
+  .berichtknop { margin-left: auto; display: flex; align-items: center; font: 700 3.2vmin var(--font); color: var(--ink); background: var(--kaart);
+    border: .35vmin solid var(--zacht); border-radius: 99px; padding: .9vmin 2.4vmin; cursor: pointer; position: relative; }
+  .berichtknop[hidden] { display: none; }
+  .berichtknop .env { font-size: 3.6vmin; margin-right: 1.2vmin; }
+  .berichtknop.nieuw::after { content: ''; position: absolute; top: -.4vmin; right: -.4vmin; width: 2.2vmin; height: 2.2vmin; border-radius: 50%; background: #B4472A; border: .4vmin solid var(--kaart); }
+
+  /* Berichtengeschiedenis: volledig scherm, nieuwste bovenaan */
+  .geschiedenis { place-items: stretch; }
+  .g-binnen { display: flex; flex-direction: column; height: 100vh; padding: 4vmin 8vw 3vmin; }
+  .g-kop { font-size: 7vmin; font-weight: 700; margin-bottom: 2.4vmin; flex: none; }
+  .g-lijst { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 4vmin;
+    -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent); mask-image: linear-gradient(to bottom, #000 90%, transparent); }
+  .g-item { display: flex; align-items: flex-start; background: var(--kaart); border-radius: 2.6vmin; padding: 2.6vmin 3vmin; margin-bottom: 1.8vmin; }
+  .g-item .b-foto { width: 11vmin; height: 11vmin; font-size: 5.4vmin; margin: 0 3vmin 0 0; flex: none; }
+  .g-wie { font-size: 3.6vmin; color: var(--zacht); }
+  .g-tekst { font-size: 5.4vmin; font-weight: 700; line-height: 1.2; margin-top: .6vmin; }
+  .g-leeg { font-size: 5vmin; color: var(--zacht); margin-top: 6vmin; text-align: center; }
+  .geschiedenis .m-knoppen { margin-top: 2vmin; flex: none; }
 
   /* Het weer als zachte achtergrond achter de linkerbalk */
   .weer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none; }
@@ -69,7 +89,6 @@
   .tabs button + button { margin-left: 1.6vmin; }
   .nu-lijn::before { margin-right: 2vmin; }
   .nu-lijn::after { margin-left: 2vmin; }
-  .bericht .foto { margin-right: 2.4vmin; }
   .m-knoppen button + button { margin-left: 3vmin; }
 
   /* Met GSAP regelt JavaScript het in- en uitfaden */
@@ -152,10 +171,6 @@
   .nu-lijn { display: flex; align-items: center; margin: 1.4vmin 0; color: var(--accent); font-weight: 700; font-size: 3.6vmin; }
   .nu-lijn::before, .nu-lijn::after { content: ''; flex: 1; height: .5vmin; background: var(--accent); border-radius: 9px; }
 
-  /* Bericht van familie (uit de Google Sheet) */
-  .bericht { display: flex; align-items: center; background: var(--kaart); border-radius: 2.4vmin; padding: 1.8vmin 2.6vmin; margin-bottom: 2.6vmin; font-size: 3.8vmin; line-height: 1.25; }
-  .bericht .foto { width: 8vmin; height: 8vmin; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--op-accent, #fff); font-weight: 700; font-size: 4.2vmin; }
-  .bericht small { display: block; font-size: 3vmin; color: var(--zacht); }
 
   /* Volledig-scherm moment: rustig in beeld, nooit met geluid, verdwijnt vanzelf */
   .moment { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); opacity: 0; transition: opacity 2s ease; }
@@ -196,7 +211,10 @@
   <main class="scherm">
     <aside class="zij">
       <div class="weer" id="weer" aria-hidden="true"></div>
-      <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
+      <div class="statusbalk">
+        <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
+        <button class="berichtknop" id="berichtknop" hidden><span class="env">✉</span>Berichten</button>
+      </div>
       <div class="klok" id="klok"></div>
       <div class="dag" id="dag"></div>
       <div class="datum" id="datum"></div>
@@ -235,6 +253,14 @@
       <div class="b-van" id="b-van"></div>
       <div class="b-tekst" id="b-tekst"></div>
       <div class="m-knoppen"><button class="m-ja" id="b-gelezen">✓ Gelezen</button></div>
+    </div>
+  </div>
+
+  <div class="moment geschiedenis" id="gscherm" hidden>
+    <div class="g-binnen">
+      <div class="g-kop">Berichten</div>
+      <div class="g-lijst" id="g-lijst"></div>
+      <div class="m-knoppen"><button class="m-ja" id="g-sluit">Terug</button></div>
     </div>
   </div>
 
@@ -452,7 +478,7 @@
       naarNu = true;
       teken();
       if (!BEWEEG) return;
-      const regels = lijstEl.querySelectorAll('.rij, .wdag, .bericht, h2');
+      const regels = lijstEl.querySelectorAll('.rij, .wdag, h2');
       G.killTweensOf(regels);
       G.fromTo(regels, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.18 }, overwrite: true });
     };
@@ -519,7 +545,7 @@
   });
 
   // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
-  // Niet tikken: na 5 minuten gaat het vanzelf weg (het bericht blijft gewoon bovenaan de lijst staan).
+  // Niet tikken: na 5 minuten gaat het vanzelf weg; terugkijken kan altijd via "Berichten" linksboven.
   let berichtOpen = null, berichtTimer = null;
   const berichtWeg = () => { try { return localStorage.getItem('dagwijzer-bericht-weggezet'); } catch (e) { return null; } };
   function toonBericht(s) {
@@ -552,6 +578,58 @@
     setTimeout(teken, 800);
   };
 
+  // ── Berichten terugkijken (knop naast de batterij) ───────────────────
+  const tweeCijfers = (n) => (n < 10 ? '0' : '') + n;
+  function wanneer(t) {
+    const d = new Date(t), nu = DW.nu();
+    const dagen = Math.round((new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    const dag = dagen === 0 ? 'vandaag' : dagen === 1 ? 'gisteren' : `${DW.DAGEN[d.getDay()].toLowerCase()} ${d.getDate()} ${DW.MAANDEN[d.getMonth()]}`;
+    return `${dag} om ${tweeCijfers(d.getHours())}:${tweeCijfers(d.getMinutes())}`;
+  }
+  function tekenBerichtknop() {
+    const lijst = DW.berichten();
+    const knop = m('berichtknop');
+    knop.hidden = !lijst.length;
+    const b = DW.BERICHT;
+    knop.classList.toggle('nieuw', !!(b && b.id && DW.berichtGelezen() !== b.id));
+  }
+  let geschiedenisOpen = false;
+  function openGeschiedenis() {
+    const lijst = DW.berichten();
+    const doos = m('g-lijst');
+    doos.innerHTML = '';
+    if (!lijst.length) doos.innerHTML = '<div class="g-leeg">Nog geen berichten</div>';
+    // Alles via textContent: wat de familie typt, wordt nooit als HTML gelezen
+    lijst.forEach((b) => {
+      const item = document.createElement('div'); item.className = 'g-item';
+      const foto = document.createElement('div'); foto.className = 'b-foto'; foto.textContent = (b.van || '?').charAt(0).toUpperCase();
+      const tekst = document.createElement('div');
+      const wie = document.createElement('div'); wie.className = 'g-wie'; wie.textContent = `${b.van}, ${wanneer(b.tijd)}`;
+      const t = document.createElement('div'); t.className = 'g-tekst'; t.textContent = b.tekst;
+      tekst.appendChild(wie); tekst.appendChild(t); item.appendChild(foto); item.appendChild(tekst); doos.appendChild(item);
+    });
+    doos.scrollTop = 0;
+    // Wie de berichten openklapt, heeft het nieuwste bericht gezien
+    if (lijst[0] && DW.berichtGelezen() !== lijst[0].id) DW.markeerGelezen(lijst[0].id);
+    geschiedenisOpen = true;
+    const el = m('gscherm');
+    el.hidden = false;
+    if (BEWEEG) {
+      G.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.out' });
+      G.from('#g-lijst .g-item', { opacity: 0, y: 18, duration: 0.6, stagger: 0.06, ease: 'power3.out', delay: 0.15 });
+    } else el.classList.add('zicht');
+  }
+  function sluitGeschiedenis() {
+    if (!geschiedenisOpen) return;
+    geschiedenisOpen = false;
+    const el = m('gscherm');
+    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.5, onComplete: () => { el.hidden = true; } });
+    else { el.classList.remove('zicht'); el.hidden = true; }
+    tekenBerichtknop();
+  }
+  m('berichtknop').onclick = () => { laatsteAanraking = Date.now(); openGeschiedenis(); };
+  m('g-sluit').onclick = sluitGeschiedenis;
+
   let eersteRender = true;
   let vorigeTijd = '';
   let vorigNu = '';
@@ -575,6 +653,8 @@
     // 5 minuten niet aangeraakt? Alles terug naar Vandaag, met nu in beeld
     const stil = Date.now() - laatsteAanraking > TERUG_NA_MS;
     if (stil && weergave !== 'vandaag') { weergave = 'vandaag'; naarNu = true; }
+    if (stil) sluitGeschiedenis();
+    tekenBerichtknop();
     const tab = weergave === 'dag' ? 'week' : weergave;
     document.querySelectorAll('.tabs button').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.w === tab)));
     const scrollVoor = lijst.scrollTop;
@@ -608,9 +688,6 @@
 
     // De hele dag staat in de lijst; je kunt omlaag en omhoog slepen
     let html = '';
-    if (DW.BERICHT) {
-      html += `<div class="bericht"><div class="foto"></div><div><small></small><span class="tekst"></span></div></div>`;
-    }
     kop('Vandaag');
     let lijnGezet = false;
     s.items.forEach((i) => {
@@ -629,13 +706,6 @@
     // Lege ruimte onderaan, zodat ook het laatste moment van de dag in het midden kan staan
     html += '<div class="ruimte" aria-hidden="true"></div>';
     lijst.innerHTML = html;
-    // Berichttekst via textContent: wat de familie typt, wordt nooit als HTML gelezen
-    const b = DW.BERICHT;
-    if (b) {
-      lijst.querySelector('.bericht .foto').textContent = b.van[0];
-      lijst.querySelector('.bericht small').textContent = `Bericht van ${b.van}`;
-      lijst.querySelector('.bericht .tekst').textContent = b.tekst;
-    }
     // Scrollpositie bewaren bij het verversen, behalve als we naar nu moeten
     if (naarNu || stil) scrollNaarNu(naarNu && scrollVoor === 0 ? 'auto' : 'smooth');
     else lijst.scrollTop = scrollVoor;
@@ -651,7 +721,7 @@
       if (eersteRender) {
         G.from('.zij > :not(.weer)', { opacity: 0, y: 22, duration: 0.9, stagger: 0.08, ease: 'power3.out' });
         G.from('.tabs button', { opacity: 0, y: -10, duration: 0.6, stagger: 0.08, ease: 'power2.out', delay: 0.2 });
-        G.from(lijstEl.querySelectorAll('.rij, .bericht, h2'), { opacity: 0, y: 16, duration: 0.6, stagger: 0.04, ease: 'power2.out', delay: 0.3 });
+        G.from(lijstEl.querySelectorAll('.rij, h2'), { opacity: 0, y: 16, duration: 0.6, stagger: 0.04, ease: 'power2.out', delay: 0.3 });
       } else {
         if (tijd !== vorigeTijd) G.fromTo('#digi', { opacity: 0.35, y: -8 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
         if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });

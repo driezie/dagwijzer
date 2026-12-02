@@ -423,6 +423,21 @@ const DW = (() => {
     else if (o.type === 'update' && KIOSK && KIOSK.zoekUpdate) KIOSK.zoekUpdate();
   }
 
+  // Geschiedenis: elk bericht dat ooit op de tablet kwam, nieuwste eerst (de laatste 30)
+  const GESCHIEDENIS = 'dagwijzer-berichten';
+  function berichten() {
+    let lijst = [];
+    try { lijst = JSON.parse(localStorage.getItem(GESCHIEDENIS)) || []; } catch (e) { lijst = []; }
+    const h = hubBericht(), b = h !== undefined ? h : BERICHT;
+    if (b && b.id && b.tekst && !lijst.some((x) => x.id === b.id)) {
+      const tijd = /^\d{12,}$/.test(b.id) ? Number(b.id) : Date.now();  // hub-berichten: id is het verstuurmoment
+      lijst.unshift({ id: b.id, van: b.van, tekst: b.tekst, tijd });
+      lijst = lijst.slice(0, 30);
+      try { localStorage.setItem(GESCHIEDENIS, JSON.stringify(lijst)); } catch (e) { /* geen opslag */ }
+    }
+    return lijst;
+  }
+
   // Gelezen berichten (de beheerpagina laat zien wanneer)
   const berichtGelezen = () => { try { return (JSON.parse(localStorage.getItem('dagwijzer-gelezen')) || {}).id; } catch (e) { return null; } };
   function markeerGelezen(id) {
@@ -526,7 +541,7 @@ const DW = (() => {
   const afvinkStatus = (d, i) => localStorage.getItem(afvinkSleutel(d, i)); // 'gedaan' | 'later' | null
   const zetAfvink = (d, i, waarde) => localStorage.setItem(afvinkSleutel(d, i), waarde);
 
-  return { nu, berichtGelezen, markeerGelezen, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  return { nu, berichten, berichtGelezen, markeerGelezen, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; } };
