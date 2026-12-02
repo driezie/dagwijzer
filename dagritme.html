@@ -471,7 +471,7 @@
   // Na 2 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
   const TERUG_NA_MS = 2 * 60000;
-  const BERICHT_WEG_MS = 5 * 60000;  // een nieuw bericht mag wat langer in beeld blijven
+  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt elke 5 minuten opnieuw (niet 's nachts)
   let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
   let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
   let laatsteAanraking = 0;
@@ -596,12 +596,12 @@
   document.addEventListener('pointerdown', () => { if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume(); }, { passive: true });
 
   // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
-  // Niet tikken: na 5 minuten gaat het vanzelf weg; terugkijken kan altijd via "Berichten" linksboven.
+  // Het bericht blijft staan tot oma op een knop tikt (en is 's nachts even uit beeld). Terugkijken kan via "Berichten".
   let berichtOpen = null, berichtTimer = null;
-  const berichtWeg = () => { try { return localStorage.getItem('dagwijzer-bericht-weggezet'); } catch (e) { return null; } };
+  try { localStorage.removeItem('dagwijzer-bericht-weggezet'); } catch (e) { /* oud: berichten gingen vroeger vanzelf weg */ }
   function toonBericht(s) {
     const b = DW.BERICHT;
-    const moetZien = b && b.id && !s.nacht && !moment && DW.berichtGelezen() !== b.id && berichtWeg() !== b.id;
+    const moetZien = b && b.id && !s.nacht && !moment && DW.berichtGelezen() !== b.id;
     if (!moetZien) { if (berichtOpen && (!b || b.id !== berichtOpen)) sluitBericht(); return; }
     if (berichtOpen === b.id) return;
     berichtOpen = b.id;
@@ -630,11 +630,12 @@
       // Snel en licht: alleen het hele scherm in één keer infaden (losse regels animeren is traag op deze tablet)
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
-    clearTimeout(berichtTimer);
-    berichtTimer = setTimeout(() => { try { localStorage.setItem('dagwijzer-bericht-weggezet', b.id); } catch (e) {} sluitBericht(); }, BERICHT_WEG_MS);
+    // Blijft staan tot oma tikt; tot die tijd elke 5 minuten zacht het belletje (geluid() zwijgt 's nachts)
+    clearInterval(berichtTimer);
+    berichtTimer = setInterval(() => { if (berichtOpen) geluid('bericht'); }, BERICHT_GELUID_MS);
   }
   function sluitBericht() {
-    clearTimeout(berichtTimer);
+    clearInterval(berichtTimer);
     berichtOpen = null;
     const el = m('bscherm');
     if (BEWEEG) G.to(el, { opacity: 0, duration: 0.3, onComplete: () => { el.hidden = true; } });
