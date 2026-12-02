@@ -458,7 +458,7 @@ const DW = (() => {
     hartslag();
   }
 
-  // Elke 30 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
+  // Elke 10 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
   async function hartslag(naRun) {
     if (!HUB) return;
     let batterij = null, laadt = null;
@@ -527,7 +527,8 @@ const DW = (() => {
       laadAgenda().then(run);
       setInterval(() => laadAgenda().then(run), 5 * 60000);
       hartslag(run);
-      setInterval(() => hartslag(run), 30000);
+      // Elke 10 seconden: een nieuw bericht staat zo vrijwel direct op het scherm
+      setInterval(() => hartslag(run), 10000);
     }
     run();
     setInterval(run, 10000);

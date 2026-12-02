@@ -51,10 +51,9 @@
   .batterij.laag .bat-vul { background: #B4472A; }
   .bat-laad { margin-right: .6vmin; }
   /* Knop naast de batterij: alle berichten nog eens rustig teruglezen */
-  .berichtknop { margin-left: auto; display: flex; align-items: center; font: 700 3.2vmin var(--font); color: var(--ink); background: var(--kaart);
-    border: .35vmin solid var(--zacht); border-radius: 99px; padding: .9vmin 2.4vmin; cursor: pointer; position: relative; }
+  .berichtknop { margin-left: auto; display: flex; align-items: center; font: 700 3.2vmin var(--font); color: var(--op-accent, #fff); background: var(--accent);
+    border: 0; border-radius: 99px; padding: 1.2vmin 3vmin; cursor: pointer; position: relative; }
   .berichtknop[hidden] { display: none; }
-  .berichtknop .env { font-size: 3.6vmin; margin-right: 1.2vmin; }
   .berichtknop.nieuw::after { content: ''; position: absolute; top: -.4vmin; right: -.4vmin; width: 2.2vmin; height: 2.2vmin; border-radius: 50%; background: #B4472A; border: .4vmin solid var(--kaart); }
 
   /* Berichtengeschiedenis: volledig scherm, nieuwste bovenaan */
@@ -218,7 +217,7 @@
       <div class="weer" id="weer" aria-hidden="true"></div>
       <div class="statusbalk">
         <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
-        <button class="berichtknop" id="berichtknop"><span class="env">✉</span>Berichten</button>
+        <button class="berichtknop" id="berichtknop">Berichten</button>
       </div>
       <div class="klok" id="klok"></div>
       <div class="dag" id="dag"></div>
@@ -610,8 +609,8 @@
     m('bscherm').hidden = false;
     geluid('bericht');
     if (BEWEEG) {
-      G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power1.out' });
-      G.from('#bscherm .m-kaart > *', { opacity: 0, y: 24, duration: 0.9, stagger: 0.1, ease: 'power3.out', delay: 0.3 });
+      // Snel en licht: alleen het hele scherm in één keer infaden (losse regels animeren is traag op deze tablet)
+      G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
     clearTimeout(berichtTimer);
     berichtTimer = setTimeout(() => { try { localStorage.setItem('dagwijzer-bericht-weggezet', b.id); } catch (e) {} sluitBericht(); }, TERUG_NA_MS);
@@ -620,7 +619,7 @@
     clearTimeout(berichtTimer);
     berichtOpen = null;
     const el = m('bscherm');
-    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.7, onComplete: () => { el.hidden = true; } });
+    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.3, onComplete: () => { el.hidden = true; } });
     else { el.classList.remove('zicht'); el.hidden = true; }
   }
 
@@ -661,15 +660,14 @@
     const el = m('gscherm');
     el.hidden = false;
     if (BEWEEG) {
-      G.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.out' });
-      G.from('#g-lijst .g-item', { opacity: 0, y: 18, duration: 0.6, stagger: 0.06, ease: 'power3.out', delay: 0.15 });
+      G.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power1.out', overwrite: true });
     } else el.classList.add('zicht');
   }
   function sluitGeschiedenis() {
     if (!geschiedenisOpen) return;
     geschiedenisOpen = false;
     const el = m('gscherm');
-    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.5, onComplete: () => { el.hidden = true; } });
+    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.3, onComplete: () => { el.hidden = true; } });
     else { el.classList.remove('zicht'); el.hidden = true; }
     tekenBerichtknop();
   }
