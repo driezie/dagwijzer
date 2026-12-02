@@ -471,7 +471,7 @@
   // Na 2 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
   const TERUG_NA_MS = 2 * 60000;
-  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt elke 5 minuten opnieuw (niet 's nachts)
+  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt nog 3 keer, om de 5 minuten (niet 's nachts)
   let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
   let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
   let laatsteAanraking = 0;
@@ -630,9 +630,15 @@
       // Snel en licht: alleen het hele scherm in één keer infaden (losse regels animeren is traag op deze tablet)
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
-    // Blijft staan tot oma tikt; tot die tijd elke 5 minuten zacht het belletje (geluid() zwijgt 's nachts)
+    // Blijft staan tot oma tikt. Het belletje klinkt nog 3 keer (na 5, 10 en 15 minuten), daarna stil;
+    // het bericht blijft gewoon in beeld. geluid() zwijgt 's nachts.
     clearInterval(berichtTimer);
-    berichtTimer = setInterval(() => { if (berichtOpen) geluid('bericht'); }, BERICHT_GELUID_MS);
+    let herhaald = 0;
+    berichtTimer = setInterval(() => {
+      if (!berichtOpen || herhaald >= 3) { clearInterval(berichtTimer); return; }
+      herhaald += 1;
+      geluid('bericht');
+    }, BERICHT_GELUID_MS);
   }
   function sluitBericht() {
     clearInterval(berichtTimer);
