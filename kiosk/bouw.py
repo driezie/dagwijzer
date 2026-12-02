@@ -1,0 +1,123 @@
+"""Bouwt de Dagwijzer kiosk-app (APK) zonder Gradle: aapt2 → javac → d8 → zipalign → apksigner.
+
+Gebruik:  python bouw.py            (bouwt kiosk/uit/dagwijzer-kiosk.apk)
+Vereist:  config.local.json naast dit script (zie config.voorbeeld.json) en de bouwtools in
+          %LOCALAPPDATA%/dagwijzer-bouw (JDK 17 + Android build-tools 34 + platform 25).
+"""
+import glob, json, os, re, shutil, subprocess, sys, zipfile
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HIER)                           # de dagwijzer-map (de website)
+BOUW = os.path.join(os.environ['LOCALAPPDATA'], 'dagwijzer-bouw')
+JDK = glob.glob(os.path.join(BOUW, 'jdk-17*'))[0]
+SDK = os.path.join(BOUW, 'sdk')
+BT = os.path.join(SDK, 'build-tools', '34.0.0')
+ANDROID_JAR = os.path.join(SDK, 'platforms', 'android-25', 'android.jar')
+GSAP = os.path.join(BOUW, 'downloads', 'gsap315', 'package', 'dist')
+WERK = os.path.join(HIER, 'werk')
+UIT = os.path.join(HIER, 'uit')
+SLEUTEL = os.path.join(HIER, 'sleutel', 'dagwijzer.keystore')
+
+
+def draai(*cmd, **kw):
+    print('›', os.path.basename(cmd[0]), *[c if len(c) < 60 else '…' for c in cmd[1:6]])
+    subprocess.run(cmd, check=True, **kw)
+
+
+def web_bundelen(assets):
+    """Kopieert Dagritme met alles wat het nodig heeft, zodat het offline werkt."""
+    www = os.path.join(assets, 'www')
+    for rel in ['dagritme.html', 'shared/dagwijzer.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
+        doel = os.path.join(www, rel)
+        os.makedirs(os.path.dirname(doel), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, rel), doel)
+    shutil.copytree(os.path.join(ROOT, 'shared', 'themas'), os.path.join(www, 'shared', 'themas'))
+    os.makedirs(os.path.join(www, 'vendor'), exist_ok=True)
+    for f in ('gsap.min.js', 'ScrollToPlugin.min.js'):
+        shutil.copy2(os.path.join(GSAP, f), os.path.join(www, 'vendor', f))
+
+    # In de app: GSAP 3.15.1 lokaal in plaats van de CDN (GSAP 4 bèta + terugval)
+    p = os.path.join(www, 'dagritme.html')
+    html = open(p, encoding='utf-8').read()
+    nieuw, n = re.subn(r'<!-- GSAP 4 is nog bèta.*?</script>\s*<script src="https://cdn\.jsdelivr\.net/npm/gsap@[^"]+/ScrollToPlugin\.min\.js"></script>\s*<script>.*?</script>',
+                       '<!-- In de kiosk-app: GSAP 3.15.1 lokaal (werkt offline en op Chrome 71) -->\n'
+                       '<script src="vendor/gsap.min.js"></script>\n<script src="vendor/ScrollToPlugin.min.js"></script>',
+                       html, flags=re.S)
+    if n != 1:
+        sys.exit('Kon het GSAP-blok in dagritme.html niet vervangen')
+    open(p, 'w', encoding='utf-8').write(nieuw)
+
+
+def main():
+    cfg_pad = os.path.join(HIER, 'config.local.json')
+    if not os.path.exists(cfg_pad):
+        sys.exit('config.local.json ontbreekt (kopieer config.voorbeeld.json)')
+    cfg = json.load(open(cfg_pad, encoding='utf-8'))
+    versie = cfg.get('versie', '1.0')
+    code = int(cfg.get('versieCode', 1))
+
+    shutil.rmtree(WERK, ignore_errors=True)
+    os.makedirs(WERK); os.makedirs(UIT, exist_ok=True)
+    assets = os.path.join(WERK, 'assets')
+    web_bundelen(assets)
+
+    # Versie van de web-bundel: datum + korte controlesom van de inhoud (verandert alleen als er iets verandert)
+    import hashlib, time
+    h = hashlib.sha256()
+    www = os.path.join(assets, 'www')
+    for f in sorted(glob.glob(os.path.join(www, '**', '*'), recursive=True)):
+        if os.path.isfile(f):
+            h.update(os.path.relpath(f, www).replace(os.sep, '/').encode()); h.update(open(f, 'rb').read())
+    cfg['wwwVersie'] = time.strftime('%Y%m%d') + '-' + h.hexdigest()[:8]
+    json.dump(cfg, open(os.path.join(assets, 'config.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+
+    # Losse update voor de hub (Dagwijzer bijwerken zonder USB)
+    with zipfile.ZipFile(os.path.join(UIT, 'www.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(glob.glob(os.path.join(www, '**', '*'), recursive=True)):
+            if os.path.isfile(f): z.write(f, os.path.relpath(f, www).replace(os.sep, '/'))
+    json.dump({'wwwVersie': cfg['wwwVersie'], 'versieCode': code, 'versie': versie},
+              open(os.path.join(UIT, 'versie.json'), 'w', encoding='utf-8'))
+
+    exe = lambda naam: os.path.join(BT, naam)
+    # 1. Resources compileren en de basis-APK linken (manifest + resources + assets)
+    draai(exe('aapt2.exe'), 'compile', '--dir', os.path.join(HIER, 'res'), '-o', os.path.join(WERK, 'res.zip'))
+    gen = os.path.join(WERK, 'gen'); os.makedirs(gen)
+    basis = os.path.join(WERK, 'basis.apk')
+    draai(exe('aapt2.exe'), 'link', '-I', ANDROID_JAR, '--manifest', os.path.join(HIER, 'AndroidManifest.xml'),
+          '-A', assets, '--java', gen, '--min-sdk-version', '24', '--target-sdk-version', '25',
+          '--version-code', str(code), '--version-name', versie, '-o', basis, os.path.join(WERK, 'res.zip'))
+
+    # 2. Java compileren (Java 8 voor Android 7.1)
+    klassen = os.path.join(WERK, 'klassen'); os.makedirs(klassen)
+    bronnen = glob.glob(os.path.join(HIER, 'src', '**', '*.java'), recursive=True) + glob.glob(os.path.join(gen, '**', '*.java'), recursive=True)
+    # --release 8: Java-standaardklassen van de JDK zelf; android.jar alleen voor de Android-API.
+    # (Het oude platform 25 mist klassen die javac nodig heeft voor lambda's; d8 zet ze daarna om.)
+    draai(os.path.join(JDK, 'bin', 'javac.exe'), '--release', '8', '-encoding', 'UTF-8',
+          '-classpath', ANDROID_JAR, '-d', klassen, *bronnen)
+
+    # 3. Naar Android-bytecode (dex)
+    env = dict(os.environ, JAVA_HOME=JDK, PATH=os.path.join(JDK, 'bin') + os.pathsep + os.environ['PATH'])
+    dex = os.path.join(WERK, 'dex'); os.makedirs(dex)
+    draai(exe('d8.bat'), '--release', '--min-api', '24', '--lib', ANDROID_JAR, '--output', dex,
+          *glob.glob(os.path.join(klassen, '**', '*.class'), recursive=True), env=env)
+
+    # 4. dex toevoegen, uitlijnen en ondertekenen
+    with zipfile.ZipFile(basis, 'a', zipfile.ZIP_DEFLATED) as z:
+        z.write(os.path.join(dex, 'classes.dex'), 'classes.dex')
+    uitgelijnd = os.path.join(WERK, 'uitgelijnd.apk')
+    draai(exe('zipalign.exe'), '-f', '-p', '4', basis, uitgelijnd)
+
+    if not os.path.exists(SLEUTEL):
+        os.makedirs(os.path.dirname(SLEUTEL), exist_ok=True)
+        draai(os.path.join(JDK, 'bin', 'keytool.exe'), '-genkeypair', '-keystore', SLEUTEL, '-alias', 'dagwijzer',
+              '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-storepass', 'dagwijzer', '-keypass', 'dagwijzer',
+              '-dname', 'CN=Dagwijzer kiosk')
+    apk = os.path.join(UIT, 'dagwijzer-kiosk.apk')
+    draai(exe('apksigner.bat'), 'sign', '--ks', SLEUTEL, '--ks-pass', 'pass:dagwijzer', '--ks-key-alias', 'dagwijzer',
+          '--min-sdk-version', '24', '--out', apk, uitgelijnd, env=env)
+    draai(exe('apksigner.bat'), 'verify', '--min-sdk-version', '24', apk, env=env)
+    print(f'\nKlaar: {apk} ({os.path.getsize(apk) // 1024} KB), versie {versie} ({code})')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,18 @@
+/* Thema Natuur — linnen, salie en aarde; zacht afgerond. De linkerbalk kleurt mee met het dagdeel.
+   Contrast overal ≥ 7:1. */
+body[data-dagdeel] { --bg: #F4F1E7; --kaart: #FBFAF4; --ink: #1F2B1C; --zacht: #37432F; --op-accent: #fff; }
+body[data-dagdeel="ochtend"] { --bg2: #E9E6C9; --accent: #5F4A00; }
+body[data-dagdeel="middag"]  { --bg2: #DCE6D3; --accent: #2B5734; }
+body[data-dagdeel="avond"]   { --bg2: #EBD9C7; --accent: #80361A; }
+body[data-dagdeel="nacht"]   { --bg: #0A0D0A; --bg2: #0F140F; --kaart: #0F140F; --ink: #C8C0A2; --zacht: #B2AA8F; --accent: #C7A66E; --op-accent: #0A0D0A; }
+
+.zij { background: var(--bg2); border-radius: 0 7vmin 7vmin 0; }
+.weerlabel { background: var(--kaart); background: color-mix(in srgb, var(--kaart) 80%, transparent); }
+.w-druppel { background: rgba(45, 85, 55, .3); }
+.w-wolk.donker { fill: rgba(60, 75, 60, .35); }
+
+.tabs button { border-width: .3vmin; }
+.rij { border-radius: 3vmin; }
+.rij.nu { border-radius: 3.6vmin; box-shadow: 0 0 0 .5vmin var(--accent), 0 1.6vmin 4vmin rgba(40, 60, 30, .12); }
+.bericht, .wdag { border-radius: 3vmin; }
+.wdag.vandaag { box-shadow: 0 0 0 .5vmin var(--accent); }

@@ -1,0 +1,233 @@
+package nl.dagwijzer.kiosk;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserManager;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/**
+ * Het enige scherm van de tablet: Dagwijzer, volledig scherm, altijd aan.
+ * Is de app "device owner" (eenmalig via adb ingesteld), dan zit de tablet echt op slot:
+ * geen statusbalk, geen vergrendelscherm, geen thuis- of terugknop naar andere apps.
+ */
+public class Hoofd extends Activity {
+    static final String TAG = "Dagwijzer";
+    static final String START = "file:///android_asset/www/dagritme.html";
+
+    WebView web;
+    Brug brug;
+    private DevicePolicyManager dpm;
+    private ComponentName beheerder;
+    private final Handler hand = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onCreate(Bundle opgeslagen) {
+        super.onCreate(opgeslagen);
+        dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+        beheerder = new ComponentName(this, Beheerder.class);
+
+        // Scherm altijd aan, ook "boven" een eventueel vergrendelscherm, op de opgeslagen helderheid
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        zetHelderheid(prefs().getInt("helderheid", 100));
+
+        brug = new Brug(this);
+        richtApparaatIn();
+
+        WebView.setWebContentsDebuggingEnabled(true); // via USB te inspecteren (chrome://inspect)
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowUniversalAccessFromFileURLs(true); // lokale pagina mag de hub en het weer ophalen
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        web.setWebViewClient(new WebViewClient() {
+            // Nooit weg-navigeren: alleen de eigen pagina's in de app
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                return !(u.startsWith("file:///android_asset/www/") || u.startsWith("file://" + getFilesDir().getAbsolutePath() + "/www-"));
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
+        });
+
+        web.addJavascriptInterface(brug, "Kiosk");
+        setContentView(web);
+        laadPagina();
+
+        // Updates via de hub: kort na het starten en daarna elk half uur
+        bijwerker = new Bijwerker(this, brug.hubUrl(), brug.token());
+        hand.postDelayed(new Runnable() {
+            @Override public void run() { bijwerker.zoek(); hand.postDelayed(this, 30 * 60000L); }
+        }, 20000);
+    }
+
+    Bijwerker bijwerker;
+
+    void laadPagina() { web.loadUrl(Bijwerker.startUrl(this)); }
+
+    String bundelVersie() { return brug.bundelVersie(); }
+
+    /** Alleen als device owner: echte vergrendelmodus en vaste instellingen. */
+    void richtApparaatIn() {
+        if (!dpm.isDeviceOwnerApp(getPackageName())) {
+            Log.w(TAG, "Geen device owner: alleen volledig scherm, geen vergrendelmodus");
+            return;
+        }
+        try {
+            dpm.setLockTaskPackages(beheerder, new String[]{getPackageName(), Brug.VNC_PAKKET});
+            dpm.setKeyguardDisabled(beheerder, true);      // geen vergrendelscherm / pincode
+            dpm.setStatusBarDisabled(beheerder, true);     // statusbalk niet uit te trekken
+            dpm.setGlobalSetting(beheerder, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7"); // aan de lader: scherm blijft aan
+            // Dagwijzer is altijd het startscherm
+            IntentFilter thuis = new IntentFilter(Intent.ACTION_MAIN);
+            thuis.addCategory(Intent.CATEGORY_HOME);
+            thuis.addCategory(Intent.CATEGORY_DEFAULT);
+            dpm.addPersistentPreferredActivity(beheerder, thuis, new ComponentName(this, Hoofd.class));
+            // Oma kan niet per ongeluk iets kapot instellen
+            dpm.addUserRestriction(beheerder, UserManager.DISALLOW_SAFE_BOOT);
+            dpm.addUserRestriction(beheerder, UserManager.DISALLOW_ADJUST_VOLUME);
+
+            // droidVNC-NG (scherm delen) instellen als beheerder: niemand hoeft een sleutel of wachtwoord te typen
+            org.json.JSONObject v = brug.vncConfig();
+            if (v != null && !v.optString("accessKey").isEmpty()) {
+                android.os.Bundle b = new android.os.Bundle();
+                b.putString("accessKey", v.optString("accessKey"));
+                b.putString("password", v.optString("wachtwoord"));
+                b.putInt("port", -1);                              // niet zelf luisteren op het netwerk
+                b.putInt("portRepeater", v.optInt("poort", 5500));
+                b.putString("scaling", String.valueOf(v.optDouble("schaal", 0.6)));
+                b.putBoolean("viewOnly", false);
+                b.putBoolean("fileTransfer", false);
+                b.putBoolean("startOnBoot", false);                // alleen als jij erom vraagt
+                dpm.setApplicationRestrictions(beheerder, Brug.VNC_PAKKET, b);
+            }
+        } catch (SecurityException e) {
+            Log.e(TAG, "Inrichten mislukt", e);
+        }
+    }
+
+    /** Onderhoud: vergrendeling tijdelijk open (bv. om wifi in te stellen); gaat daarna vanzelf weer dicht. */
+    void onderhoud(int minuten) {
+        long tot = System.currentTimeMillis() + Math.max(1, Math.min(60, minuten)) * 60000L;
+        prefs().edit().putLong("onderhoudTot", tot).apply();
+        if (dpm.isDeviceOwnerApp(getPackageName())) {
+            try { dpm.setStatusBarDisabled(beheerder, false); } catch (Exception ignored) { }
+            try { stopLockTask(); } catch (Exception ignored) { }
+        }
+        hand.postDelayed(() -> {
+            if (dpm.isDeviceOwnerApp(getPackageName())) richtApparaatIn();
+            Intent terug = new Intent(this, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(terug);
+        }, tot - System.currentTimeMillis());
+        Log.i(TAG, "Onderhoud tot " + tot);
+    }
+
+    /** Noodgeval: beheerdersrol helemaal opheffen. Daarna is het weer een gewone tablet. */
+    void kioskOpheffen() {
+        if (!dpm.isDeviceOwnerApp(getPackageName())) return;
+        try {
+            try { stopLockTask(); } catch (Exception ignored) { }
+            dpm.setStatusBarDisabled(beheerder, false);
+            dpm.setKeyguardDisabled(beheerder, false);
+            dpm.clearPackagePersistentPreferredActivities(beheerder, getPackageName());
+            dpm.clearUserRestriction(beheerder, UserManager.DISALLOW_SAFE_BOOT);
+            dpm.clearUserRestriction(beheerder, UserManager.DISALLOW_ADJUST_VOLUME);
+            dpm.clearDeviceOwnerApp(getPackageName());
+            Log.w(TAG, "Device owner opgeheven");
+        } catch (Exception e) {
+            Log.e(TAG, "Opheffen mislukt", e);
+        }
+    }
+
+    private boolean inOnderhoud() { return System.currentTimeMillis() < prefs().getLong("onderhoudTot", 0); }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        verbergBalken();
+        if (dpm.isDeviceOwnerApp(getPackageName()) && !inOnderhoud()) {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) {
+                try { startLockTask(); } catch (Exception e) { Log.e(TAG, "startLockTask", e); }
+            }
+        }
+        if (web != null) web.onResume();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) verbergBalken();
+    }
+
+    void verbergBalken() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    void zetHelderheid(int procent) {
+        int p = Math.max(5, Math.min(100, procent));
+        prefs().edit().putInt("helderheid", p).apply();
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = p / 100f;
+        getWindow().setAttributes(lp);
+    }
+
+    SharedPreferences prefs() { return getSharedPreferences("dagwijzer", MODE_PRIVATE); }
+
+    void opUi(Runnable r) { hand.post(r); }
+
+    // Terug- en zoekknop doen niets; Dagwijzer is het enige wat er is
+    @Override
+    public void onBackPressed() { }
+
+    @Override
+    public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_MENU) return true;
+        return super.onKeyDown(code, e);
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+}

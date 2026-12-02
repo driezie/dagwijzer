@@ -1,0 +1,22 @@
+/* Thema Donker — modern en strak (zoals Fay): donker vlak, zachte gloed in de kleur van het dagdeel.
+   Contrast overal ≥ 7:1. Let op: overdag is een licht scherm volgens het onderzoek beter voor het dag-nachtritme. */
+body[data-dagdeel] { --bg: #0B0C10; --bg2: #14151B; --kaart: #171920; --ink: #F2F1ED; --zacht: #B8BBC5; --op-accent: #0B0C10; --lijn: rgba(255, 255, 255, .09); }
+body[data-dagdeel="ochtend"] { --accent: #F2B54A; --gloed: rgba(242, 181, 74, .26); }
+body[data-dagdeel="middag"]  { --accent: #86BBFF; --gloed: rgba(80, 150, 255, .26); }
+body[data-dagdeel="avond"]   { --accent: #FF9F78; --gloed: rgba(255, 120, 80, .24); }
+body[data-dagdeel="nacht"]   { --bg: #050608; --bg2: #08090C; --kaart: #0B0C10; --ink: #BEB295; --zacht: #ACA188; --accent: #C9A46B; --op-accent: #050608; --gloed: rgba(201, 164, 107, .05); }
+
+.zij { background: radial-gradient(100% 60% at 50% 0%, var(--gloed), transparent 70%), var(--bg2); border-right: 1px solid var(--lijn); }
+.weerlabel { background: rgba(255, 255, 255, .06); border: 1px solid var(--lijn); }
+.w-zon { opacity: .45; }
+.w-wolk, body[data-dagdeel="avond"] .w-wolk { fill: rgba(255, 255, 255, .09); }
+.w-wolk.donker { fill: rgba(255, 255, 255, .05); }
+.w-druppel { background: rgba(150, 190, 255, .35); }
+.w-vlok { background: rgba(255, 255, 255, .75); box-shadow: none; }
+.w-mist { background: rgba(255, 255, 255, .07); }
+
+.tabs button { background: var(--kaart); border: 1px solid var(--lijn); }
+.lijst { scrollbar-color: #3A3D48 transparent; }
+.rij.nu { box-shadow: 0 0 0 .4vmin var(--accent), 0 2vmin 6vmin rgba(0, 0, 0, .5); }
+.bericht, .wdag { border: 1px solid var(--lijn); }
+.wdag.vandaag { box-shadow: 0 0 0 .4vmin var(--accent); }

@@ -1,0 +1,13 @@
+{
+  "versie": "1.0",
+  "versieCode": 1,
+  "hubUrl": "https://dagwijzer.jouwdomein.nl",
+  "token": "zelfde-waarde-als-TABLET_TOKEN-op-de-hub",
+  "vnc": {
+    "accessKey": "toegangssleutel-uit-droidVNC-NG-beheer",
+    "wachtwoord": "vnc-wachtwoord",
+    "poort": 5500,
+    "id": "dagwijzer",
+    "schaal": 0.6
+  }
+}

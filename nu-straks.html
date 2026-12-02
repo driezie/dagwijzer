@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dagwijzer · Nu & straks</title>
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  .scherm { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 3vmin; padding: 4vmin 5vmin; }
+
+  .kop { display: flex; align-items: baseline; justify-content: space-between; }
+  .kop .dag { font-size: 8vmin; font-weight: 700; }
+  .kop .dag span { color: var(--accent); }
+  .kop .datum { font-size: 3.6vmin; color: var(--zacht); margin-top: .6vmin; }
+  .kop .tijd { text-align: right; }
+  .kop .tijd b { display: block; font-size: 10vmin; line-height: 1; font-variant-numeric: tabular-nums; }
+  .kop .tijd small { font-size: 3.6vmin; color: var(--zacht); }
+
+  .kaarten { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3vmin; min-height: 0; }
+  .kaart {
+    background: var(--kaart); border-radius: 4vmin; padding: 4vmin;
+    display: flex; flex-direction: column; justify-content: center;
+    box-shadow: 0 1.2vmin 4vmin rgba(0,0,0,.08);
+  }
+  .kaart .label { font-size: 3.4vmin; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--zacht); }
+  .kaart .icoon { font-size: 16vmin; line-height: 1.1; margin: 1.5vmin 0; }
+  .kaart .titel { font-size: 7.5vmin; font-weight: 700; line-height: 1.05; }
+  .kaart .hint { font-size: 4vmin; color: var(--zacht); margin-top: 1.4vmin; }
+  .kaart.nu { box-shadow: 0 0 0 .8vmin var(--accent), 0 1.5vmin 5vmin rgba(0,0,0,.12); }
+  .kaart.nu .label { color: var(--accent); }
+  .kaart.straks { background: color-mix(in srgb, var(--kaart) 65%, transparent); }
+  .kaart.straks .icoon { font-size: 11vmin; }
+  .kaart.straks .titel { font-size: 6vmin; }
+  .kaart .wanneer { font-size: 4.4vmin; margin-top: 2vmin; font-weight: 700; color: var(--accent); }
+
+  .gedaan {
+    margin-top: 3vmin; align-self: flex-start;
+    font: 700 4.4vmin 'Atkinson Hyperlegible', sans-serif;
+    padding: 2vmin 4.5vmin; border-radius: 99px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--kaart);
+    transition: transform .15s;
+  }
+  .gedaan:active { transform: scale(.96); }
+  .gedaan.ja { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 .5vmin var(--accent); }
+
+  .bericht {
+    display: flex; align-items: center; gap: 3vmin;
+    background: var(--bg2); border-radius: 3vmin; padding: 2.4vmin 3.4vmin; font-size: 4vmin;
+  }
+  .bericht .foto {
+    width: 9vmin; height: 9vmin; border-radius: 50%; flex: none;
+    background: var(--accent); color: var(--kaart); display: grid; place-items: center; font-weight: 700; font-size: 4.4vmin;
+  }
+  .bericht small { display: block; color: var(--zacht); font-size: 3vmin; }
+</style>
+</head>
+<body data-dagdeel="middag">
+  <main class="scherm">
+    <header class="kop">
+      <div>
+        <div class="dag" id="dag"></div>
+        <div class="datum" id="datum"></div>
+      </div>
+      <div class="tijd"><b id="digi"></b><small id="woorden"></small></div>
+    </header>
+
+    <section class="kaarten">
+      <article class="kaart nu" id="nu"></article>
+      <article class="kaart straks" id="straks"></article>
+    </section>
+
+    <footer class="bericht">
+      <div class="foto" id="foto"></div>
+      <div><small id="van"></small><span id="tekst"></span></div>
+    </footer>
+  </main>
+
+<script src="shared/dagwijzer.js"></script>
+<script>
+  const sleutel = (d, item) => `dw-gedaan-${d.toDateString()}-${item.tijd}-${item.titel}`;
+
+  function render(d) {
+    const dd = DW.dagdeel(d);
+    document.body.dataset.dagdeel = dd.key;
+    document.getElementById('dag').innerHTML = `${DW.cap(DW.dagNaam(d))}<span>${dd.naam}</span>`;
+    document.getElementById('datum').textContent = DW.datum(d);
+    document.getElementById('digi').textContent = DW.digitaal(d);
+    document.getElementById('woorden').textContent = `${DW.tijdInWoorden(d)} ${dd.bijwoord}`;
+
+    const s = DW.status(d);
+    const nu = document.getElementById('nu');
+    if (s.huidig) {
+      const klaar = localStorage.getItem(sleutel(d, s.huidig));
+      nu.innerHTML = `
+        <div class="label">Nu</div>
+        <div class="icoon">${s.huidig.icoon}</div>
+        <div class="titel">${s.huidig.titel}</div>
+        <div class="hint">${s.huidig.hint}</div>
+        <button class="gedaan ${klaar ? 'ja' : ''}" id="knop">${klaar ? '✓ Gedaan. Fijn.' : 'Gedaan'}</button>`;
+      document.getElementById('knop').onclick = () => {
+        localStorage.setItem(sleutel(d, s.huidig), '1');
+        render(DW.nu());
+      };
+    } else {
+      nu.innerHTML = `
+        <div class="label">Nu</div>
+        <div class="icoon">${dd.key === 'nacht' ? '🌙' : '🌿'}</div>
+        <div class="titel">${dd.key === 'nacht' ? 'Het is nacht' : 'Vrije tijd'}</div>
+        <div class="hint">${dd.key === 'nacht' ? 'Je kunt rustig verder slapen' : 'Er hoeft nu niets. Lekker rustig aan.'}</div>`;
+    }
+
+    const st = document.getElementById('straks');
+    if (s.volgend) {
+      st.innerHTML = `
+        <div class="label">Hierna</div>
+        <div class="icoon">${s.volgend.icoon}</div>
+        <div class="titel">${s.volgend.titel}</div>
+        <div class="wanneer">${DW.hoeLang(s.minuten, s.volgend.start)} · ${s.volgend.tijd}</div>`;
+    } else {
+      st.innerHTML = `<div class="label">Hierna</div><div class="icoon">🌅</div><div class="titel">Morgen weer een nieuwe dag</div>`;
+    }
+
+    const b = DW.BERICHT;
+    document.querySelector('.bericht').style.visibility = b ? 'visible' : 'hidden';
+    if (b) {
+      document.getElementById('foto').textContent = b.van[0];
+      document.getElementById('van').textContent = `Bericht van ${b.van}`;
+      document.getElementById('tekst').textContent = b.tekst;
+    }
+  }
+
+  DW.start(render);
+</script>
+</body>
+</html>

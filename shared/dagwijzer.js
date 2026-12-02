@@ -1,0 +1,532 @@
+// Dagwijzer — gedeelde logica voor tijd, dagdeel en dagritme.
+
+// ── Instellingen ─────────────────────────────────────────────────────
+// Familie beheert het dagritme en het bericht in een Google Sheet (zie FAMILIE.md).
+// Plak hier de twee CSV-links van "Publiceren op internet". Leeg = het voorbeeldritme hieronder.
+const INSTELLINGEN = {
+  ritmeCsv: '',
+  berichtCsv: '',
+  verversMinuten: 5,
+  // Lettertype van Google Fonts (Medium 500 en Bold 700). Vergelijk ze op lettertypes.html
+  lettertype: 'Figtree',
+  // Ontwerp van Dagritme (staat vast): zacht, papier, donker, natuur, contrast of lucht
+  thema: 'lucht',
+  // Weer via Open-Meteo (gratis, geen account). Vul oma's woonplaats in; null = geen weer.
+  // Coördinaten vind je door de plaats op te zoeken op https://open-meteo.com
+  weer: { plaats: 'De Bilt', lat: 52.10, lon: 5.18 },
+  // Dagwijzer-hub (beheer op afstand + Google Agenda). In de kiosk-app komt dit uit de app zelf.
+  hub: { url: '', token: '' },
+};
+
+// Lettertype laden; ?font=Inter in de URL overschrijft de instelling (om te vergelijken)
+(() => {
+  const naam = new URLSearchParams(location.search).get('font') || INSTELLINGEN.lettertype;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  // Figtree staat lokaal in shared/fonts (werkt ook zonder internet); andere lettertypes komen van Google Fonts
+  link.href = naam === 'Figtree'
+    ? 'shared/fonts/figtree.css'
+    : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(naam).replace(/%20/g, '+')}:wght@500;700&display=block`;
+  document.head.appendChild(link);
+  document.documentElement.style.setProperty('--font', `'${naam}', system-ui, sans-serif`);
+})();
+
+// Thema laden: shared/themas/<naam>.css. ?thema=papier in de URL overschrijft de instelling.
+// "zacht" is het standaardontwerp en heeft geen extra bestand nodig. Vergelijk ze op themas.html
+(() => {
+  try { localStorage.removeItem('dagwijzer-thema'); } catch (e) { /* oude keuze opruimen: het thema staat vast */ }
+  const naam = new URLSearchParams(location.search).get('thema') || INSTELLINGEN.thema;
+  document.documentElement.dataset.thema = naam || 'zacht';
+  if (!naam || naam === 'zacht' || !/^[a-z-]+$/.test(naam)) return;
+  const href = `shared/themas/${naam}.css`;
+  // Tijdens het laden van de pagina synchroon invoegen: het thema staat er dan vóór de eerste weergave (geen flits)
+  if (document.readyState === 'loading') document.write(`<link rel="stylesheet" href="${href}">`);
+  else document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${href}">`);
+  document.documentElement.dataset.thema = naam;
+})();
+
+const DW = (() => {
+  const DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+  const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli',
+    'augustus', 'september', 'oktober', 'november', 'december'];
+  const UREN = ['twaalf', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf'];
+
+  // ── Dagritme (voorbeeld, gebruikt als er geen Google Sheet is) ─────
+  // dagen: leeg = elke dag, anders lijst met 0=zo … 6=za
+  // datum: 'jjjj-mm-dd' voor een losse afspraak op één dag
+  let RITME = [
+    { tijd: '08:00', duur: 45, titel: 'Ontbijt', icoon: '🍞', hint: 'Boterham en een kopje thee', melding: true, zin: 'Tijd voor het ontbijt' },
+    { tijd: '09:00', duur: 60, titel: 'Pillen', icoon: '💊', hint: 'Het doosje staat in de keuken', melding: true, zin: 'Tijd voor de ochtendpillen' },
+    { tijd: '10:30', duur: 30, titel: 'Koffie', icoon: '☕', hint: 'Zin in een kopje koffie?' },
+    { tijd: '12:30', duur: 60, titel: 'Warm eten', icoon: '🍽️', hint: 'Het eten wordt gebracht', melding: true, zin: 'Tijd voor het warme eten' },
+    { tijd: '10:00', duur: 90, titel: 'Zingen bij het koor', icoon: '🎵', hint: 'Ria haalt je om kwart voor tien op', dagen: [4] },
+    { tijd: '13:30', duur: 60, titel: 'Even rusten', icoon: '🛋️', hint: 'Even rustig aan, lekker in de stoel' },
+    { tijd: '15:00', duur: 90, titel: 'Bezoek van Sanne', icoon: '💛', hint: 'Sanne, je kleindochter, komt langs', dagen: [2, 6] },
+    { tijd: '15:00', duur: 30, titel: 'Thee', icoon: '🍵', hint: 'Zin in een kopje thee?', dagen: [0, 1, 3, 4, 5] },
+    { tijd: '17:30', duur: 45, titel: 'Avondeten', icoon: '🍲', hint: 'Een boterham of soep', melding: true, zin: 'Heb je trek?' },
+    { tijd: '19:00', duur: 60, titel: 'Pillen', icoon: '💊', hint: 'Het doosje staat in de keuken', melding: true, zin: 'Tijd voor de avondpillen' },
+    { tijd: '20:00', duur: 60, titel: 'Televisie', icoon: '📺', hint: 'Het journaal begint' },
+    { tijd: '22:00', duur: 30, titel: 'Bedtijd', icoon: '🛏️', hint: 'Fijn om te gaan slapen als je moe bent' },
+  ];
+
+  // Dagdelen (instelbaar). De nacht loopt van bedtijd tot opstaan.
+  const DAGDELEN = { ochtend: 7, middag: 12, avond: 18, nacht: 22 };
+
+  let BERICHT = { van: 'Sanne', tekst: 'Hoi oma! Ik kom dinsdag om 3 uur. Dikke kus ❤️', id: 'voorbeeld' };
+
+  // ── Demo-tijd (alleen met ?demo in de URL) ─────────────────────────
+  const params = new URLSearchParams(location.search);
+
+  // ── Familie op afstand: Google Sheet, gepubliceerd als CSV ─────────
+  // ?ritme=… en ?bericht=… in de URL overschrijven de instellingen (handig om te testen)
+  const BRON = {
+    ritme: params.get('ritme') || INSTELLINGEN.ritmeCsv,
+    bericht: params.get('bericht') || INSTELLINGEN.berichtCsv,
+  };
+  const CACHE = 'dagwijzer-sheet';
+  let laatsteSucces = 0;
+
+  // Object.fromEntries bestaat pas vanaf Chrome 73; de tablet heeft Chrome 71
+  const naarObject = (paren) => paren.reduce((o, [k, v]) => { o[k] = v; return o; }, {});
+
+  function leesCsv(tekst) {
+    const rijen = [];
+    let rij = [], veld = '', inQuotes = false;
+    for (let i = 0; i < tekst.length; i++) {
+      const c = tekst[i];
+      if (inQuotes) {
+        if (c === '"' && tekst[i + 1] === '"') { veld += '"'; i++; }
+        else if (c === '"') inQuotes = false;
+        else veld += c;
+      } else if (c === '"') inQuotes = true;
+      else if (c === ',') { rij.push(veld); veld = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && tekst[i + 1] === '\n') i++;
+        rij.push(veld); rijen.push(rij); rij = []; veld = '';
+      } else veld += c;
+    }
+    if (veld || rij.length) { rij.push(veld); rijen.push(rij); }
+    const kop = (rijen.shift() || []).map((k) => k.trim().toLowerCase());
+    return rijen
+      .filter((r) => r.some((v) => v.trim()))
+      .map((r) => naarObject(kop.map((k, i) => [k, (r[i] || '').trim()])));
+  }
+
+  const twee = (n) => String(n).padStart(2, '0');
+  const dagSleutel = (d) => `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}`;
+
+  // "8:00", "08.00", "8:00:00" → "08:00"
+  function leesTijd(s) {
+    const m = s.match(/^(\d{1,2})[:.](\d{2})/);
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    return `${twee(m[1])}:${m[2]}`;
+  }
+
+  // "3-12-2026", "3/12/2026", "2026-12-03" → "2026-12-03"
+  function leesDatum(s) {
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return `${m[1]}-${twee(m[2])}-${twee(m[3])}`;
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+    if (m) return `${m[3]}-${twee(m[2])}-${twee(m[1])}`;
+    return null;
+  }
+
+  // "ma, wo, vr" / "dinsdag zaterdag" / leeg = elke dag
+  const DAGCODE = { zo: 0, ma: 1, di: 2, wo: 3, do: 4, vr: 5, za: 6 };
+  function leesDagen(s) {
+    const t = s.toLowerCase();
+    if (!t || t.includes('elke')) return undefined;
+    const dagen = t.split(/[\s,;/]+/).map((w) => DAGCODE[w.slice(0, 2)]).filter((n) => n !== undefined);
+    return dagen.length ? dagen : undefined;
+  }
+
+  // Android 7 (de tablet) kent emoji van na 2016 niet en toont dan een leeg vakje.
+  // Bekende nieuwere emoji worden vervangen door een oudere die er wel op staat.
+  const OUDE_EMOJI = {
+    '🩺': '🏥', '🦷': '🏥', '🧑‍⚕️': '👩‍⚕️', '🫖': '🍵', '🥣': '🍲', '🧁': '🎂', '🥳': '🎉', '🧺': '🛒',
+    '🧘': '🛋️', '🧶': '🧵', '🪴': '🌱', '🦮': '🐕', '🧓': '👵', '🧑': '👤', '🛝': '🎈', '🫶': '💛',
+    '💇‍♀️': '💇', '💇‍♂️': '💇', '🧑‍🍳': '🍳', '🩹': '💊', '🧹': '🏠', '🧼': '🚿',
+  };
+  const oudEmoji = (e) => OUDE_EMOJI[e] || OUDE_EMOJI[String(e).replace(/️/g, '')] || e;
+
+  // Tekst uit de sheet komt in HTML terecht: tekens als < en & onschadelijk maken
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function leesRitme(rijen) {
+    return rijen.map((r) => {
+      r = naarObject(Object.entries(r).map(([k, v]) => [k, esc(v)]));
+      const tijd = leesTijd(r.tijd || '');
+      if (!tijd || !r.titel) return null;
+      const datum = r.datum ? leesDatum(r.datum) : undefined;
+      if (r.datum && !datum) return null; // onleesbare datum: liever weglaten dan op de verkeerde dag tonen
+      return {
+        tijd, titel: r.titel, datum,
+        duur: parseInt(r.duur, 10) > 0 ? parseInt(r.duur, 10) : 30,
+        icoon: oudEmoji(r.icoon || '📌'),
+        hint: r.hint || '',
+        dagen: leesDagen(r.dagen || ''),
+        melding: /^(ja|j|x|1|waar|true)$/i.test(r.melding || ''),
+        zin: r.zin || '',
+      };
+    }).filter(Boolean);
+  }
+
+  // De onderste geldige regel telt; een bericht met een verlopen "tot"-datum verdwijnt vanzelf
+  function leesBericht(rijen) {
+    const vandaagSleutel = dagSleutel(logisch(nu()));
+    const geldig = rijen.filter((r) => r.van && r.tekst && (!r.tot || (leesDatum(r.tot) || '9999') >= vandaagSleutel));
+    const r = geldig[geldig.length - 1];
+    return r ? { van: r.van, tekst: r.tekst, id: 'sheet:' + r.van + '|' + r.tekst } : null;
+  }
+
+  async function haal(url) {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.text();
+  }
+
+  function laadCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE));
+      if (!c) return;
+      if (BRON.ritme && c.ritme && c.ritme.length) RITME = c.ritme;
+      if (BRON.bericht && 'bericht' in c) BERICHT = c.bericht;
+      laatsteSucces = c.tijd || 0;
+    } catch { /* geen of kapotte cache: voorbeeldritme blijft staan */ }
+  }
+
+  async function laad() {
+    try {
+      if (BRON.ritme) {
+        const nieuw = leesRitme(leesCsv(await haal(BRON.ritme)));
+        if (nieuw.length) RITME = nieuw; // lege sheet = vergissing; houd het oude ritme
+      }
+      if (BRON.bericht) BERICHT = leesBericht(leesCsv(await haal(BRON.bericht)));
+      laatsteSucces = Date.now();
+      localStorage.setItem(CACHE, JSON.stringify({ ritme: RITME, bericht: BERICHT, tijd: laatsteSucces }));
+    } catch (e) {
+      // Oma ziet nooit een foutmelding; de laatst bekende versie blijft staan
+      console.warn('Dagwijzer: Google Sheet niet bereikbaar, laatste versie blijft staan.', e);
+    }
+  }
+
+  // ── Weer ───────────────────────────────────────────────────────────
+  // ?weer=regen (zon, halfbewolkt, bewolkt, mist, regen, sneeuw, onweer) toont een vast weertype om te bekijken
+  const WEERLABEL = { zon: 'zonnig', halfbewolkt: 'licht bewolkt', bewolkt: 'bewolkt', mist: 'mistig', regen: 'regen', sneeuw: 'sneeuw', onweer: 'onweer' };
+  const WEERCACHE = 'dagwijzer-weer';
+  let WEER = null;
+
+  // WMO-weercodes van Open-Meteo → een eenvoudig type en een gewoon woord
+  function weerType(c) {
+    if (c === 0) return { type: 'zon', label: 'zonnig' };
+    if (c <= 2) return { type: 'halfbewolkt', label: 'licht bewolkt' };
+    if (c === 3) return { type: 'bewolkt', label: 'bewolkt' };
+    if (c === 45 || c === 48) return { type: 'mist', label: 'mistig' };
+    if (c >= 51 && c <= 57) return { type: 'regen', label: 'motregen' };
+    if (c >= 61 && c <= 67) return { type: 'regen', label: 'regen' };
+    if (c >= 71 && c <= 77) return { type: 'sneeuw', label: 'sneeuw' };
+    if (c >= 80 && c <= 82) return { type: 'regen', label: 'regenbuien' };
+    if (c === 85 || c === 86) return { type: 'sneeuw', label: 'sneeuwbuien' };
+    if (c >= 95) return { type: 'onweer', label: 'onweer' };
+    return { type: 'bewolkt', label: 'bewolkt' };
+  }
+
+  async function laadWeer() {
+    const vast = params.get('weer');
+    if (vast && WEERLABEL[vast]) { WEER = { type: vast, label: WEERLABEL[vast], temp: 8 }; return; }
+    const w = INSTELLINGEN.weer;
+    if (!w) return;
+    try {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,weather_code&timezone=auto`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      WEER = { ...weerType(j.current.weather_code), temp: Math.round(j.current.temperature_2m), tijd: Date.now() };
+      localStorage.setItem(WEERCACHE, JSON.stringify(WEER));
+    } catch {
+      // Geen internet: het laatst bekende weer, maar niet ouder dan 6 uur. Anders gewoon geen weer.
+      try {
+        const c = JSON.parse(localStorage.getItem(WEERCACHE));
+        WEER = c && Date.now() - c.tijd < 6 * 3600000 ? c : null;
+      } catch { WEER = null; }
+    }
+  }
+
+  // Klein stipje linksonder voor de familie als de sheet al een uur niet gelukt is
+  function stip() {
+    if (!BRON.ritme && !BRON.bericht) return;
+    let el = document.querySelector('.dw-stip');
+    if (!el) { el = document.createElement('div'); el.className = 'dw-stip'; document.body.appendChild(el); }
+    el.hidden = Date.now() - laatsteSucces < 60 * 60000;
+  }
+  const isDemo = params.has('demo');
+  let override = null;
+  if (params.get('tijd')) {
+    const [h, m] = params.get('tijd').split(':').map(Number);
+    override = h * 60 + (m || 0);
+  }
+
+  function nu() {
+    const d = new Date();
+    if (override != null) d.setHours(Math.floor(override / 60), override % 60, 0, 0);
+    return d;
+  }
+
+  const min = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const minVan = (d) => d.getHours() * 60 + d.getMinutes();
+
+  function dagdeel(d) {
+    const h = d.getHours();
+    if (h < DAGDELEN.ochtend || h >= DAGDELEN.nacht) return { key: 'nacht', naam: 'nacht', bijwoord: '’s nachts' };
+    if (h < DAGDELEN.middag) return { key: 'ochtend', naam: 'ochtend', bijwoord: '’s ochtends' };
+    if (h < DAGDELEN.avond) return { key: 'middag', naam: 'middag', bijwoord: '’s middags' };
+    return { key: 'avond', naam: 'avond', bijwoord: '’s avonds' };
+  }
+
+  function uurWoord(h) { return UREN[((h % 12) + 12) % 12]; }
+
+  // "kwart over drie", "tien voor half vier", "zes uur"
+  function tijdInWoorden(d, mins = minVan(d)) {
+    let h = Math.floor(mins / 60);
+    let m = Math.round((mins % 60) / 5) * 5;
+    if (m === 60) { m = 0; h += 1; }
+    const u = uurWoord(h), v = uurWoord(h + 1);
+    return {
+      0: `${u} uur`, 5: `vijf over ${u}`, 10: `tien over ${u}`, 15: `kwart over ${u}`,
+      20: `tien voor half ${v}`, 25: `vijf voor half ${v}`, 30: `half ${v}`,
+      35: `vijf over half ${v}`, 40: `tien over half ${v}`, 45: `kwart voor ${v}`,
+      50: `tien voor ${v}`, 55: `vijf voor ${v}`,
+    }[m];
+  }
+
+  const digitaal = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  // Na middernacht is het nog "dinsdagnacht": de dag wisselt pas als het ochtend wordt
+  const logisch = (d) => {
+    const x = new Date(d);
+    if (x.getHours() < DAGDELEN.ochtend) x.setDate(x.getDate() - 1);
+    return x;
+  };
+  const dagNaam = (d) => DAGEN[logisch(d).getDay()];
+  const datum = (d) => { const x = logisch(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
+  const volledigeDatum = (d) => `${dagNaam(d)} ${datum(d)}`;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function vandaag(d) {
+    return RITME.concat(AGENDA)
+      .filter((i) => (i.datum ? i.datum === dagSleutel(d) : !i.dagen || i.dagen.includes(d.getDay())))
+      // Hele-dag-afspraken (bv. een verjaardag) bovenaan
+      .map((i) => ({ ...i, start: i.heleDag ? -1 : min(i.tijd), eind: i.heleDag ? -1 : min(i.tijd) + i.duur }))
+      .sort((a, b) => a.start - b.start);
+  }
+
+  function status(d) {
+    const t = minVan(d);
+    const nacht = dagdeel(d).key === 'nacht';
+    const naMiddernacht = t < DAGDELEN.ochtend * 60;
+    const items = vandaag(logisch(d)).map((i) => ({
+      ...i,
+      fase: i.heleDag ? 'heledag' : naMiddernacht || t >= i.eind ? 'klaar' : t >= i.start ? 'nu' : 'straks',
+    }));
+    return {
+      items,
+      nacht,
+      huidig: items.find((i) => i.fase === 'nu') || null,
+      // 's Nachts nooit een volgende activiteit tonen: dat lees je als "opstaan"
+      volgend: nacht ? null : items.find((i) => i.fase === 'straks') || null,
+      minuten: t,
+    };
+  }
+
+  // "over 20 minuten", "over ongeveer 2 uur"
+  function hoeLang(vanMin, totMin) {
+    const diff = totMin - vanMin;
+    if (diff <= 1) return 'nu meteen';
+    if (diff >= 180) return 'later';
+    if (diff < 60) return `over ${Math.round(diff / 5) * 5 || diff} minuten`;
+    const u = Math.round(diff / 30) / 2;
+    if (u === 1) return 'over een uur';
+    return `over ${String(u).replace('.5', ' en een half')} uur`;
+  }
+
+  // ── Dagwijzer-hub: Google Agenda, hartslag en opdrachten van de beheerpagina ──
+  // In de kiosk-app bestaat window.Kiosk: een brug naar de app (batterij, helderheid, screenshot, scherm delen).
+  const KIOSK = window.Kiosk || null;
+  const HUB = (() => {
+    try {
+      const c = KIOSK && KIOSK.config ? JSON.parse(KIOSK.config()) : null;
+      if (c && c.hubUrl) return { url: c.hubUrl.replace(/\/$/, ''), token: c.token, versie: c.versie || 'app' };
+    } catch (e) { /* geen app-instellingen */ }
+    const h = INSTELLINGEN.hub;
+    return h && h.url ? { url: h.url.replace(/\/$/, ''), token: h.token, versie: 'web' } : null;
+  })();
+  // Met een hub komt het bericht van de beheerpagina (of de sheet), niet het voorbeeldbericht
+  if (HUB && !BRON.bericht) BERICHT = null;
+
+  const AGENDACACHE = 'dagwijzer-agenda';
+  let AGENDA = [];
+  try { AGENDA = JSON.parse(localStorage.getItem(AGENDACACHE)) || []; } catch (e) { AGENDA = []; }
+
+  // Een afspraak uit Google Agenda wordt een gewone regel in het dagritme.
+  // Begint de titel met een emoji ("💇 Kapper"), dan wordt dat het icoontje.
+  // Staat #melding in de beschrijving, dan komt er een rustig scherm in beeld als de afspraak begint.
+  function agendaNaarRitme(items) {
+    return items.map((a) => {
+      let titel = a.titel || '', icoon = '📅';
+      const m = titel.match(/^(\S+)\s+([\s\S]*)$/);
+      if (m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1])) { icoon = m[1]; titel = m[2]; }
+      const omschrijving = String(a.beschrijving || '').replace(/#melding/gi, '').trim().split('\n')[0];
+      return {
+        tijd: a.heleDag ? '00:00' : a.tijd, duur: a.heleDag ? 0 : a.duur || 30,
+        titel: esc(titel), icoon: esc(oudEmoji(icoon)), hint: esc(a.locatie || omschrijving || ''),
+        datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
+        melding: /#melding/i.test(a.beschrijving || ''), zin: '',
+      };
+    });
+  }
+
+  const hubFetch = (pad, opties) => fetch(HUB.url + pad, Object.assign({}, opties, {
+    headers: { Authorization: 'Bearer ' + HUB.token, 'Content-Type': 'application/json' },
+  }));
+
+  async function laadAgenda() {
+    if (!HUB) return;
+    try {
+      const r = await hubFetch('/api/tablet/agenda');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      AGENDA = agendaNaarRitme(j.items || []);
+      localStorage.setItem(AGENDACACHE, JSON.stringify(AGENDA));
+    } catch (e) { /* geen internet: de laatst bekende agenda blijft staan */ }
+  }
+
+  // Bericht van de beheerpagina gaat voor; "weghalen" verbergt elk bericht tot er een nieuw komt
+  function hubBericht() {
+    try {
+      const b = JSON.parse(localStorage.getItem('dagwijzer-bericht-hub'));
+      if (!b) return undefined;
+      if (b.weg) return null;
+      if (b.tot && b.tot < dagSleutel(logisch(nu()))) return undefined;
+      return { van: b.van, tekst: b.tekst, id: b.id };
+    } catch (e) { return undefined; }
+  }
+
+  function voerUit(o) {
+    const herlaad = () => setTimeout(() => location.reload(), 300);
+    if (o.type === 'herladen') herlaad();
+    else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
+    else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
+    else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
+    else if (o.type === 'screenshot' && KIOSK && KIOSK.screenshot) KIOSK.screenshot();
+    else if (o.type === 'scherm-delen' && KIOSK && KIOSK.schermDelen) KIOSK.schermDelen();
+    else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);
+    else if (o.type === 'kiosk-opheffen' && KIOSK && KIOSK.kioskOpheffen) KIOSK.kioskOpheffen();
+    else if (o.type === 'update' && KIOSK && KIOSK.zoekUpdate) KIOSK.zoekUpdate();
+  }
+
+  // Gelezen berichten (de beheerpagina laat zien wanneer)
+  const berichtGelezen = () => { try { return (JSON.parse(localStorage.getItem('dagwijzer-gelezen')) || {}).id; } catch (e) { return null; } };
+  function markeerGelezen(id) {
+    try { localStorage.setItem('dagwijzer-gelezen', JSON.stringify({ id, tijd: Date.now() })); } catch (e) { /* geen opslag */ }
+    hartslag();
+  }
+
+  // Elke 30 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
+  async function hartslag(naRun) {
+    if (!HUB) return;
+    let batterij = null, laadt = null;
+    try {
+      if (KIOSK && KIOSK.batterij) { const b = JSON.parse(KIOSK.batterij()); batterij = b.niveau; laadt = b.laadt; }
+      else if (navigator.getBattery) { const b = await navigator.getBattery(); batterij = Math.round(b.level * 100); laadt = b.charging; }
+    } catch (e) { /* onbekend */ }
+    const s = status(nu());
+    try {
+      const r = await hubFetch('/api/tablet/hartslag', {
+        method: 'POST',
+        body: JSON.stringify({
+          versie: HUB.versie, batterij, laadt, thema: document.documentElement.dataset.thema,
+          nu: s.huidig ? s.huidig.titel.replace(/&[a-z#0-9]+;/gi, '') : s.nacht ? 'nacht' : 'vrije tijd',
+          pagina: location.pathname.split('/').pop(), agenda: AGENDA.length,
+          sheet: BRON.ritme ? laatsteSucces : null,
+          berichtGelezen: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-gelezen')); } catch (e) { return null; } })(),
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        (j.opdrachten || []).forEach(voerUit);
+        if ((j.opdrachten || []).length && naRun) naRun();
+      }
+    } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
+  }
+
+  // ── Klok tekenen (SVG, geen secondewijzer: rustiger) ───────────────
+  function analogeKlok(el, d) {
+    if (!el.dataset.ready) {
+      let cijfers = '';
+      for (let i = 1; i <= 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        cijfers += `<text x="${100 + Math.sin(a) * 74}" y="${100 - Math.cos(a) * 74}" class="k-cijfer">${i}</text>`;
+      }
+      let streepjes = '';
+      for (let i = 0; i < 60; i++) {
+        const a = (i / 60) * Math.PI * 2, r1 = i % 5 ? 90 : 86;
+        streepjes += `<line x1="${100 + Math.sin(a) * r1}" y1="${100 - Math.cos(a) * r1}" x2="${100 + Math.sin(a) * 94}" y2="${100 - Math.cos(a) * 94}" class="${i % 5 ? 'k-min' : 'k-uur'}"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="klok">
+        <circle cx="100" cy="100" r="98" class="k-rand"/>
+        ${streepjes}${cijfers}
+        <line x1="100" y1="100" x2="100" y2="52" class="k-uurwijzer"/>
+        <line x1="100" y1="100" x2="100" y2="24" class="k-minwijzer"/>
+        <circle cx="100" cy="100" r="6" class="k-as"/></svg>`;
+      el.dataset.ready = 1;
+    }
+    const m = d.getMinutes(), h = d.getHours() % 12;
+    el.querySelector('.k-uurwijzer').setAttribute('transform', `rotate(${h * 30 + m * 0.5} 100 100)`);
+    el.querySelector('.k-minwijzer').setAttribute('transform', `rotate(${m * 6} 100 100)`);
+  }
+
+  // ── Elke 10 seconden verversen + demo-schuif ───────────────────────
+  function start(render) {
+    const run = () => { render(nu()); stip(); };
+    if (BRON.ritme || BRON.bericht) {
+      laadCache();
+      laad().then(run);
+      setInterval(() => laad().then(run), INSTELLINGEN.verversMinuten * 60000);
+    }
+    laadWeer().then(run);
+    setInterval(() => laadWeer().then(run), 15 * 60000);
+    if (HUB) {
+      laadAgenda().then(run);
+      setInterval(() => laadAgenda().then(run), 5 * 60000);
+      hartslag(run);
+      setInterval(() => hartslag(run), 30000);
+    }
+    run();
+    setInterval(run, 10000);
+    if (isDemo) demoBalk(run);
+  }
+
+  function demoBalk(run) {
+    const bar = document.createElement('div');
+    bar.className = 'dw-demo';
+    const v = override != null ? override : minVan(new Date());
+    bar.innerHTML = `<span>Demo-tijd</span>
+      <input type="range" min="0" max="1439" step="5" value="${v}">
+      <b>${digitaal(nu())}</b>`;
+    const input = bar.querySelector('input'), label = bar.querySelector('b');
+    input.addEventListener('input', () => {
+      override = +input.value;
+      label.textContent = digitaal(nu());
+      run();
+    });
+    document.body.appendChild(bar);
+  }
+
+  // Afvinken: per dag en per moment, alleen op deze tablet
+  const afvinkSleutel = (d, i) => `dagwijzer-af-${dagSleutel(logisch(d))}-${i.tijd}-${i.titel}`;
+  const afvinkStatus = (d, i) => localStorage.getItem(afvinkSleutel(d, i)); // 'gedaan' | 'later' | null
+  const zetAfvink = (d, i, waarde) => localStorage.setItem(afvinkSleutel(d, i), waarde);
+
+  return { nu, berichtGelezen, markeerGelezen, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+    get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
+    get HUB() { return HUB; },
+    get WEER() { return WEER; } };
+})();

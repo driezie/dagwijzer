@@ -1,0 +1,19 @@
+{
+  "name": "dagwijzer-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Server voor Dagwijzer: hartslag van de tablet, Google Agenda, e-mailmelding bij storing, beheerpagina en scherm op afstand",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@novnc/novnc": "^1.7.0",
+    "ical.js": "^2.2.1",
+    "ws": "^8.23.1"
+  }
+}

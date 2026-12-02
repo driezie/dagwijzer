@@ -1,0 +1,554 @@
+// Dagwijzer-hub — draait op Coolify.
+// • Tablet: hartslag (elke minuut), opdrachten ophalen, screenshot uploaden, agenda ophalen
+// • Jij: beheerpagina met wachtwoord, e-mail als de tablet offline gaat, scherm live overnemen (VNC)
+import http from 'node:http';
+import net from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import ICAL from 'ical.js';
+
+const HIER = path.dirname(fileURLToPath(import.meta.url));
+
+// ── Instellingen (allemaal via omgevingsvariabelen in Coolify) ─────────
+const CFG = {
+  poort: Number(process.env.PORT || 3000),
+  vncPoort: Number(process.env.VNC_POORT || 5500),
+  data: process.env.DATA_MAP || path.join(HIER, 'data'),
+  tabletToken: process.env.TABLET_TOKEN || '',
+  wachtwoord: process.env.BEHEER_WACHTWOORD || '',
+  ical: process.env.AGENDA_ICAL_URL || '',
+  agendaDagen: Number(process.env.AGENDA_DAGEN || 14),
+  offlineMinuten: Number(process.env.OFFLINE_MINUTEN || 10),
+  resendKey: process.env.RESEND_API_KEY || '',
+  meldingAan: process.env.MELDING_AAN || '',
+  meldingVan: process.env.MELDING_VAN || 'Dagwijzer <onboarding@resend.dev>',
+  vncId: process.env.VNC_ID || 'dagwijzer',
+  vncWachtwoord: process.env.VNC_WACHTWOORD || '',
+  tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
+  // Inloggen met Google en Google Agenda koppelen
+  publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
+  googleId: process.env.GOOGLE_CLIENT_ID || '',
+  googleGeheim: process.env.GOOGLE_CLIENT_SECRET || '',
+  toegestaan: (process.env.TOEGESTANE_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+};
+const GOOGLE_AAN = !!(CFG.googleId && CFG.googleGeheim && CFG.publiekeUrl);
+
+if (CFG.tabletToken.length < 16) { console.error('TABLET_TOKEN (min. 16 tekens) is verplicht.'); process.exit(1); }
+if (CFG.wachtwoord && CFG.wachtwoord.length < 8) { console.error('BEHEER_WACHTWOORD moet min. 8 tekens zijn.'); process.exit(1); }
+if (!CFG.wachtwoord && !(GOOGLE_AAN && CFG.toegestaan.length)) {
+  console.error('Stel BEHEER_WACHTWOORD in, of Google-inlog (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIEKE_URL, TOEGESTANE_EMAILS).');
+  process.exit(1);
+}
+const SESSIE_GEHEIM = crypto.createHash('sha256').update('dagwijzer-sessie:' + CFG.tabletToken + CFG.wachtwoord).digest();
+fs.mkdirSync(CFG.data, { recursive: true });
+
+// ── Opgeslagen toestand ───────────────────────────────────────────────
+const STAAT_BESTAND = path.join(CFG.data, 'staat.json');
+const SCREENSHOT = path.join(CFG.data, 'screenshot.png');
+let staat = { laatsteHartslag: 0, tablet: {}, opdrachten: [], offlineGemeld: false, batterijGemeld: false, log: [], screenshotTijd: 0 };
+try { staat = { ...staat, ...JSON.parse(fs.readFileSync(STAAT_BESTAND, 'utf8')) }; } catch { /* eerste start */ }
+let opslaanTimer = null;
+function bewaar() {
+  clearTimeout(opslaanTimer);
+  opslaanTimer = setTimeout(() => fs.writeFile(STAAT_BESTAND, JSON.stringify(staat), () => {}), 300);
+}
+function log(tekst) {
+  staat.log.unshift({ tijd: Date.now(), tekst });
+  staat.log = staat.log.slice(0, 100);
+  bewaar();
+  console.log(new Date().toISOString(), tekst);
+}
+
+// ── Hulpfuncties ──────────────────────────────────────────────────────
+const gelijk = (a, b) => {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+function stuur(res, status, data, type = 'application/json; charset=utf-8') {
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(type.startsWith('application/json') ? JSON.stringify(data) : data);
+}
+function leesBody(req, max = 6 * 1024 * 1024) {
+  return new Promise((ok, fout) => {
+    const delen = []; let n = 0;
+    req.on('data', (d) => { n += d.length; if (n > max) { fout(new Error('te groot')); req.destroy(); } else delen.push(d); });
+    req.on('end', () => ok(Buffer.concat(delen)));
+    req.on('error', fout);
+  });
+}
+const tabletMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.tabletToken);
+
+// Sessiecookie: "<vervaltijd>.<handtekening>"
+function maakSessie() {
+  const exp = String(Date.now() + 30 * 24 * 3600e3);
+  return exp + '.' + crypto.createHmac('sha256', SESSIE_GEHEIM).update(exp).digest('base64url');
+}
+function sessieGeldig(req) {
+  const m = /(?:^|;\s*)dw_sessie=([^;]+)/.exec(req.headers.cookie || '');
+  if (!m) return false;
+  const [exp, sig] = m[1].split('.');
+  const juist = crypto.createHmac('sha256', SESSIE_GEHEIM).update(exp || '').digest('base64url');
+  return !!sig && gelijk(sig, juist) && Number(exp) > Date.now();
+}
+
+// Eenvoudige rem op inlogpogingen: max. 5 per 10 minuten per IP
+const pogingen = new Map();
+function teVeelPogingen(ip) {
+  const nu = Date.now(), p = pogingen.get(ip) || { n: 0, sinds: nu };
+  if (nu - p.sinds > 10 * 60e3) { p.n = 0; p.sinds = nu; }
+  p.n += 1; pogingen.set(ip, p);
+  return p.n > 5;
+}
+
+// ── E-mail via Resend ─────────────────────────────────────────────────
+async function mail(onderwerp, tekst) {
+  if (!CFG.resendKey || !CFG.meldingAan) { log(`(geen e-mail ingesteld) ${onderwerp}`); return; }
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${CFG.resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: CFG.meldingVan, to: CFG.meldingAan.split(',').map((s) => s.trim()), subject: onderwerp, text: tekst }),
+    });
+    log(r.ok ? `E-mail verstuurd: ${onderwerp}` : `E-mail mislukt (${r.status}): ${onderwerp}`);
+  } catch (e) { log(`E-mail mislukt: ${e.message}`); }
+}
+const klok = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: CFG.tijdzone, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+
+// ── Waakhond: is de tablet nog in leven? ───────────────────────────────
+setInterval(() => {
+  if (!staat.laatsteHartslag) return;
+  const stil = Date.now() - staat.laatsteHartslag;
+  if (stil > CFG.offlineMinuten * 60e3 && !staat.offlineGemeld) {
+    staat.offlineGemeld = true; bewaar();
+    log('Tablet offline');
+    mail('Dagwijzer: de tablet is offline',
+      `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
+      `Mogelijke oorzaken: wifi of internet weg, stekker eruit en batterij leeg, of de tablet staat uit.\n` +
+      `Dagwijzer blijft op de tablet zelf gewoon werken met de laatst bekende gegevens.\n\n` +
+      `Laatst bekende batterij: ${staat.tablet.batterij ?? '?'}%${staat.tablet.laadt ? ' (aan het laden)' : ''}.`);
+  }
+}, 60e3);
+
+// ── Google (OAuth): inloggen en agenda ─────────────────────────────────
+const GOOGLE_BESTAND = path.join(CFG.data, 'google.json');
+let google = null; // { email, refresh_token, access_token, verloopt, agendas: [...] }
+try { google = JSON.parse(fs.readFileSync(GOOGLE_BESTAND, 'utf8')); } catch { google = null; }
+const bewaarGoogle = () => (google ? fs.writeFileSync(GOOGLE_BESTAND, JSON.stringify(google)) : fs.rmSync(GOOGLE_BESTAND, { force: true }));
+
+async function googleToken(form) {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: CFG.googleId, client_secret: CFG.googleGeheim, ...form }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.error || `HTTP ${r.status}`);
+  return j;
+}
+async function googleToegang() {
+  if (!google || !google.refresh_token) throw new Error('Google Agenda niet gekoppeld');
+  if (google.access_token && google.verloopt > Date.now() + 60e3) return google.access_token;
+  const t = await googleToken({ grant_type: 'refresh_token', refresh_token: google.refresh_token });
+  google.access_token = t.access_token;
+  google.verloopt = Date.now() + (t.expires_in || 3600) * 1000;
+  bewaarGoogle();
+  return google.access_token;
+}
+async function googleApi(pad) {
+  const r = await fetch('https://www.googleapis.com/calendar/v3' + pad, { headers: { Authorization: `Bearer ${await googleToegang()}` }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`Google Agenda: HTTP ${r.status}`);
+  return r.json();
+}
+
+// Afspraken uit Google Agenda; Google rekent herhalingen en uitzonderingen zelf uit (singleEvents)
+async function haalGoogleAgenda() {
+  const van = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const tot = new Date(Date.now() + CFG.agendaDagen * 24 * 3600e3).toISOString();
+  const items = [];
+  for (const id of (google.agendas && google.agendas.length ? google.agendas : ['primary'])) {
+    const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin: van, timeMax: tot, timeZone: CFG.tijdzone, maxResults: '250' });
+    const j = await googleApi(`/calendars/${encodeURIComponent(id)}/events?${q}`);
+    for (const e of j.items || []) {
+      if (e.status === 'cancelled' || !e.start) continue;
+      const heleDag = !!e.start.date;
+      // Met timeZone=Europe/Amsterdam komt dateTime al in Nederlandse tijd terug, bv. 2026-12-03T10:00:00+01:00
+      const s = heleDag ? e.start.date : e.start.dateTime, eind = heleDag ? e.end.date : e.end.dateTime;
+      items.push({
+        titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
+        heleDag, datum: s.slice(0, 10), tijd: heleDag ? null : s.slice(11, 16),
+        eindDatum: eind.slice(0, 10), eindTijd: heleDag ? null : eind.slice(11, 16),
+        duur: heleDag ? 0 : Math.max(5, Math.round((new Date(eind) - new Date(s)) / 60e3)),
+      });
+    }
+  }
+  items.sort((a, b) => (a.datum + (a.tijd || '00:00')).localeCompare(b.datum + (b.tijd || '00:00')));
+  return items;
+}
+
+// ── Google Agenda (geheime iCal-link, als reserve als Google niet gekoppeld is) ──
+let agenda = { items: [], bijgewerkt: 0, fout: null };
+const tweeCijfers = (n) => String(n).padStart(2, '0');
+function lokaal(t) {
+  if (t.isDate) return { datum: `${t.year}-${tweeCijfers(t.month)}-${tweeCijfers(t.day)}`, tijd: null };
+  if (!t.zone || t.zone.tzid === 'floating') {
+    return { datum: `${t.year}-${tweeCijfers(t.month)}-${tweeCijfers(t.day)}`, tijd: `${tweeCijfers(t.hour)}:${tweeCijfers(t.minute)}` };
+  }
+  const delen = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: CFG.tijdzone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(t.toJSDate()).map((p) => [p.type, p.value]));
+  return { datum: `${delen.year}-${delen.month}-${delen.day}`, tijd: `${delen.hour}:${delen.minute}` };
+}
+
+async function haalAgenda() {
+  if (google && google.refresh_token) {
+    try { agenda = { items: await haalGoogleAgenda(), bijgewerkt: Date.now(), fout: null, bron: `Google (${google.email})` }; }
+    catch (e) { agenda = { ...agenda, fout: e.message }; log(e.message); }
+    return;
+  }
+  if (!CFG.ical) { agenda = { items: [], bijgewerkt: Date.now(), fout: 'Nog geen agenda gekoppeld' }; return; }
+  try {
+    const r = await fetch(CFG.ical, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const comp = new ICAL.Component(ICAL.parse(await r.text()));
+    for (const tz of comp.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(tz);
+
+    const van = ICAL.Time.fromJSDate(new Date(Date.now() - 24 * 3600e3), true);
+    const tot = ICAL.Time.fromJSDate(new Date(Date.now() + CFG.agendaDagen * 24 * 3600e3), true);
+
+    // Herhalende afspraken met uitzonderingen (één keer verzet/geschrapt) aan elkaar koppelen
+    const perUid = new Map();
+    for (const v of comp.getAllSubcomponents('vevent')) {
+      const uid = v.getFirstPropertyValue('uid') || crypto.randomUUID();
+      if (!perUid.has(uid)) perUid.set(uid, { hoofd: null, uitzonderingen: [] });
+      const groep = perUid.get(uid);
+      if (v.hasProperty('recurrence-id')) groep.uitzonderingen.push(v);
+      else groep.hoofd = v;
+    }
+
+    const items = [];
+    const voegToe = (item, start, eind) => {
+      if (String(item.component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') return;
+      const s = lokaal(start), e = lokaal(eind || start);
+      items.push({
+        titel: item.summary || '(zonder titel)',
+        locatie: item.location || '',
+        beschrijving: String(item.description || '').slice(0, 400),
+        heleDag: !!start.isDate,
+        datum: s.datum, tijd: s.tijd,
+        eindDatum: e.datum, eindTijd: e.tijd,
+        duur: start.isDate ? 0 : Math.max(5, Math.round((eind ? eind.toJSDate() - start.toJSDate() : 30 * 60e3) / 60e3)),
+      });
+    };
+
+    for (const { hoofd, uitzonderingen } of perUid.values()) {
+      if (!hoofd) { for (const u of uitzonderingen) { const ev = new ICAL.Event(u); voegToe(ev, ev.startDate, ev.endDate); } continue; }
+      const ev = new ICAL.Event(hoofd);
+      for (const u of uitzonderingen) ev.relateException(u);
+      if (ev.isRecurring()) {
+        const it = ev.iterator(); let volgende, veiligheid = 0;
+        while ((volgende = it.next()) && veiligheid++ < 2000) {
+          if (volgende.compare(tot) > 0) break;
+          const d = ev.getOccurrenceDetails(volgende);
+          if (d.endDate.compare(van) < 0) continue;
+          voegToe(d.item, d.startDate, d.endDate);
+        }
+      } else if (ev.startDate && ev.startDate.compare(tot) <= 0 && (ev.endDate || ev.startDate).compare(van) >= 0) {
+        voegToe(ev, ev.startDate, ev.endDate);
+      }
+    }
+    items.sort((a, b) => (a.datum + (a.tijd || '00:00')).localeCompare(b.datum + (b.tijd || '00:00')));
+    agenda = { items, bijgewerkt: Date.now(), fout: null, bron: 'iCal-link' };
+  } catch (e) {
+    agenda = { ...agenda, fout: `Agenda ophalen mislukt: ${e.message}` };
+    log(agenda.fout);
+  }
+}
+haalAgenda();
+setInterval(haalAgenda, 5 * 60e3);
+
+// ── Scherm op afstand: doorgeefluik tussen tablet (droidVNC-NG) en jouw browser (noVNC) ──
+// De tablet verbindt zelf naar buiten ("repeater"-modus van droidVNC-NG), dus er hoeft bij oma niets open in de router.
+let tabletVnc = null; // { socket, rest }
+net.createServer((sock) => {
+  sock.setNoDelay(true);
+  sock.on('error', () => {});
+  let buf = Buffer.alloc(0);
+  const timer = setTimeout(() => sock.destroy(), 15000);
+  const opData = (d) => {
+    buf = Buffer.concat([buf, d]);
+    if (buf.length < 250) return;
+    clearTimeout(timer);
+    sock.off('data', opData);
+    sock.pause();
+    const id = buf.subarray(0, 250).toString('latin1').replace(/\0[\s\S]*$/, '');
+    if (!gelijk(id, `ID:${CFG.vncId}`)) { sock.destroy(); return; }
+    if (tabletVnc) tabletVnc.socket.destroy();
+    tabletVnc = { socket: sock, rest: buf.subarray(250) };
+    sock.on('close', () => { if (tabletVnc && tabletVnc.socket === sock) tabletVnc = null; });
+    log('Tablet klaar voor scherm delen');
+  };
+  sock.on('data', opData);
+}).listen(CFG.vncPoort, () => console.log(`VNC-doorgeefluik op poort ${CFG.vncPoort}`));
+
+const wss = new WebSocketServer({ noServer: true, handleProtocols: (p) => (p.has('binary') ? 'binary' : false) });
+wss.on('connection', (ws) => {
+  if (!tabletVnc) { ws.close(4004, 'Tablet niet verbonden voor scherm delen'); return; }
+  const { socket, rest } = tabletVnc;
+  tabletVnc = null;
+  log('Scherm delen gestart');
+  if (rest.length) ws.send(rest);
+  socket.on('data', (d) => { if (ws.readyState === ws.OPEN) ws.send(d); });
+  socket.on('close', () => ws.close());
+  ws.on('message', (d) => socket.write(d));
+  ws.on('close', () => { socket.destroy(); log('Scherm delen gestopt'); });
+  socket.resume();
+});
+
+// ── Statische bestanden ───────────────────────────────────────────────
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+function statisch(res, map, rel) {
+  const vol = path.normalize(path.join(map, rel));
+  if (!vol.startsWith(map) || !fs.existsSync(vol) || fs.statSync(vol).isDirectory()) return stuur(res, 404, { fout: 'niet gevonden' });
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(vol)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+  fs.createReadStream(vol).pipe(res);
+}
+const NOVNC = path.join(HIER, 'node_modules', '@novnc', 'novnc');
+const PUBLIEK = path.join(HIER, 'publiek');
+
+// ── Routes ────────────────────────────────────────────────────────────
+const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
+
+// ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
+const UPDATES = path.join(CFG.data, 'updates');
+fs.mkdirSync(UPDATES, { recursive: true });
+const updateInfo = () => {
+  const lees = (n) => { try { return JSON.parse(fs.readFileSync(path.join(UPDATES, n), 'utf8')); } catch { return null; } };
+  return { www: lees('www.json'), apk: lees('kiosk.json') };
+};
+async function bewaarUpdate(req, soort) {
+  const data = await leesBody(req, 60 * 1024 * 1024);
+  const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+  if (soort === 'www') {
+    const versie = String(req.headers['x-versie'] || '').replace(/[^A-Za-z0-9._-]/g, '');
+    if (!versie || data.subarray(0, 2).toString() !== 'PK') throw new Error('versie of zip ontbreekt');
+    fs.writeFileSync(path.join(UPDATES, 'www.zip'), data);
+    fs.writeFileSync(path.join(UPDATES, 'www.json'), JSON.stringify({ versie, sha256, grootte: data.length, tijd: Date.now() }));
+    log(`Nieuwe Dagwijzer-versie klaargezet: ${versie}`);
+  } else {
+    const versieCode = Number(req.headers['x-versie-code']);
+    if (!Number.isInteger(versieCode) || versieCode < 1 || data.subarray(0, 2).toString() !== 'PK') throw new Error('versiecode of apk ontbreekt');
+    fs.writeFileSync(path.join(UPDATES, 'kiosk.apk'), data);
+    fs.writeFileSync(path.join(UPDATES, 'kiosk.json'), JSON.stringify({ versieCode, versie: String(req.headers['x-versie'] || ''), sha256, grootte: data.length, tijd: Date.now() }));
+    log(`Nieuwe kiosk-app klaargezet: ${versieCode}`);
+  }
+  staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() });
+  bewaar();
+  return updateInfo();
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p === '/gezond') return stuur(res, 200, { ok: true });
+
+    // CORS voor de tablet (de kiosk-app laadt Dagwijzer lokaal)
+    if (p.startsWith('/api/tablet/')) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      if (!tabletMag(req)) return stuur(res, 401, { fout: 'onbekende tablet' });
+
+      if (p === '/api/tablet/hartslag' && req.method === 'POST') {
+        const info = JSON.parse((await leesBody(req)).toString() || '{}');
+        const wasOffline = staat.offlineGemeld;
+        staat.laatsteHartslag = Date.now();
+        staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
+        if (wasOffline) {
+          staat.offlineGemeld = false;
+          log('Tablet weer online');
+          mail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
+        }
+        if (typeof info.batterij === 'number') {
+          if (info.batterij <= 15 && !info.laadt && !staat.batterijGemeld) {
+            staat.batterijGemeld = true;
+            mail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
+          }
+          if (info.laadt || info.batterij > 30) staat.batterijGemeld = false;
+        }
+        const opdrachten = staat.opdrachten; staat.opdrachten = [];
+        bewaar();
+        return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
+      }
+      if (p === '/api/tablet/screenshot' && req.method === 'POST') {
+        const { png } = JSON.parse((await leesBody(req)).toString());
+        const data = Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64');
+        if (data.subarray(1, 4).toString() !== 'PNG') return stuur(res, 400, { fout: 'geen png' });
+        fs.writeFileSync(SCREENSHOT, data);
+        staat.screenshotTijd = Date.now(); bewaar();
+        return stuur(res, 200, { ok: true });
+      }
+      if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agenda);
+      if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo());
+      if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
+        const f = path.join(UPDATES, path.basename(p));
+        if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
+        return fs.createReadStream(f).pipe(res);
+      }
+      return stuur(res, 404, { fout: 'onbekend' });
+    }
+
+    // noVNC-bibliotheek voor de beheerpagina
+    if (p.startsWith('/novnc/')) return statisch(res, NOVNC, p.slice('/novnc/'.length));
+
+    // Inloggen
+    if (p === '/login' && req.method === 'POST') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      const form = new URLSearchParams((await leesBody(req, 10000)).toString());
+      if (!CFG.wachtwoord || teVeelPogingen(ip) || !gelijk(form.get('wachtwoord') || '', CFG.wachtwoord)) {
+        await new Promise((r) => setTimeout(r, 1000));
+        res.writeHead(303, { Location: '/?fout=1' }); return res.end();
+      }
+      pogingen.delete(ip);
+      const veilig = (req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : '';
+      res.writeHead(303, { Location: '/', 'Set-Cookie': `dw_sessie=${maakSessie()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 3600}${veilig}` });
+      return res.end();
+    }
+    // Welke manieren van inloggen zijn er (voor de inlogpagina)
+    if (p === '/api/inlog-opties') return stuur(res, 200, { google: GOOGLE_AAN, wachtwoord: !!CFG.wachtwoord });
+
+    // Inloggen met Google, of Google Agenda koppelen: eerst naar Google…
+    if (p === '/auth/google' && GOOGLE_AAN) {
+      const doel = url.searchParams.get('doel') === 'agenda' ? 'agenda' : 'login';
+      if (doel === 'agenda' && !sessieGeldig(req)) { res.writeHead(303, { Location: '/' }); return res.end(); }
+      const state = crypto.randomBytes(18).toString('base64url');
+      const scope = doel === 'agenda' ? 'openid email https://www.googleapis.com/auth/calendar.readonly' : 'openid email';
+      const q = new URLSearchParams({
+        client_id: CFG.googleId, redirect_uri: `${CFG.publiekeUrl}/auth/google/terug`, response_type: 'code', scope, state,
+        ...(doel === 'agenda' ? { access_type: 'offline', prompt: 'consent' } : { prompt: 'select_account' }),
+      });
+      const veilig = CFG.publiekeUrl.startsWith('https') ? '; Secure' : '';
+      res.writeHead(303, { Location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`,
+        'Set-Cookie': `dw_state=${state}.${doel}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${veilig}` });
+      return res.end();
+    }
+    // …en weer terug van Google
+    if (p === '/auth/google/terug' && GOOGLE_AAN) {
+      const m = /(?:^|;\s*)dw_state=([^.;]+)\.(login|agenda)/.exec(req.headers.cookie || '');
+      if (!m || !gelijk(m[1], url.searchParams.get('state') || '') || !url.searchParams.get('code')) {
+        res.writeHead(303, { Location: '/?fout=google' }); return res.end();
+      }
+      const doel = m[2];
+      try {
+        const t = await googleToken({ grant_type: 'authorization_code', code: url.searchParams.get('code'), redirect_uri: `${CFG.publiekeUrl}/auth/google/terug` });
+        const wie = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } })).json();
+        const email = String(wie.email || '').toLowerCase();
+        const veilig = CFG.publiekeUrl.startsWith('https') ? '; Secure' : '';
+        const wisState = `dw_state=; Path=/auth; Max-Age=0`;
+        if (doel === 'login') {
+          if (!wie.email_verified || !CFG.toegestaan.includes(email)) {
+            log(`Google-inlog geweigerd voor ${email || 'onbekend'}`);
+            res.writeHead(303, { Location: '/?fout=geen-toegang', 'Set-Cookie': wisState }); return res.end();
+          }
+          log(`Ingelogd met Google: ${email}`);
+          res.writeHead(303, { Location: '/', 'Set-Cookie': [wisState, `dw_sessie=${maakSessie()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 3600}${veilig}`] });
+          return res.end();
+        }
+        if (!sessieGeldig(req)) { res.writeHead(303, { Location: '/' }); return res.end(); }
+        if (!t.refresh_token) throw new Error('Google gaf geen blijvende toegang; probeer opnieuw');
+        google = { email, refresh_token: t.refresh_token, access_token: t.access_token, verloopt: Date.now() + (t.expires_in || 3600) * 1000, agendas: ['primary'] };
+        bewaarGoogle();
+        log(`Google Agenda gekoppeld: ${email}`);
+        haalAgenda();
+        res.writeHead(303, { Location: '/?agenda=gekoppeld', 'Set-Cookie': wisState }); return res.end();
+      } catch (e) {
+        log(`Google mislukt: ${e.message}`);
+        res.writeHead(303, { Location: '/?fout=google' }); return res.end();
+      }
+    }
+
+    if (p === '/uitloggen') { res.writeHead(303, { Location: '/', 'Set-Cookie': 'dw_sessie=; Path=/; Max-Age=0' }); return res.end(); }
+
+    if (!sessieGeldig(req)) {
+      if (p.startsWith('/api/')) return stuur(res, 401, { fout: 'niet ingelogd' });
+      return statisch(res, PUBLIEK, 'login.html');
+    }
+
+    // ── Beheer (alleen ingelogd) ──
+    if (p === '/' || p === '/index.html') return statisch(res, PUBLIEK, 'beheer.html');
+    if (p === '/api/beheer/status') {
+      return stuur(res, 200, {
+        laatsteHartslag: staat.laatsteHartslag,
+        online: Date.now() - staat.laatsteHartslag < CFG.offlineMinuten * 60e3,
+        offlineMinuten: CFG.offlineMinuten,
+        tablet: staat.tablet,
+        opdrachtenWachtend: staat.opdrachten,
+        screenshotTijd: staat.screenshotTijd,
+        vncKlaar: !!tabletVnc,
+        agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
+        email: !!(CFG.resendKey && CFG.meldingAan),
+        laatsteBericht: staat.laatsteBericht || null,
+        log: staat.log.slice(0, 30),
+      });
+    }
+    if (p === '/api/beheer/opdracht' && req.method === 'POST') {
+      const { type, waarde } = JSON.parse((await leesBody(req, 20000)).toString());
+      if (!OPDRACHTEN.has(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
+      const tijd = Date.now();
+      staat.opdrachten.push({ type, waarde: waarde ?? null, tijd });
+      if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
+      if (type === 'bericht-weg') staat.laatsteBericht = null;
+      const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
+      log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
+      return stuur(res, 200, { ok: true });
+    }
+    if (p === '/api/beheer/screenshot') {
+      if (!fs.existsSync(SCREENSHOT)) return stuur(res, 404, { fout: 'nog geen screenshot' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      return fs.createReadStream(SCREENSHOT).pipe(res);
+    }
+    if (p === '/api/beheer/agenda') return stuur(res, 200, agenda);
+    if (p === '/api/beheer/google' && req.method === 'GET') {
+      if (!google) return stuur(res, 200, { mogelijk: GOOGLE_AAN, gekoppeld: false });
+      let lijst = [];
+      try { lijst = ((await googleApi('/users/me/calendarList?minAccessRole=reader')).items || []).map((c) => ({ id: c.id, naam: c.summaryOverride || c.summary, hoofd: !!c.primary })); }
+      catch (e) { return stuur(res, 200, { mogelijk: GOOGLE_AAN, gekoppeld: true, email: google.email, agendas: google.agendas, lijst: [], fout: e.message }); }
+      return stuur(res, 200, { mogelijk: GOOGLE_AAN, gekoppeld: true, email: google.email, agendas: google.agendas, lijst });
+    }
+    if (p === '/api/beheer/google/agendas' && req.method === 'POST' && google) {
+      const { ids } = JSON.parse((await leesBody(req, 20000)).toString());
+      google.agendas = Array.isArray(ids) && ids.length ? ids.map(String).slice(0, 20) : ['primary'];
+      bewaarGoogle(); await haalAgenda();
+      return stuur(res, 200, { ok: true, aantal: agenda.items.length });
+    }
+    if (p === '/api/beheer/google/ontkoppel' && req.method === 'POST') {
+      if (google && google.refresh_token) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(google.refresh_token)}`, { method: 'POST' }).catch(() => {});
+      log(`Google Agenda ontkoppeld${google ? `: ${google.email}` : ''}`);
+      google = null; bewaarGoogle(); await haalAgenda();
+      return stuur(res, 200, { ok: true });
+    }
+    // VNC-wachtwoord voor "scherm live overnemen", zodat je het niet steeds hoeft in te typen
+    if (p === '/api/beheer/vnc') return stuur(res, 200, { wachtwoord: CFG.vncWachtwoord });
+    if (p === '/api/beheer/update' && req.method === 'GET') return stuur(res, 200, updateInfo());
+    if ((p === '/api/beheer/update/www' || p === '/api/beheer/update/apk') && req.method === 'POST') {
+      try { return stuur(res, 200, await bewaarUpdate(req, p.endsWith('www') ? 'www' : 'apk')); }
+      catch (e) { return stuur(res, 400, { fout: e.message }); }
+    }
+    if (p === '/api/beheer/agenda/vernieuw' && req.method === 'POST') { await haalAgenda(); return stuur(res, 200, agenda); }
+    return statisch(res, PUBLIEK, p.slice(1));
+  } catch (e) {
+    console.error(e);
+    return stuur(res, 500, { fout: 'serverfout' });
+  }
+});
+
+server.on('upgrade', (req, sock, head) => {
+  if (new URL(req.url, 'http://x').pathname !== '/vnc' || !sessieGeldig(req)) { sock.destroy(); return; }
+  wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
+});
+
+server.listen(CFG.poort, () => console.log(`Dagwijzer-hub op poort ${CFG.poort}`));

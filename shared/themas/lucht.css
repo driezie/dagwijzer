@@ -1,0 +1,17 @@
+/* Thema Lucht — het hele scherm één zacht kleurverloop, zoals de lucht op dat moment van de dag; glazen kaarten.
+   Contrast overal ≥ 7:1 (gemeten tegen beide kanten van het verloop). */
+body[data-dagdeel] { --ink: #1A2233; --zacht: #3A4458; --op-accent: #fff; --glas: rgba(255, 255, 255, .72); }
+body[data-dagdeel="ochtend"] { --bg: #FFE9C9; --bg2: #FFD7DF; --kaart: #FFF8F0; --accent: #6B3A00; }
+body[data-dagdeel="middag"]  { --bg: #DDEBFF; --bg2: #E6F5EF; --kaart: #F6FAFF; --accent: #174B8C; }
+body[data-dagdeel="avond"]   { --bg: #FFDCCB; --bg2: #E8D6F4; --kaart: #FFF6F2; --accent: #712A55; }
+body[data-dagdeel="nacht"]   { --bg: #0A0E1F; --bg2: #141A32; --kaart: #101530; --ink: #C9BFA6; --zacht: #B6AC93; --accent: #CBA772; --op-accent: #0A0E1F; --glas: rgba(255, 255, 255, .05); }
+
+body[data-dagdeel], .moment { background: linear-gradient(135deg, var(--bg) 0%, var(--bg2) 100%); }
+.zij { background: transparent; }
+.weerlabel { background: var(--glas); }
+
+.tabs button { background: var(--glas); border: 0; }
+.rij.nu, .bericht, .wdag { background: var(--glas); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.rij.nu { border-radius: 3.6vmin; box-shadow: 0 0 0 .4vmin var(--accent), 0 2vmin 5vmin rgba(26, 34, 51, .1); }
+.bericht, .wdag { border-radius: 3vmin; }
+.wdag.vandaag { box-shadow: 0 0 0 .4vmin var(--accent); }

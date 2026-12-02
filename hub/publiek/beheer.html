@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dagwijzer · Beheer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { font-size: 26px; } h1 span { color: #124F8C; }
+  header a { color: #5B5448; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .kaart { background: #fff; border-radius: 18px; padding: 18px 20px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+  .kaart h2 { font-size: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .status { display: flex; gap: 10px; flex-wrap: wrap; }
+  .pil { padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 600; background: #EFEAE0; }
+  .pil.online { background: #DDF2E3; color: #135A2B; } .pil.offline { background: #FBE3DC; color: #7E240A; }
+  .klein { color: #6B6357; font-size: 13px; }
+  .scherm { width: 100%; aspect-ratio: 16 / 10; background: #1E1B16; border-radius: 12px; overflow: hidden; display: grid; place-items: center; color: #aaa; font-size: 14px; }
+  .scherm img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #vnc { width: 100%; aspect-ratio: 16 / 10; background: #000; border-radius: 12px; overflow: hidden; display: none; }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button, select, input, textarea { font: inherit; }
+  button { padding: 9px 14px; border-radius: 10px; border: 0; background: #124F8C; color: #fff; font-weight: 600; cursor: pointer; }
+  button.zacht { background: #EFEAE0; color: #1E1B16; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; padding: 9px 11px; border: 2px solid #E2DBCF; border-radius: 10px; background: #fff; }
+  textarea { min-height: 64px; resize: vertical; }
+  ul { list-style: none; } li { padding: 7px 0; border-bottom: 1px solid #EFEAE0; font-size: 14px; display: flex; gap: 10px; }
+  li:last-child { border: 0; } li b { min-width: 92px; font-variant-numeric: tabular-nums; }
+  .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Dag<span>wijzer</span> · beheer</h1>
+    <div class="status" id="status"><span class="pil">laden…</span></div>
+    <a href="/uitloggen">Uitloggen</a>
+  </header>
+
+  <div class="grid">
+    <section class="kaart">
+      <h2>Wat staat er op het scherm <span class="klein" id="shotTijd"></span></h2>
+      <div class="scherm" id="schermVak">Nog geen screenshot</div>
+      <div id="vnc"></div>
+      <div class="knoppen">
+        <button id="shot">Nieuwe screenshot</button>
+        <button id="live">Scherm live overnemen</button>
+        <button class="zacht" id="liveStop" hidden>Stoppen</button>
+        <button class="zacht" id="herladen">Pagina herladen</button>
+      </div>
+      <div class="melding" id="liveMelding"></div>
+    </section>
+
+    <section class="kaart">
+      <h2>Bericht voor oma</h2>
+      <label for="van">Van</label><input id="van" placeholder="bijv. Sanne">
+      <label for="tekst">Bericht</label><textarea id="tekst" placeholder="Hoi oma! Ik kom morgen om 3 uur."></textarea>
+      <label for="tot">Laten staan tot en met</label><input id="tot" type="date">
+      <div class="knoppen"><button id="bericht">Versturen</button><button class="zacht" id="berichtWeg">Bericht weghalen</button></div>
+
+      <p class="klein" id="berichtStatus" style="margin-top:10px"></p>
+
+      <h2 style="margin-top:20px">Scherm</h2>
+      <label for="helder">Helderheid <span class="klein" id="helderWaarde">100%</span></label>
+      <input id="helder" type="range" min="10" max="100" step="5" value="100">
+      <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
+    </section>
+
+    <section class="kaart">
+      <h2>Agenda (Google) <button class="zacht" id="agendaNu">Vernieuwen</button></h2>
+      <div id="googleVak" class="klein" style="margin-bottom:10px"></div>
+      <p class="klein" id="agendaInfo"></p>
+      <ul id="agenda"></ul>
+    </section>
+
+    <section class="kaart">
+      <h2>Onderhoud</h2>
+      <p class="klein">De tablet zit op slot: oma kan er niets anders mee dan Dagwijzer. Wil jij er even bij (bv. wifi instellen)?</p>
+      <div class="knoppen">
+        <button class="zacht" id="onderhoud">Vergrendeling 10 minuten open</button>
+        <button class="zacht" id="opheffen">Vergrendeling definitief opheffen…</button>
+        <button class="zacht" id="update">Nu zoeken naar update</button>
+      </div>
+      <p class="klein" id="updateInfo" style="margin-top:8px"></p>
+    </section>
+
+    <section class="kaart">
+      <h2>Logboek</h2>
+      <ul id="log"></ul>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+  import RFB from '/novnc/core/rfb.js';
+  const $ = (id) => document.getElementById(id);
+  const tijd = (t) => t ? new Date(t).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  const geleden = (t) => { if (!t) return 'nooit'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'net' : m < 60 ? `${m} min geleden` : `${Math.round(m / 60)} uur geleden`; };
+  const api = async (pad, data) => {
+    const r = await fetch(pad, data === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (r.status === 401) location.reload();
+    return r.json();
+  };
+  const opdracht = (type, waarde) => api('/api/beheer/opdracht', { type, waarde });
+  const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let laatsteShot = 0;
+  async function ververs() {
+    const s = await api('/api/beheer/status');
+    const t = s.tablet || {};
+    $('status').innerHTML = `
+      <span class="pil ${s.online ? 'online' : 'offline'}">${s.online ? 'Online' : 'Offline'} · ${geleden(s.laatsteHartslag)}</span>
+      ${t.batterij != null ? `<span class="pil">🔋 ${t.batterij}%${t.laadt ? ' · laadt' : ''}</span>` : ''}
+      ${t.nu ? `<span class="pil">Nu: ${escape(t.nu)}</span>` : ''}
+      ${t.versie ? `<span class="pil">versie ${escape(t.versie)}</span>` : ''}
+      ${s.email ? '' : '<span class="pil offline">e-mail niet ingesteld</span>'}`;
+    if (s.screenshotTijd && s.screenshotTijd !== laatsteShot) {
+      laatsteShot = s.screenshotTijd;
+      $('schermVak').innerHTML = `<img alt="Screenshot van de tablet" src="/api/beheer/screenshot?t=${laatsteShot}">`;
+      $('shotTijd').textContent = tijd(laatsteShot);
+    }
+    $('agendaInfo').textContent = s.agenda.fout ? s.agenda.fout : `${s.agenda.aantal} afspraken${s.agenda.bron ? ' uit ' + s.agenda.bron : ''} · bijgewerkt ${geleden(s.agenda.bijgewerkt)}`;
+    $('log').innerHTML = s.log.map((l) => `<li><b>${tijd(l.tijd)}</b><span>${escape(l.tekst)}</span></li>`).join('');
+    const lb = s.laatsteBericht, gl = t.berichtGelezen;
+    $('berichtStatus').textContent = !lb ? '' : (gl && gl.id === lb.id)
+      ? `✓ "${lb.tekst.slice(0, 40)}" gelezen om ${new Date(gl.tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`
+      : `"${lb.tekst.slice(0, 40)}" is nog niet gelezen`;
+    return s;
+  }
+  async function agenda() {
+    const a = await api('/api/beheer/agenda');
+    $('agenda').innerHTML = a.items.slice(0, 15).map((i) =>
+      `<li><b>${new Date(i.datum).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })} ${i.tijd || ''}</b><span>${escape(i.titel)}</span></li>`).join('') || '<li class="klein">Geen afspraken gevonden</li>';
+  }
+
+  $('shot').onclick = async () => { await opdracht('screenshot'); $('shot').disabled = true; $('shot').textContent = 'Wacht op tablet…'; setTimeout(() => { $('shot').disabled = false; $('shot').textContent = 'Nieuwe screenshot'; }, 70000); };
+  $('herladen').onclick = () => opdracht('herladen');
+  $('bericht').onclick = async () => {
+    if (!$('tekst').value.trim()) return;
+    await opdracht('bericht', { van: $('van').value.trim() || 'Familie', tekst: $('tekst').value.trim(), tot: $('tot').value || null });
+    $('tekst').value = '';
+  };
+  $('berichtWeg').onclick = () => opdracht('bericht-weg');
+  $('onderhoud').onclick = () => opdracht('onderhoud', 10);
+  $('update').onclick = () => opdracht('update');
+  api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: Dagwijzer ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
+  $('opheffen').onclick = () => { if (confirm('Weet je het zeker? De tablet is daarna weer een gewone tablet, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
+  $('helder').oninput = () => { $('helderWaarde').textContent = $('helder').value + '%'; };
+  $('uiterlijk').onclick = () => opdracht('helderheid', Number($('helder').value));
+  async function googleVak() {
+    const g = await api('/api/beheer/google');
+    if (!g.mogelijk && !g.gekoppeld) { $('googleVak').textContent = ''; return; }
+    if (!g.gekoppeld) {
+      $('googleVak').innerHTML = '<a href="/auth/google?doel=agenda"><button>Google Agenda koppelen</button></a>';
+      return;
+    }
+    $('googleVak').innerHTML = `Gekoppeld met <b>${escape(g.email)}</b>. Welke agenda's toont de tablet?
+      <div id="agLijst" style="margin:8px 0">${(g.lijst || []).map((c) =>
+        `<label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:4px 0"><input type="checkbox" value="${escape(c.id)}" style="width:auto"
+          ${(g.agendas || []).includes(c.id) || (c.hoofd && (g.agendas || []).includes('primary')) ? 'checked' : ''}> ${escape(c.naam)}</label>`).join('')}</div>
+      <div class="knoppen"><button id="agBewaar">Bewaren</button><button class="zacht" id="agOntkoppel">Ontkoppelen</button></div>`;
+    $('agBewaar').onclick = async () => {
+      const ids = [...document.querySelectorAll('#agLijst input:checked')].map((i) => i.value);
+      await api('/api/beheer/google/agendas', { ids }); agenda(); ververs();
+    };
+    $('agOntkoppel').onclick = async () => { if (confirm('Google Agenda ontkoppelen?')) { await api('/api/beheer/google/ontkoppel', {}); googleVak(); agenda(); } };
+  }
+  googleVak();
+
+  $('agendaNu').onclick = async () => { await fetch('/api/beheer/agenda/vernieuw', { method: 'POST' }); agenda(); ververs(); };
+
+  // ── Scherm live overnemen ──
+  let rfb = null;
+  const liveMelding = (t) => { $('liveMelding').textContent = t; $('liveMelding').style.display = t ? 'block' : 'none'; };
+  $('live').onclick = async () => {
+    // Wachtwoord komt van de hub (VNC_WACHTWOORD); anders één keer vragen en onthouden in deze browser
+    let wachtwoord = (await api('/api/beheer/vnc')).wachtwoord || localStorage.getItem('dw-vnc');
+    if (!wachtwoord) {
+      wachtwoord = prompt('VNC-wachtwoord van de tablet (wordt onthouden in deze browser):');
+      if (!wachtwoord) return;
+      localStorage.setItem('dw-vnc', wachtwoord);
+    }
+    let s = await ververs();
+    if (!s.vncKlaar) {
+      await opdracht('scherm-delen');
+      liveMelding('De tablet wordt gevraagd verbinding te maken. Dit duurt tot een minuut…');
+      for (let i = 0; i < 30 && !s.vncKlaar; i++) { await new Promise((r) => setTimeout(r, 3000)); s = await ververs(); }
+      if (!s.vncKlaar) { liveMelding('De tablet maakte geen verbinding. Staat droidVNC-NG aan en is de tablet online?'); return; }
+    }
+    liveMelding('');
+    $('schermVak').style.display = 'none'; $('vnc').style.display = 'block'; $('liveStop').hidden = false; $('live').hidden = true;
+    rfb = new RFB($('vnc'), `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/vnc`, { credentials: { password: wachtwoord }, wsProtocols: ['binary'] });
+    rfb.scaleViewport = true;
+    rfb.addEventListener('disconnect', (e) => { stopLive(); if (!e.detail.clean) liveMelding('Verbinding verbroken.'); });
+    rfb.addEventListener('securityfailure', () => { localStorage.removeItem('dw-vnc'); liveMelding('Het VNC-wachtwoord klopt niet.'); });
+  };
+  function stopLive() {
+    if (rfb) { try { rfb.disconnect(); } catch {} rfb = null; }
+    $('vnc').style.display = 'none'; $('vnc').innerHTML = ''; $('schermVak').style.display = 'grid'; $('liveStop').hidden = true; $('live').hidden = false;
+  }
+  $('liveStop').onclick = stopLive;
+
+  ververs(); agenda();
+  setInterval(ververs, 10000);
+  setInterval(agenda, 5 * 60000);
+</script>
+</body>
+</html>

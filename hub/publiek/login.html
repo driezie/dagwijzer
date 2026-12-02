@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dagwijzer · Beheer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  form { background: #fff; border-radius: 20px; padding: 32px; width: 100%; max-width: 380px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  h1 { font-size: 26px; } h1 span { color: #124F8C; }
+  p { color: #5B5448; margin: 6px 0 22px; }
+  label { font-weight: 600; font-size: 14px; }
+  input { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; margin: 6px 0 16px; border: 2px solid #D8D0C2; border-radius: 12px; }
+  input:focus { outline: none; border-color: #124F8C; }
+  button { width: 100%; font: inherit; font-weight: 700; font-size: 17px; padding: 13px; border: 0; border-radius: 12px; background: #124F8C; color: #fff; cursor: pointer; }
+  .google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px; border: 2px solid #D8D0C2; border-radius: 12px; color: #1E1B16; text-decoration: none; font-weight: 700; font-size: 17px; background: #fff; }
+  .google:hover { border-color: #124F8C; }
+  .google[hidden], #ww[hidden], .of[hidden] { display: none; }
+  .of { text-align: center; color: #8A8172; font-size: 14px; margin: 18px 0 6px; }
+  .fout { background: #FBE3DC; color: #7E240A; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+  <form method="post" action="/login" id="form">
+    <h1>Dag<span>wijzer</span></h1>
+    <p>Beheer van de tablet</p>
+    <div class="fout" id="fout"></div>
+    <a class="google" id="google" href="/auth/google" hidden>
+      <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
+      Inloggen met Google
+    </a>
+    <div id="ww" hidden>
+      <p class="of" id="of" hidden>of met wachtwoord</p>
+      <label for="w">Wachtwoord</label>
+      <input id="w" name="wachtwoord" type="password" autocomplete="current-password">
+      <button type="submit">Inloggen</button>
+    </div>
+  </form>
+  <script>
+    const q = new URLSearchParams(location.search), f = q.get('fout'), el = (id) => document.getElementById(id);
+    const tekst = { 'geen-toegang': 'Dit Google-account heeft geen toegang tot Dagwijzer.', google: 'Inloggen met Google is niet gelukt. Probeer het opnieuw.' }[f] || (f ? 'Wachtwoord klopt niet. Probeer het opnieuw.' : '');
+    if (tekst) { el('fout').textContent = tekst; el('fout').style.display = 'block'; }
+    fetch('/api/inlog-opties').then((r) => r.json()).then((o) => {
+      el('google').hidden = !o.google;
+      el('ww').hidden = !o.wachtwoord;
+      el('of').hidden = !(o.google && o.wachtwoord);
+      if (!o.google && o.wachtwoord) el('w').focus();
+    });
+  </script>
+</body>
+</html>

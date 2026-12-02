@@ -1,0 +1,47 @@
+/* Het lettertype wordt geladen door shared/dagwijzer.js (INSTELLINGEN.lettertype of ?font=…) */
+:root { --font: 'Figtree', system-ui, sans-serif; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 2s ease, color 2s ease;
+}
+
+/* Thema's per dagdeel — zachte, warme kleuren; 's nachts donker zodat het scherm niet verblindt */
+body[data-dagdeel="ochtend"] { --bg: #FFF6DE; --bg2: #FFE6A8; --ink: #3A2A05; --zacht: #7A6330; --accent: #C97A00; --kaart: #FFFDF6; }
+body[data-dagdeel="middag"]  { --bg: #E6F2FD; --bg2: #BFDDF7; --ink: #0E2A45; --zacht: #46627E; --accent: #1C68B0; --kaart: #FFFFFF; }
+body[data-dagdeel="avond"]   { --bg: #FCE6D6; --bg2: #F2BC9C; --ink: #3E1B0C; --zacht: #7C4A34; --accent: #B9481F; --kaart: #FFF8F3; }
+body[data-dagdeel="nacht"]   { --bg: #0E1630; --bg2: #1A2650; --ink: #E7ECFA; --zacht: #9AA7CC; --accent: #A9BBFF; --kaart: #18234A; }
+
+body { background: var(--bg); color: var(--ink); }
+
+/* Klok */
+.klok svg { width: 100%; height: 100%; display: block; }
+.k-rand { fill: var(--kaart); stroke: var(--ink); stroke-width: 3; }
+.k-min { stroke: var(--zacht); stroke-width: .8; opacity: .5; }
+.k-uur { stroke: var(--ink); stroke-width: 2.5; }
+.k-cijfer { font: 700 17px var(--font); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.k-uurwijzer { stroke: var(--ink); stroke-width: 8; stroke-linecap: round; transition: transform 1s; }
+.k-minwijzer { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; transition: transform 1s; }
+.k-as { fill: var(--ink); }
+
+/* Demo-schuif */
+.dw-demo {
+  position: fixed; right: 16px; bottom: 16px; z-index: 99;
+  display: flex; gap: 12px; align-items: center;
+  padding: 10px 16px; border-radius: 14px;
+  background: rgba(15, 18, 30, .85); color: #fff; font: 14px system-ui, sans-serif;
+  backdrop-filter: blur(6px);
+}
+.dw-demo input { width: 260px; accent-color: #ffd25a; }
+.dw-demo b { font-variant-numeric: tabular-nums; min-width: 44px; }
+
+/* Stipje voor de familie: Google Sheet al een uur niet bereikbaar */
+.dw-stip { position: fixed; left: 1.2vmin; bottom: 1.2vmin; width: 1.2vmin; height: 1.2vmin; border-radius: 50%; background: #B4472A; opacity: .45; }
+.dw-stip[hidden] { display: none; }

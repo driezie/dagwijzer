@@ -1,0 +1,29 @@
+"""Stuurt een update naar de hub; de tablet haalt hem binnen een halfuur op (of direct na "Nu zoeken naar update").
+
+Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
+          python publiceer.py --app     → ook de kiosk-app (apk), als de versieCode hoger is
+Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
+"""
+import getpass, http.cookiejar, json, os, sys, urllib.parse, urllib.request
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
+versie = json.load(open(os.path.join(HIER, 'uit', 'versie.json'), encoding='utf-8'))
+hub = cfg['hubUrl'].rstrip('/')
+
+jar = http.cookiejar.CookieJar()
+web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+ww = os.environ.get('DAGWIJZER_BEHEER_WACHTWOORD') or getpass.getpass('Beheerwachtwoord van de hub: ')
+web.open(hub + '/login', urllib.parse.urlencode({'wachtwoord': ww}).encode())
+if not any(c.name == 'dw_sessie' for c in jar):
+    sys.exit('Inloggen bij de hub mislukt')
+
+def stuur(pad, bestand, kop):
+    req = urllib.request.Request(hub + pad, data=open(bestand, 'rb').read(), method='POST', headers=kop)
+    print(pad, '->', json.loads(web.open(req).read()))
+
+stuur('/api/beheer/update/www', os.path.join(HIER, 'uit', 'www.zip'), {'X-Versie': versie['wwwVersie']})
+if '--app' in sys.argv:
+    stuur('/api/beheer/update/apk', os.path.join(HIER, 'uit', 'dagwijzer-kiosk.apk'),
+          {'X-Versie-Code': str(versie['versieCode']), 'X-Versie': versie['versie']})
+print('Klaar. De tablet werkt zichzelf bij (direct, of uiterlijk binnen 30 minuten).')

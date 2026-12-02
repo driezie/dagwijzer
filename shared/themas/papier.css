@@ -1,0 +1,31 @@
+/* Thema Papier — rustig en redactioneel: één papierkleur, dunne lijnen, geen kaarten.
+   Contrast overal ≥ 7:1 (gemeten per dagdeel). */
+body[data-dagdeel] { --bg: #F7F4EE; --bg2: #F7F4EE; --kaart: #F7F4EE; --ink: #1B1A17; --zacht: #4F493F; --op-accent: #fff; --lijn: #D8D0C2; }
+body[data-dagdeel="ochtend"] { --accent: #7E4300; }
+body[data-dagdeel="middag"]  { --accent: #1D4A85; }
+body[data-dagdeel="avond"]   { --accent: #862C10; }
+body[data-dagdeel="nacht"]   { --bg: #0C0B09; --bg2: #0C0B09; --kaart: #0C0B09; --ink: #CDBF9F; --zacht: #A99D82; --accent: #D4AC6E; --op-accent: #0C0B09; --lijn: #2A2620; }
+
+/* Linkerbalk: geen vlak, alleen een lijn ertussen; het dagdeel als groot woord in kleur */
+.zij { background: var(--bg); border-right: 1px solid var(--lijn); }
+.zij .dag { font-size: 10vmin; }
+.zij .deel { background: none; color: var(--accent); padding: 0; margin-top: .4vmin; font-size: 7.5vmin; }
+.weerlabel { background: none; border: 1px solid var(--lijn); }
+.w-zon { opacity: .5; }
+.w-wolk, body[data-dagdeel="avond"] .w-wolk { fill: rgba(60, 50, 35, .07); }
+.w-druppel { background: rgba(60, 50, 35, .22); }
+.w-vlok { background: rgba(60, 50, 35, .2); box-shadow: none; }
+.w-mist { background: rgba(60, 50, 35, .06); }
+
+/* Knoppen als tekst met een streep eronder */
+.tabs button { background: none; border: 0; border-bottom: .5vmin solid var(--lijn); border-radius: 0; color: var(--zacht); }
+.tabs button[aria-pressed="true"] { background: none; color: var(--ink); border-color: var(--accent); }
+
+/* Lijst: regels met een lijn ertussen; "nu" met een streep in de accentkleur */
+.rij { border-radius: 0; margin: 0; border-bottom: 1px solid var(--lijn); }
+.rij.nu { background: none; margin: 0; border-radius: 0; padding-left: 4vmin; box-shadow: inset .9vmin 0 0 var(--accent); }
+.rij-knop, .nu-label { border-radius: .8vmin; }
+.bericht { background: none; border: 1px solid var(--lijn); border-radius: .8vmin; }
+.wdag { background: none; border-radius: 0; margin: 0; border-bottom: 1px solid var(--lijn); }
+.wdag.vandaag { margin: 0; padding-left: 4vmin; box-shadow: inset .9vmin 0 0 var(--accent); }
+.m-knoppen button { border-radius: 1vmin; }

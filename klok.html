@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dagwijzer · Klok</title>
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  body { background: linear-gradient(160deg, var(--bg) 0%, var(--bg2) 100%); }
+  .scherm {
+    height: 100vh; display: grid;
+    grid-template-columns: 46vmin 1fr; grid-template-rows: 1fr auto;
+    gap: 4vmin 6vmin; padding: 6vmin 7vmin 5vmin;
+  }
+  .klok { align-self: center; width: 46vmin; height: 46vmin; filter: drop-shadow(0 1.5vmin 3vmin rgba(0,0,0,.12)); }
+
+  .tekst { align-self: center; }
+  .hetis { font-size: 4.2vmin; color: var(--zacht); margin-bottom: 1vmin; }
+  .dag { font-size: 15vmin; font-weight: 700; line-height: .95; letter-spacing: -.02em; }
+  .deel { font-size: 15vmin; font-weight: 700; line-height: .95; color: var(--accent); letter-spacing: -.02em; }
+  .woorden { font-size: 6vmin; margin-top: 4vmin; }
+  .datum { font-size: 4vmin; color: var(--zacht); margin-top: 1.2vmin; }
+
+  .straks {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 3vmin;
+    background: var(--kaart); border-radius: 3vmin; padding: 2.6vmin 4vmin;
+    box-shadow: 0 1vmin 3vmin rgba(0,0,0,.08);
+  }
+  .straks .icoon { font-size: 8vmin; line-height: 1; }
+  .straks .label { font-size: 3.2vmin; color: var(--zacht); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+  .straks .wat { font-size: 5.4vmin; font-weight: 700; }
+  .straks .wanneer { margin-left: auto; text-align: right; font-size: 4vmin; color: var(--zacht); }
+  .straks .wanneer b { display: block; color: var(--ink); font-size: 5vmin; }
+</style>
+</head>
+<body data-dagdeel="middag">
+  <main class="scherm">
+    <div class="klok" id="klok"></div>
+    <div class="tekst">
+      <div class="hetis">Het is</div>
+      <div class="dag" id="dag"></div>
+      <div class="deel" id="deel"></div>
+      <div class="woorden" id="woorden"></div>
+      <div class="datum" id="datum"></div>
+    </div>
+    <section class="straks" id="straks"></section>
+  </main>
+
+<script src="shared/dagwijzer.js"></script>
+<script>
+  const eind = (i) => `${String(Math.floor(i.eind / 60)).padStart(2, '0')}:${String(i.eind % 60).padStart(2, '0')}`;
+  DW.start((d) => {
+    const dd = DW.dagdeel(d);
+    document.body.dataset.dagdeel = dd.key;
+    DW.analogeKlok(document.getElementById('klok'), d);
+    document.getElementById('dag').textContent = DW.cap(DW.dagNaam(d));
+    document.getElementById('deel').textContent = dd.naam;
+    document.getElementById('woorden').textContent = `${DW.cap(DW.tijdInWoorden(d))} ${dd.bijwoord}`;
+    document.getElementById('datum').textContent = DW.datum(d);
+
+    const s = DW.status(d);
+    const el = document.getElementById('straks');
+    const item = s.huidig || s.volgend;
+    if (!item) {
+      el.innerHTML = `<div class="icoon">🌙</div><div><div class="label">Straks</div><div class="wat">Lekker slapen</div></div>`;
+      return;
+    }
+    const isNu = item === s.huidig;
+    el.innerHTML = `
+      <div class="icoon">${item.icoon}</div>
+      <div><div class="label">${isNu ? 'Nu' : 'Hierna'}</div><div class="wat">${item.titel}</div></div>
+      <div class="wanneer">${isNu ? 'bezig tot' : DW.hoeLang(s.minuten, item.start)}<b>${isNu ? eind(item) : 'om ' + item.tijd}</b></div>`;
+  });
+</script>
+</body>
+</html>

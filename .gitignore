@@ -1,0 +1,13 @@
+# Afhankelijkheden en bouwresten
+node_modules/
+hub/data/
+kiosk/werk/
+kiosk/uit/
+# Geheimen: nooit in git
+kiosk/config.local.json
+kiosk/sleutel/
+.env
+*.keystore
+# Overig
+.DS_Store
+Thumbs.db

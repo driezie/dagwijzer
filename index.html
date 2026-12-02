@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dagwijzer — ontwerpvoorbeelden</title>
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  body { overflow: auto; background: #F4F1EA; color: #1E1B16; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 56px 32px 80px; }
+  h1 { font-size: 52px; letter-spacing: -.02em; }
+  h1 span { color: #C97A00; }
+  .intro { font-size: 20px; max-width: 720px; color: #5B5448; margin-top: 10px; line-height: 1.5; }
+  .tijden { display: flex; gap: 8px; margin: 28px 0 36px; flex-wrap: wrap; align-items: center; font-size: 16px; color: #5B5448; }
+  .tijden button { font: 700 15px 'Atkinson Hyperlegible', sans-serif; border: 0; border-radius: 99px; padding: 9px 16px; background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .tijden button.aan { background: #1E1B16; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 28px; }
+  .kaart { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); text-decoration: none; color: inherit; transition: transform .2s, box-shadow .2s; }
+  .kaart:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,0,0,.1); }
+  .venster { aspect-ratio: 4 / 3; position: relative; overflow: hidden; background: #ddd; }
+  .venster iframe { position: absolute; top: 0; left: 0; width: 1024px; height: 768px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .info { padding: 20px 22px 24px; }
+  .info h2 { font-size: 22px; }
+  .info .letter { color: #C97A00; margin-right: 6px; }
+  .info p { color: #5B5448; margin-top: 6px; line-height: 1.5; }
+  .principes { margin-top: 56px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .principes div { background: #fff; border-radius: 16px; padding: 18px 20px; line-height: 1.45; color: #5B5448; }
+  .principes b { display: block; color: #1E1B16; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dag<span>wijzer</span></h1>
+  <p class="intro">Een rustig tabletscherm dat altijd laat zien welke dag het is, welk dagdeel, hoe laat, en wat er nu en straks gebeurt. Drie ontwerprichtingen om uit te kiezen. Tik op een voorbeeld om het schermvullend te bekijken.</p>
+
+  <div class="tijden">Bekijk op:
+    <button data-t="">Nu</button>
+    <button data-t="08:20">Ochtend 08:20</button>
+    <button data-t="12:45">Middag 12:45</button>
+    <button data-t="15:15">Bezoek 15:15</button>
+    <button data-t="19:05">Avond 19:05</button>
+    <button data-t="02:30">Nacht 02:30</button>
+  </div>
+
+  <div class="grid">
+    <a class="kaart" data-pagina="klok.html">
+      <div class="venster"><iframe></iframe></div>
+      <div class="info"><h2><span class="letter">A</span>Klok</h2>
+        <p>Eén grote boodschap: <i>het is dinsdagmiddag</i>. Analoge klok, tijd in woorden, en onderin alleen wat er hierna komt. Het meest rustig.</p></div>
+    </a>
+    <a class="kaart" data-pagina="dagritme.html">
+      <div class="venster"><iframe></iframe></div>
+      <div class="info"><h2><span class="letter">B</span>Dagritme</h2>
+        <p>Links waar we zijn in de tijd, rechts de dag als lijst. Wat voorbij is wordt doorgestreept, wat nu is licht op. Geeft houvast voor de hele dag.</p></div>
+    </a>
+    <a class="kaart" data-pagina="nu-straks.html">
+      <div class="venster"><iframe></iframe></div>
+      <div class="info"><h2><span class="letter">C</span>Nu &amp; straks</h2>
+        <p>Twee grote kaarten: wat nu, wat hierna. Met een <b>Gedaan</b>-knop (bijv. na de pillen) en een persoonlijk bericht van familie onderin.</p></div>
+    </a>
+  </div>
+
+  <div class="principes">
+    <div><b>Dagdeel in woorden</b>“Middag” en “’s avonds” zijn makkelijker dan 15:15 of 19:05.</div>
+    <div><b>Kleur volgt de dag</b>Geel in de ochtend, blauw ’s middags, warm ’s avonds, donker en gedimd ’s nachts.</div>
+    <div><b>Geen secondewijzer</b>Niets dat tikt of beweegt zonder reden. Het scherm ververst stil.</div>
+    <div><b>Groot en leesbaar</b>Atkinson Hyperlegible, gemaakt voor slechtziendheid. Alles schaalt mee met het scherm.</div>
+  </div>
+</div>
+
+<script>
+  const kaarten = document.querySelectorAll('.kaart');
+  function zet(t) {
+    const q = t ? `?demo&tijd=${t}` : '?demo';
+    kaarten.forEach((k) => {
+      k.href = k.dataset.pagina + q;
+      k.querySelector('iframe').src = k.dataset.pagina + (t ? `?tijd=${t}` : '');
+    });
+    document.querySelectorAll('.tijden button').forEach((b) => b.classList.toggle('aan', b.dataset.t === t));
+  }
+  document.querySelectorAll('.tijden button').forEach((b) => b.onclick = () => zet(b.dataset.t));
+  function schaal() {
+    kaarten.forEach((k) => {
+      const w = k.querySelector('.venster').clientWidth;
+      k.querySelector('iframe').style.transform = `scale(${w / 1024})`;
+    });
+  }
+  addEventListener('resize', schaal);
+  schaal();
+  zet('15:15');
+</script>
+</body>
+</html>

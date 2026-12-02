@@ -1,0 +1,13 @@
+tijd,duur,titel,icoon,hint,dagen,datum,melding,zin
+08:00,45,Ontbijt,🍞,Boterham en een kopje thee,,,ja,Tijd voor het ontbijt
+09:00,60,Pillen,💊,Het doosje staat in de keuken,,,ja,Tijd voor de ochtendpillen
+10:00,60,Naar de huisarts,🩺,Ria haalt je om kwart voor tien op,,1-12-2026,,
+10:30,30,Koffie,☕,Zin in een kopje koffie?,,,,
+12:30,60,Warm eten,🍽️,Het eten wordt gebracht,,,ja,Tijd voor het warme eten
+13:30,60,Even rusten,🛋️,"Even rustig aan, lekker in de stoel",,,,
+15:00,90,Bezoek van Sanne,💛,"Sanne, je kleindochter, komt langs","di, za",,,
+15:00,30,Thee,🍵,Zin in een kopje thee?,"zo, ma, wo, do, vr",,,
+17:30,45,Avondeten,🍲,Een boterham of soep,,,ja,Heb je trek?
+19:00,60,Pillen,💊,Het doosje staat in de keuken,,,ja,Tijd voor de avondpillen
+20:00,60,Televisie,📺,Het journaal begint,,,,
+22:00,30,Bedtijd,🛏️,Fijn om te gaan slapen als je moe bent,,,,

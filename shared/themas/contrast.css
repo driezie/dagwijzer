@@ -1,0 +1,36 @@
+/* Thema Contrast — zo helder mogelijk: wit met zwart rechts, de linkerbalk een vol vlak in de kleur van het dagdeel.
+   Voor als oma slechter gaat zien. Contrast overal ≥ 7:1. */
+body[data-dagdeel] { --bg: #FFFFFF; --bg2: #FFFFFF; --kaart: #FFFFFF; --ink: #000000; --zacht: #333333; --op-accent: #fff; --zij-ink: #fff; }
+body[data-dagdeel="ochtend"] { --accent: #6E3D00; --zij-zacht: #FBE9D0; }
+body[data-dagdeel="middag"]  { --accent: #0A3A73; --zij-zacht: #D7E6FA; }
+body[data-dagdeel="avond"]   { --accent: #7E240A; --zij-zacht: #FBDCD0; }
+body[data-dagdeel="nacht"]   { --bg: #000; --bg2: #000; --kaart: #000; --ink: #CFC3A5; --zacht: #A89D84; --accent: #CFC3A5; --op-accent: #000; --zij-ink: #CFC3A5; --zij-zacht: #A89D84; }
+
+/* Linkerbalk: vol vlak, witte tekst */
+.zij { background: var(--accent); color: var(--zij-ink); }
+body[data-dagdeel="nacht"] .zij { background: #000; }
+.zij .datum { color: var(--zij-zacht); }
+.zij .deel { background: var(--zij-ink); color: var(--accent); }
+body[data-dagdeel="nacht"] .zij .deel { color: #000; }
+.zij .k-rand { fill: transparent; stroke: var(--zij-ink); }
+.zij .k-uur, .zij .k-min { stroke: var(--zij-ink); }
+.zij .k-cijfer { fill: var(--zij-ink); }
+.zij .k-uurwijzer { stroke: var(--zij-ink); }
+.zij .k-minwijzer { stroke: var(--zij-zacht); }
+.zij .k-as { fill: var(--zij-ink); }
+.weerlabel { background: rgba(255, 255, 255, .14); color: var(--zij-ink); }
+.w-zon { opacity: .35; background: radial-gradient(circle, rgba(255, 255, 255, .9) 0 26%, rgba(255, 255, 255, .3) 46%, rgba(255, 255, 255, 0) 70%); }
+.w-wolk, body[data-dagdeel="avond"] .w-wolk, .w-wolk.donker { fill: rgba(255, 255, 255, .13); }
+.w-druppel { background: rgba(255, 255, 255, .35); }
+.w-vlok { background: rgba(255, 255, 255, .85); box-shadow: none; }
+.w-mist { background: rgba(255, 255, 255, .1); }
+
+/* Rechts: zwart op wit, dikke rand om "nu" */
+.tabs button { border: .4vmin solid var(--ink); }
+.tabs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rij { border-radius: 0; margin: 0; border-bottom: 1px solid #000; }
+.rij.nu { border-radius: 1.2vmin; margin: 1.6vmin .8vmin; border-bottom: 0; box-shadow: 0 0 0 .8vmin #000; }
+.bericht { border: .3vmin solid #000; }
+.wdag { border: .3vmin solid #000; }
+.wdag.vandaag { box-shadow: 0 0 0 .5vmin #000; }
+.m-later { border-color: var(--ink); }

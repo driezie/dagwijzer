@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dagwijzer — lettertype kiezen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@500;700&family=Figtree:wght@500;700&family=Inter:wght@500;700&family=Lexend:wght@500;700&family=Nunito:wght@500;700&family=Source+Sans+3:wght@500;700&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 48px 32px 80px; }
+  h1 { font-size: 40px; }
+  .intro { font-size: 18px; color: #5B5448; margin-top: 10px; max-width: 760px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 28px; margin-top: 32px; }
+  .kaart { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .venster { aspect-ratio: 4 / 3; position: relative; overflow: hidden; background: #ddd; }
+  .venster iframe { position: absolute; top: 0; left: 0; width: 1024px; height: 768px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .info { padding: 18px 22px 22px; }
+  .info h2 { font-size: 26px; font-weight: 700; }
+  .info .huidig { font: 600 13px system-ui; background: #1E1B16; color: #fff; border-radius: 99px; padding: 3px 10px; vertical-align: middle; margin-left: 8px; }
+  .test { font-size: 30px; font-weight: 700; margin: 10px 0 4px; letter-spacing: .02em; }
+  .test small { font-size: 15px; font-weight: 500; color: #5B5448; letter-spacing: 0; display: block; margin-top: 2px; font-family: system-ui; }
+  .info p { color: #5B5448; margin-top: 8px; line-height: 1.5; font-size: 15px; }
+  .info a { display: inline-block; margin-top: 12px; font-weight: 600; color: #124F8C; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Welk lettertype?</h1>
+  <p class="intro">Zes goed leesbare lettertypes naast elkaar, steeds in Dagritme zelf. Volgens het onderzoek maakt het precieze lettertype minder uit dan <b>grootte, dikte en contrast</b>: kies dus vooral wat je mooi vindt, zolang de tekens hieronder goed uit elkaar te houden zijn. Klik op <i>Bekijk groot</i> om het schermvullend te zien.</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+  const LETTERTYPES = [
+    { naam: 'Inter', uitleg: 'Strak en modern, hetzelfde als Fay. Grote letters voor de ruimte die ze innemen. Let op: hoofdletter I en kleine l lijken op elkaar.' },
+    { naam: 'Figtree', uitleg: 'Vriendelijk en rond, maar toch helder. Open letters en duidelijke cijfers. Voelt warm zonder kinderachtig te worden.' },
+    { naam: 'Lexend', uitleg: 'Breed en luchtig, ontworpen om makkelijk te lezen. Veel ruimte tussen de letters; neemt daardoor meer plek in.' },
+    { naam: 'Nunito', uitleg: 'Afgeronde uiteinden, zacht en warm. Het meest "huiselijk" van de zes.' },
+    { naam: 'Source Sans 3', uitleg: 'Rustig en klassiek, iets smaller. Goed leesbaar, valt weinig op.' },
+    { naam: 'Atkinson Hyperlegible Next', uitleg: 'Gemaakt voor slechtzienden: elk teken zo verschillend mogelijk. Het meest functioneel, het minst sierlijk.', huidig: true },
+  ];
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = LETTERTYPES.map((f) => {
+    const q = encodeURIComponent(f.naam);
+    return `<div class="kaart">
+      <div class="venster"><iframe src="dagritme.html?tijd=15:20&font=${q}"></iframe></div>
+      <div class="info">
+        <h2 style="font-family:'${f.naam}'">${f.naam}${f.huidig ? '<span class="huidig">nu in gebruik</span>' : ''}</h2>
+        <div class="test" style="font-family:'${f.naam}'">Il1 0O 68 · 12:30<small>hoofdletter I, kleine l, één · nul, O · zes, acht</small></div>
+        <p>${f.uitleg}</p>
+        <a href="dagritme.html?demo&font=${q}">Bekijk groot →</a>
+      </div>
+    </div>`;
+  }).join('');
+
+  function schaal() {
+    document.querySelectorAll('.venster').forEach((v) => {
+      v.querySelector('iframe').style.transform = `scale(${v.clientWidth / 1024})`;
+    });
+  }
+  addEventListener('resize', schaal);
+  schaal();
+</script>
+</body>
+</html>

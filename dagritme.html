@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dagwijzer · Dagritme</title>
+<link rel="stylesheet" href="shared/base.css">
+<!-- GSAP 4 is nog bèta en exact vastgezet. Terug naar stabiel: vervang beide keren 4.0.0-beta.5 door 3.15.1.
+     Kern en plugin moeten altijd dezelfde versie hebben. -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@4.0.0-beta.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@4.0.0-beta.5/dist/ScrollToPlugin.min.js"></script>
+<script>
+  // Kan deze browser GSAP 4 niet laden of uitvoeren (bv. de tablet, Chrome 71)? Dan de stabiele GSAP 3.
+  if (!window.gsap || !window.ScrollToPlugin) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"><\/script>' +
+      '<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollToPlugin.min.js"><\/script>');
+  }
+</script>
+<style>
+  /* Meer contrast dan de basis (ouder wordende ogen zien blauw en pastel slechter) */
+  body[data-dagdeel="ochtend"] { --zacht: #5A4416; --accent: #7A4500; }
+  body[data-dagdeel="middag"]  { --zacht: #2A4460; --accent: #0F4C8A; }
+  body[data-dagdeel="avond"]   { --zacht: #4E2818; --accent: #93340F; }
+  /* 's Nachts: warm en gedimd, weinig licht naast het bed */
+  body[data-dagdeel="nacht"]   { --bg: #070A14; --bg2: #0E1324; --ink: #CDBE9C; --zacht: #B8A988; --accent: #D6AE72; --kaart: #0B1020; }
+  body[data-dagdeel="nacht"] { --op-accent: #070A14; }
+
+  .scherm { height: 100vh; display: grid; grid-template-columns: 40% 1fr; }
+
+  /* Linkerkant: wanneer is het */
+  .zij {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--bg2), var(--bg));
+    padding: 5vmin 4vmin; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  }
+  .zij .klok { width: 17vmin; height: 17vmin; margin-bottom: 3vmin; }
+  .zij .dag { font-size: 9.5vmin; font-weight: 700; line-height: 1; }
+  .zij .deel { display: inline-block; margin-top: 1.8vmin; padding: 1vmin 3.4vmin; border-radius: 99px; background: var(--accent); color: var(--op-accent, #fff); font-size: 4.8vmin; font-weight: 700; }
+  .zij .digi { font-size: 14vmin; font-weight: 700; line-height: 1; margin-top: 4vmin; font-variant-numeric: tabular-nums; }
+  /* De datum staat direct onder de dagnaam, groot genoeg om vanaf de stoel te lezen */
+  .zij .datum { font-size: 5vmin; font-weight: 500; margin-top: 1.2vmin; }
+  .zij > :not(.weer) { position: relative; z-index: 1; }
+
+  /* Het weer als zachte achtergrond achter de linkerbalk */
+  .weer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none; }
+  .w-zon { position: absolute; top: -14vmin; right: -14vmin; width: 48vmin; height: 48vmin; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 206, 84, .95) 0 26%, rgba(255, 206, 84, .38) 46%, rgba(255, 206, 84, 0) 70%); }
+  .w-wolk { position: absolute; fill: rgba(255, 255, 255, .8); }
+  body[data-dagdeel="avond"] .w-wolk { fill: rgba(255, 255, 255, .55); }
+  .w-wolk.donker { fill: rgba(84, 96, 120, .42); }
+  .w-druppel { position: absolute; top: 0; width: .4vmin; height: 3.4vmin; border-radius: 9px; background: rgba(40, 90, 150, .35); }
+  .w-vlok { position: absolute; top: 0; width: 1.5vmin; height: 1.5vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 .5vmin rgba(0, 0, 0, .12); }
+  .w-mist { position: absolute; left: -20%; width: 140%; height: 11vmin; border-radius: 99px; background: rgba(255, 255, 255, .6); filter: blur(2vmin); }
+  body[data-dagdeel="nacht"] .weer { opacity: .12; }
+  .weerlabel { margin-top: 2.6vmin; font-size: 3.6vmin; color: var(--ink); padding: .9vmin 2.6vmin; border-radius: 99px;
+    background: var(--kaart); background: color-mix(in srgb, var(--kaart) 75%, transparent); }
+  .weerlabel[hidden], body[data-dagdeel="nacht"] .weerlabel { display: none; }
+
+  /* Ruimte tussen elementen in flex-rijen met marges i.p.v. gap (gap in flex kan de tablet pas vanaf Chrome 84) */
+  .tabs button + button { margin-left: 1.6vmin; }
+  .nu-lijn::before { margin-right: 2vmin; }
+  .nu-lijn::after { margin-left: 2vmin; }
+  .bericht .foto { margin-right: 2.4vmin; }
+  .m-knoppen button + button { margin-left: 3vmin; }
+
+  /* Met GSAP regelt JavaScript het in- en uitfaden */
+  .gsap .moment { transition: none; }
+
+  /* Rechterkant: knoppen Vandaag/Week en daaronder de lijst die je omlaag kunt slepen */
+  .rechts { display: flex; flex-direction: column; min-height: 0; height: 100vh; padding: 3.4vmin 5vmin 0 4vmin; }
+  .tabs { display: flex; margin-bottom: 2.2vmin; flex: none; }
+  .tabs button {
+    flex: 1; font: 700 4.2vmin var(--font); padding: 1.8vmin 2vmin; border-radius: 99px; cursor: pointer;
+    background: var(--kaart); color: var(--ink); border: .4vmin solid var(--zacht);
+  }
+  .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--op-accent, #fff); }
+  body[data-dagdeel="nacht"] .tabs { display: none; }
+  .lijst {
+    flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: .6vmin .6vmin 14vmin;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin;
+    -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent); mask-image: linear-gradient(to bottom, #000 86%, transparent);
+  }
+  body[data-dagdeel="nacht"] .lijst { overflow: hidden; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+  .lijst h2 { font-size: 4vmin; color: var(--zacht); margin-bottom: 2vmin; }
+  /* De kop ("Vandaag", "Deze week") blijft bovenaan staan tijdens het slepen */
+  .lijst h2 { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 1.2vmin 0; margin: 0 0 .8vmin; }
+
+  /* Geen (gele) focusrand na een tik: oma tikt, ze navigeert niet met een toetsenbord */
+  :focus { outline: none; }
+  * { -webkit-tap-highlight-color: transparent; }
+
+  /* Week: elke dag is aan te tikken; een dag openen toont het hele programma van die dag */
+  .wdag { cursor: pointer; }
+  .wdag .pijl { font-size: 5vmin; color: var(--zacht); justify-self: end; }
+  .wdag { grid-template-columns: 36% 1fr auto; }
+  .terug { font: 700 3.8vmin var(--font); padding: 1.4vmin 3vmin; border-radius: 99px; border: .4vmin solid var(--zacht); background: var(--kaart); color: var(--ink); margin: .4vmin 0 1.6vmin; cursor: pointer; }
+
+  /* Nieuw bericht: volledig scherm, af te tikken als gelezen */
+  .b-foto { width: 22vmin; height: 22vmin; border-radius: 50%; margin: 2vmin auto 3vmin; display: grid; place-items: center; background: var(--accent); color: var(--op-accent, #fff); font-size: 11vmin; font-weight: 700; }
+  .b-van { font-size: 5vmin; color: var(--zacht); }
+  .b-tekst { font-size: 8vmin; font-weight: 700; line-height: 1.15; margin-top: 1.6vmin; max-width: 80vw; }
+  .rij {
+    display: grid; grid-template-columns: 13vmin 7vmin 1fr auto; align-items: center; gap: 2.4vmin;
+    padding: 1.8vmin 2.6vmin; border-radius: 2.4vmin; margin-bottom: 1vmin;
+    font-size: 4.4vmin; transition: background-color .6s, color .6s;
+  }
+  .rij .tijd { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--zacht); }
+  .rij .icoon { font-size: 5.4vmin; text-align: center; }
+  .rij.heledag .tijd { font-size: 3.2vmin; line-height: 1.1; }
+  .rij.heledag .titel { font-weight: 700; }
+  .rij .vink { font-size: 4.4vmin; font-weight: 700; color: var(--zacht); }
+  /* Voorbij: rustiger kleur, maar volledig leesbaar (geen doorzichtigheid) */
+  .rij.klaar { color: var(--zacht); }
+  .rij.klaar .icoon { filter: grayscale(.6); }
+  .vink.gedaan { color: var(--accent); }
+  .rij-knop { font: 700 3.4vmin var(--font); padding: 1.2vmin 2.6vmin; border-radius: 99px; border: 0; background: var(--accent); color: var(--op-accent, #fff); cursor: pointer; }
+  .gedaan-label { font-size: 3.4vmin; font-weight: 700; color: var(--accent); }
+  .rij.nu {
+    background: var(--kaart); font-size: 5.4vmin; padding: 2.8vmin 2.6vmin; margin: 1.4vmin 0;
+    box-shadow: 0 0 0 .6vmin var(--accent), 0 1.5vmin 4vmin rgba(0,0,0,.12);
+  }
+  .rij.nu .tijd { color: var(--accent); }
+  /* In de nu-regel staat de knop onder de tekst, zodat de hint ruimte heeft */
+  .rij.nu { grid-template-columns: 13vmin 7vmin 1fr; }
+  .rij.nu > :last-child { grid-column: 3; justify-self: start; }
+  .rij.nu .titel { font-weight: 700; }
+  .rij.nu .hint { display: block; font-size: 3.6vmin; color: var(--zacht); font-weight: 500; margin-top: .4vmin; }
+  .hint { display: none; }
+  .nu-label { background: var(--accent); color: var(--op-accent, #fff); font-size: 3.2vmin; font-weight: 700; padding: .6vmin 2.2vmin; border-radius: 99px; }
+  .nu-lijn { display: flex; align-items: center; margin: 1.4vmin 0; color: var(--accent); font-weight: 700; font-size: 3.6vmin; }
+  .nu-lijn::before, .nu-lijn::after { content: ''; flex: 1; height: .5vmin; background: var(--accent); border-radius: 9px; }
+
+  /* Bericht van familie (uit de Google Sheet) */
+  .bericht { display: flex; align-items: center; background: var(--kaart); border-radius: 2.4vmin; padding: 1.8vmin 2.6vmin; margin-bottom: 2.6vmin; font-size: 3.8vmin; line-height: 1.25; }
+  .bericht .foto { width: 8vmin; height: 8vmin; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--op-accent, #fff); font-weight: 700; font-size: 4.2vmin; }
+  .bericht small { display: block; font-size: 3vmin; color: var(--zacht); }
+
+  /* Volledig-scherm moment: rustig in beeld, nooit met geluid, verdwijnt vanzelf */
+  .moment { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); opacity: 0; transition: opacity 2s ease; }
+  .moment.zicht { opacity: 1; }
+  .moment[hidden], .m-knoppen[hidden], .m-fijn[hidden] { display: none; }
+  .m-kaart { text-align: center; padding: 4vmin; max-width: 90vw; }
+  .m-tijd { font-size: 4.4vmin; color: var(--zacht); }
+  .m-icoon { font-size: 22vmin; line-height: 1.1; margin: 2vmin 0; }
+  .m-zin { font-size: 9vmin; font-weight: 700; line-height: 1.05; }
+  .m-hint { font-size: 4.6vmin; color: var(--zacht); margin-top: 2vmin; }
+  .m-knoppen { display: flex; justify-content: center; margin-top: 5vmin; }
+  .m-knoppen button { font: 700 5vmin var(--font); padding: 2.6vmin 6vmin; border-radius: 99px; cursor: pointer; min-height: 12vmin; }
+  .m-ja { background: var(--accent); color: var(--op-accent, #fff); border: 0; }
+  .m-later { background: transparent; color: var(--ink); border: .5vmin solid var(--zacht); }
+  .m-knoppen button:active { transform: scale(.97); }
+  .m-fijn { font-size: 7vmin; font-weight: 700; color: var(--accent); margin-top: 5vmin; }
+
+  /* Weekweergave: per dag alleen wat bijzonder is (bezoek, afspraken) */
+  .wdag { display: grid; grid-template-columns: 36% 1fr; gap: 2.4vmin; align-items: center; background: var(--kaart); border-radius: 2.4vmin; padding: 2vmin 2.6vmin; margin-bottom: 1.4vmin; }
+  .wdag.vandaag { box-shadow: 0 0 0 .6vmin var(--accent); margin: 1vmin 0 2vmin; }
+  .wdag .wkop b { display: block; font-size: 4.2vmin; }
+  .wdag.vandaag .wkop b { color: var(--accent); }
+  .wdag .wkop span { font-size: 3.4vmin; color: var(--zacht); }
+  .witem { font-size: 4vmin; line-height: 1.3; }
+  .witem .tijd { font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; margin-right: 1vmin; }
+  .wleeg { font-size: 3.8vmin; color: var(--zacht); }
+
+  /* Nachtscherm: geen lijst, alleen rust */
+  .nacht { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 4vmin; }
+  .nacht .maan { font-size: 16vmin; line-height: 1; margin-bottom: 4vmin; opacity: .8; }
+  .nacht .groot { font-size: 9vmin; font-weight: 700; }
+  .nacht .klein { font-size: 4.6vmin; color: var(--zacht); margin-top: 2vmin; }
+</style>
+<!-- Laadt lettertype en thema (na de stijlen hierboven, zodat het thema ze kan overschrijven) -->
+<script src="shared/dagwijzer.js?v=3"></script>
+</head>
+<body data-dagdeel="middag">
+  <main class="scherm">
+    <aside class="zij">
+      <div class="weer" id="weer" aria-hidden="true"></div>
+      <div class="klok" id="klok"></div>
+      <div class="dag" id="dag"></div>
+      <div class="datum" id="datum"></div>
+      <div class="deel" id="deel"></div>
+      <div class="digi" id="digi"></div>
+      <div class="weerlabel" id="weerlabel" hidden></div>
+    </aside>
+    <section class="rechts">
+      <div class="tabs" role="group" aria-label="Weergave">
+        <button data-w="vandaag" aria-pressed="true">Vandaag</button>
+        <button data-w="week" aria-pressed="false">Week</button>
+      </div>
+      <div class="lijst" id="lijst"></div>
+    </section>
+  </main>
+
+  <div class="moment" id="moment" hidden>
+    <div class="m-kaart">
+      <div class="m-tijd" id="m-tijd"></div>
+      <div class="m-icoon" id="m-icoon"></div>
+      <div class="m-zin" id="m-zin"></div>
+      <div class="m-hint" id="m-hint"></div>
+      <div class="m-knoppen" id="m-knoppen">
+        <button class="m-ja" id="m-ja">✓ Gedaan</button>
+        <button class="m-later" id="m-later">Nu even niet</button>
+      </div>
+      <div class="m-fijn" id="m-fijn" hidden>✓ Fijn.</div>
+    </div>
+  </div>
+
+  <div class="moment" id="bscherm" hidden>
+    <div class="m-kaart">
+      <div class="m-tijd">Nieuw bericht</div>
+      <div class="b-foto" id="b-foto"></div>
+      <div class="b-van" id="b-van"></div>
+      <div class="b-tekst" id="b-tekst"></div>
+      <div class="m-knoppen"><button class="m-ja" id="b-gelezen">✓ Gelezen</button></div>
+    </div>
+  </div>
+
+<script>
+  // Zet op false als oma de wijzerklok niet nodig heeft
+  const TOON_WIJZERKLOK = true;
+
+  if (!TOON_WIJZERKLOK) document.getElementById('klok').remove();
+
+  // ── Animatie (GSAP) ────────────────────────────────────────────────
+  // Rustig en alleen bij een verandering: nooit iets dat steeds beweegt om de aandacht te trekken.
+  // Zonder internet (geen GSAP) of met "minder beweging" aan werkt alles gewoon, zonder animatie.
+  const G = window.gsap;
+  const RUSTIG = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const BEWEEG = !!G && !RUSTIG;
+  if (G && window.ScrollToPlugin) G.registerPlugin(ScrollToPlugin);
+  // Animaties lopen op echte tijd: als het scherm even hapert, springt alles naar het eindbeeld
+  // in plaats van te vertragen. Tekst is dus nooit langer onzichtbaar dan bedoeld.
+  if (G) G.ticker.lagSmoothing(0);
+  if (BEWEEG) document.body.classList.add('gsap');
+  const willekeurig = (a, b) => a + Math.random() * (b - a);
+
+  // ── Weer achter de linkerbalk ──────────────────────────────────────
+  const weerEl = document.getElementById('weer');
+  let weerSleutel = '';
+  const WOLKEN = { zon: 0, halfbewolkt: 2, bewolkt: 3, mist: 0, regen: 3, sneeuw: 2, onweer: 3 };
+  const wolkSvg = (i, donker) => {
+    const pos = [[2, -8, 62], [16, 42, 50], [30, 6, 42]][i];
+    return `<svg class="w-wolk ${donker ? 'donker' : ''}" viewBox="0 0 200 110" style="top:${pos[0]}%;left:${pos[1]}%;width:${pos[2]}%">
+      <circle cx="62" cy="70" r="32"/><circle cx="104" cy="52" r="42"/><circle cx="148" cy="72" r="28"/><rect x="62" y="66" width="86" height="34" rx="6"/></svg>`;
+  };
+
+  function tekenWeer(w, nacht) {
+    const label = document.getElementById('weerlabel');
+    label.hidden = !w;
+    if (w) label.textContent = `Buiten ${w.temp}° · ${w.label}`;
+    const sleutel = w ? `${w.type}-${nacht}` : 'geen';
+    if (sleutel === weerSleutel) return;
+    weerSleutel = sleutel;
+    if (G) G.killTweensOf(weerEl.querySelectorAll('*'));
+    if (!w) { weerEl.innerHTML = ''; return; }
+
+    let h = '';
+    if (w.type === 'zon' || w.type === 'halfbewolkt') h += '<div class="w-zon"></div>';
+    for (let i = 0; i < WOLKEN[w.type]; i++) h += wolkSvg(i, w.type === 'onweer');
+    if (w.type === 'regen' || w.type === 'onweer') for (let i = 0; i < 34; i++) h += `<i class="w-druppel" style="left:${willekeurig(2, 98)}%"></i>`;
+    if (w.type === 'sneeuw') for (let i = 0; i < 26; i++) h += `<i class="w-vlok" style="left:${willekeurig(2, 96)}%"></i>`;
+    if (w.type === 'mist') [22, 48, 74].forEach((t) => { h += `<i class="w-mist" style="top:${t}%"></i>`; });
+    weerEl.innerHTML = h;
+
+    // 's Nachts en bij "minder beweging": stilstaand, geen animatie
+    if (!BEWEEG || nacht) {
+      weerEl.querySelectorAll('.w-druppel, .w-vlok').forEach((el) => { el.style.top = `${willekeurig(0, 90)}%`; });
+      return;
+    }
+    const hoogte = weerEl.clientHeight;
+    G.from(weerEl.children, { opacity: 0, duration: 2.4, stagger: 0.03, ease: 'power1.out' });
+    weerEl.querySelectorAll('.w-wolk').forEach((el, i) =>
+      G.to(el, { xPercent: 18 + i * 6, duration: 55 + i * 18, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+    weerEl.querySelectorAll('.w-zon').forEach((el) =>
+      G.fromTo(el, { scale: 0.96 }, { scale: 1.04, duration: 9, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+    weerEl.querySelectorAll('.w-druppel').forEach((el) =>
+      G.fromTo(el, { y: -40 }, { y: hoogte + 40, duration: willekeurig(1.6, 2.4), ease: 'none', repeat: -1, delay: willekeurig(0, 2.4) }));
+    weerEl.querySelectorAll('.w-vlok').forEach((el) => {
+      G.fromTo(el, { y: -20 }, { y: hoogte + 20, duration: willekeurig(9, 14), ease: 'none', repeat: -1, delay: willekeurig(0, 12) });
+      G.to(el, { x: willekeurig(-16, 16), duration: willekeurig(2.5, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    });
+    weerEl.querySelectorAll('.w-mist').forEach((el, i) =>
+      G.to(el, { xPercent: i % 2 ? -8 : 8, duration: 30 + i * 8, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+  }
+
+  // Rechts in een regel: "Nu", een afvinkknop, of een vinkje als het gedaan is.
+  // Niet afgevinkt wordt nooit als "fout" getoond: dan staat er gewoon niets.
+  function eindLabel(d, i) {
+    const af = i.melding && DW.afvinkStatus(d, i) === 'gedaan';
+    if (af) return '<span class="gedaan-label">✓ Gedaan</span>';
+    if (i.fase === 'nu' && i.melding) return `<button class="rij-knop" data-af="${i.tijd}">✓ Gedaan</button>`;
+    if (i.fase === 'nu') return '<span class="nu-label">Nu</span>';
+    return '<span></span>';
+  }
+
+  // ── Volledig-scherm moment ─────────────────────────────────────────
+  const m = (id) => document.getElementById(id);
+  let moment = null; // { d, item, sleutel }
+
+  // Regels (zie RESEARCH.md §6.3): zacht binnenkomen, na 3 minuten vanzelf weg,
+  // alleen bij pillen één herinnering na 15 minuten, 's nachts nooit.
+  const VANZELF_WEG_MS = 3 * 60000;
+  const HERINNER_NA_MS = 15 * 60000;
+  const isPil = (i) => /pil/i.test(i.titel);
+
+  // Status per moment: 'gedaan', of 'weg:<tijdstip>:<aantal keer getoond>'
+  function magTonen(d, i) {
+    const st = DW.afvinkStatus(d, i);
+    if (!st) return true;
+    if (st === 'gedaan') return false;
+    const [, t, n] = st.split(':');
+    return isPil(i) && +n < 2 && Date.now() - +t >= HERINNER_NA_MS;
+  }
+  function keerGetoond(d, i) {
+    const st = DW.afvinkStatus(d, i);
+    return st && st.startsWith('weg:') ? +st.split(':')[2] : 0;
+  }
+
+  function toonMoment(d, s) {
+    const i = s.huidig;
+    const sleutel = i && i.tijd + i.titel;
+    if (moment && moment.sleutel === sleutel) return; // staat al in beeld
+    const moetZien = i && i.melding && !s.nacht && magTonen(d, i);
+    if (!moetZien) { if (moment && !moment.bedankt) sluitMoment(); return; }
+    const keer = keerGetoond(d, i) + 1;
+    moment = { d, item: i, sleutel, keer };
+    // Na 3 minuten zonder tik verdwijnt het vanzelf; het item blijft gewoon "nu" in de lijst
+    moment.timer = setTimeout(() => {
+      if (moment && !moment.bedankt) { DW.zetAfvink(d, i, `weg:${Date.now()}:${keer}`); sluitMoment(); }
+    }, VANZELF_WEG_MS);
+    m('m-tijd').textContent = `${DW.cap(DW.dagNaam(d))}${DW.dagdeel(d).naam} · ${DW.digitaal(d)}`;
+    m('m-icoon').textContent = i.icoon;
+    m('m-zin').innerHTML = i.zin || i.titel;
+    m('m-hint').innerHTML = i.hint;
+    m('m-knoppen').hidden = false;
+    m('m-fijn').hidden = true;
+    m('moment').hidden = false;
+    if (BEWEEG) {
+      G.fromTo(m('moment'), { opacity: 0 }, { opacity: 1, duration: 1.6, ease: 'power1.out' });
+      G.from('.m-kaart > :not([hidden])', { opacity: 0, y: 28, duration: 1, stagger: 0.12, ease: 'power3.out', delay: 0.35 });
+    } else {
+      requestAnimationFrame(() => requestAnimationFrame(() => m('moment').classList.add('zicht')));
+    }
+  }
+
+  function sluitMoment() {
+    clearTimeout(moment && moment.timer);
+    const el = m('moment');
+    moment = null;
+    if (BEWEEG) {
+      G.to(el, { opacity: 0, duration: 0.9, ease: 'power1.in', onComplete: () => { el.hidden = true; } });
+      return;
+    }
+    el.classList.remove('zicht');
+    setTimeout(() => { if (!el.classList.contains('zicht')) el.hidden = true; }, 1400);
+    moment = null;
+  }
+
+  m('m-ja').onclick = () => {
+    if (!moment) return;
+    DW.zetAfvink(moment.d, moment.item, 'gedaan');
+    moment.bedankt = true;
+    m('m-knoppen').hidden = true;
+    m('m-fijn').hidden = false;
+    if (BEWEEG) G.fromTo('#m-fijn', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' });
+    setTimeout(() => { sluitMoment(); teken(); }, 2500);
+  };
+  m('m-later').onclick = () => {
+    if (!moment) return;
+    DW.zetAfvink(moment.d, moment.item, `weg:${Date.now()}:${moment.keer}`);
+    sluitMoment(); teken();
+  };
+  // Afvinken kan ook direct in de lijst
+  document.getElementById('lijst').addEventListener('click', (e) => {
+    const knop = e.target.closest('[data-af]');
+    if (!knop) return;
+    const d = DW.nu();
+    const i = DW.status(d).items.find((x) => x.tijd === knop.dataset.af && x.fase === 'nu');
+    if (i) {
+      DW.zetAfvink(d, i, 'gedaan'); teken();
+      if (BEWEEG) G.from('.rij.nu .gedaan-label', { opacity: 0, scale: 0.6, duration: 0.5, ease: 'back.out(2)' });
+    }
+  });
+
+  const teken = () => render(DW.nu());
+
+  // ── Weergave Vandaag / Week / één dag, en omlaag slepen ─────────────
+  // Na 5 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
+  // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
+  const TERUG_NA_MS = 5 * 60000;
+  let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
+  let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
+  let laatsteAanraking = 0;
+  let naarNu = true;
+  const lijstEl = document.getElementById('lijst');
+  ['pointerdown', 'touchstart', 'wheel'].forEach((e) =>
+    document.addEventListener(e, () => { laatsteAanraking = Date.now(); }, { passive: true }));
+  document.querySelectorAll('.tabs button').forEach((knop) => {
+    knop.onclick = () => {
+      if (weergave === knop.dataset.w) return;
+      if (weergave === 'dag' && knop.dataset.w === 'week') { weergave = 'week'; naarNu = true; teken(); return; }
+      // Direct wisselen (geen uitfade vooraf), daarna schuiven de nieuwe regels kort in
+      laatsteAanraking = Date.now();
+      weergave = knop.dataset.w;
+      naarNu = true;
+      teken();
+      if (!BEWEEG) return;
+      const regels = lijstEl.querySelectorAll('.rij, .wdag, .bericht, h2');
+      G.killTweensOf(regels);
+      G.fromTo(regels, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.18 }, overwrite: true });
+    };
+  });
+
+  function scrollNaarNu(gedrag) {
+    if (weergave !== 'vandaag') { lijstEl.scrollTo({ top: 0, behavior: gedrag }); return; }
+    const doel = lijstEl.querySelector('.rij.nu, .nu-lijn');
+    if (!doel) return;
+    // Het moment van nu op ongeveer een derde van de hoogte, zodat het vorige moment er net boven staat
+    const top = Math.max(0, doel.offsetTop - lijstEl.clientHeight * 0.3);
+    if (BEWEEG && gedrag === 'smooth' && window.ScrollToPlugin) {
+      if (Math.abs(lijstEl.scrollTop - top) > 2) G.to(lijstEl, { scrollTo: { y: top }, duration: 1.2, ease: 'power2.inOut', overwrite: 'auto' });
+    } else lijstEl.scrollTop = top;
+  }
+
+  function weekHtml(d) {
+    const basis = DW.logisch(d);
+    let h = '<h2>Deze week</h2>';
+    for (let o = 0; o < 7; o++) {
+      const x = new Date(basis);
+      x.setDate(x.getDate() + o);
+      // Alleen wat bijzonder is: losse afspraken en dingen op hooguit 3 dagen per week
+      const bijzonder = DW.vandaag(x).filter((i) => i.datum || (i.dagen && i.dagen.length <= 3));
+      const dagnaam = DW.DAGEN[x.getDay()];
+      const naam = o === 0 ? 'Vandaag' : o === 1 ? 'Morgen' : DW.cap(dagnaam);
+      const sub = `${o <= 1 ? dagnaam + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}`;
+      h += `<div class="wdag ${o === 0 ? 'vandaag' : ''}" data-o="${o}">
+        <div class="wkop"><b>${naam}</b><span>${sub}</span></div>
+        <div>${bijzonder.length
+          ? bijzonder.map((i) => `<div class="witem"><span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>${i.icoon} ${i.titel}</div>`).join('')
+          : '<div class="wleeg">Een gewone dag</div>'}</div>
+        <span class="pijl">›</span>
+      </div>`;
+    }
+    return h;
+  }
+
+  // Eén dag uit de week: het hele programma van die dag, met een knop terug
+  function dagHtml(d, o) {
+    const x = DW.logisch(d);
+    x.setDate(x.getDate() + o);
+    const naam = o === 1 ? 'Morgen' : DW.cap(DW.DAGEN[x.getDay()]);
+    let h = `<button class="terug" data-terug>‹ Terug naar de week</button>`;
+    h += `<h2>${naam} ${o === 1 ? DW.DAGEN[x.getDay()] + ' ' : ''}${x.getDate()} ${DW.MAANDEN[x.getMonth()]}</h2>`;
+    const items = DW.vandaag(x);
+    h += items.map((i) => `<div class="rij straks ${i.heleDag ? 'heledag' : ''}">
+        <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
+        <span class="icoon">${i.icoon}</span>
+        <span class="titel">${i.titel}</span><span></span>
+      </div>`).join('') || '<p class="wleeg">Geen bijzonderheden</p>';
+    return h;
+  }
+
+  lijstEl.addEventListener('click', (e) => {
+    const dag = e.target.closest('.wdag[data-o]');
+    if (dag) {
+      const o = Number(dag.dataset.o);
+      if (o === 0) { weergave = 'vandaag'; } else { weergave = 'dag'; gekozenDag = o; }
+      naarNu = true; teken();
+      if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.rij, h2, .terug'), { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
+      return;
+    }
+    if (e.target.closest('[data-terug]')) {
+      weergave = 'week'; naarNu = true; teken();
+      if (BEWEEG) G.fromTo(lijstEl.querySelectorAll('.wdag, h2'), { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: { amount: 0.15 } });
+    }
+  });
+
+  // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
+  // Niet tikken: na 5 minuten gaat het vanzelf weg (het bericht blijft gewoon bovenaan de lijst staan).
+  let berichtOpen = null, berichtTimer = null;
+  const berichtWeg = () => { try { return localStorage.getItem('dagwijzer-bericht-weggezet'); } catch (e) { return null; } };
+  function toonBericht(s) {
+    const b = DW.BERICHT;
+    const moetZien = b && b.id && !s.nacht && !moment && DW.berichtGelezen() !== b.id && berichtWeg() !== b.id;
+    if (!moetZien) { if (berichtOpen && (!b || b.id !== berichtOpen)) sluitBericht(); return; }
+    if (berichtOpen === b.id) return;
+    berichtOpen = b.id;
+    m('b-foto').textContent = (b.van || '?').charAt(0).toUpperCase();
+    m('b-van').textContent = `Van ${b.van}`;
+    m('b-tekst').textContent = b.tekst;
+    m('bscherm').hidden = false;
+    if (BEWEEG) {
+      G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power1.out' });
+      G.from('#bscherm .m-kaart > *', { opacity: 0, y: 24, duration: 0.9, stagger: 0.1, ease: 'power3.out', delay: 0.3 });
+    } else m('bscherm').classList.add('zicht');
+    clearTimeout(berichtTimer);
+    berichtTimer = setTimeout(() => { try { localStorage.setItem('dagwijzer-bericht-weggezet', b.id); } catch (e) {} sluitBericht(); }, TERUG_NA_MS);
+  }
+  function sluitBericht() {
+    clearTimeout(berichtTimer);
+    berichtOpen = null;
+    const el = m('bscherm');
+    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.7, onComplete: () => { el.hidden = true; } });
+    else { el.classList.remove('zicht'); el.hidden = true; }
+  }
+  m('b-gelezen').onclick = () => {
+    if (berichtOpen) DW.markeerGelezen(berichtOpen);
+    sluitBericht();
+    setTimeout(teken, 800);
+  };
+
+  let eersteRender = true;
+  let vorigeTijd = '';
+  let vorigNu = '';
+
+  function render(d) {
+    const dd = DW.dagdeel(d);
+    tekenWeer(DW.WEER, dd.key === 'nacht');
+    document.body.dataset.dagdeel = dd.key;
+    if (TOON_WIJZERKLOK) DW.analogeKlok(document.getElementById('klok'), d);
+    document.getElementById('dag').textContent = DW.cap(DW.dagNaam(d));
+    document.getElementById('deel').textContent = dd.naam;
+    document.getElementById('digi').textContent = DW.digitaal(d);
+    document.getElementById('datum').textContent = DW.datum(d);
+
+    const s = DW.status(d);
+    toonMoment(d, s);
+    toonBericht(s);
+    const lijst = lijstEl;
+
+    // 5 minuten niet aangeraakt? Alles terug naar Vandaag, met nu in beeld
+    const stil = Date.now() - laatsteAanraking > TERUG_NA_MS;
+    if (stil && weergave !== 'vandaag') { weergave = 'vandaag'; naarNu = true; }
+    const tab = weergave === 'dag' ? 'week' : weergave;
+    document.querySelectorAll('.tabs button').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.w === tab)));
+    const scrollVoor = lijst.scrollTop;
+
+    // 's Nachts: geen dagprogramma (anders lees je "ontbijt" als "opstaan")
+    if (s.nacht) {
+      const bed = s.huidig;
+      lijst.innerHTML = `<div class="nacht">
+        <div class="maan">${bed ? bed.icoon : '🌙'}</div>
+        <div class="groot">${bed ? bed.titel : 'Het is nacht'}</div>
+        <div class="klein">${bed ? 'Het is bijna nacht. Slaap lekker.' : 'Je kunt rustig verder slapen'}</div>
+      </div>`;
+      weergave = 'vandaag'; naarNu = true;
+      return;
+    }
+
+    if (weergave === 'dag') {
+      lijst.innerHTML = dagHtml(d, gekozenDag);
+      lijst.scrollTop = naarNu ? 0 : scrollVoor;
+      naarNu = false;
+      return;
+    }
+
+    if (weergave === 'week') {
+      lijst.innerHTML = weekHtml(d);
+      lijst.scrollTop = naarNu ? 0 : scrollVoor;
+      naarNu = false;
+      return;
+    }
+
+    // De hele dag staat in de lijst; je kunt omlaag en omhoog slepen
+    let html = '';
+    if (DW.BERICHT) {
+      html += `<div class="bericht"><div class="foto"></div><div><small></small><span class="tekst"></span></div></div>`;
+    }
+    html += '<h2>Vandaag</h2>';
+    let lijnGezet = false;
+    s.items.forEach((i) => {
+      if (!s.huidig && !lijnGezet && i.fase === 'straks') {
+        html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+        lijnGezet = true;
+      }
+      html += `<div class="rij ${i.fase}">
+        <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
+        <span class="icoon">${i.icoon}</span>
+        <span class="titel">${i.titel}<span class="hint">${i.hint}</span></span>
+        ${eindLabel(d, i)}
+      </div>`;
+    });
+    if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+    lijst.innerHTML = html;
+    // Berichttekst via textContent: wat de familie typt, wordt nooit als HTML gelezen
+    const b = DW.BERICHT;
+    if (b) {
+      lijst.querySelector('.bericht .foto').textContent = b.van[0];
+      lijst.querySelector('.bericht small').textContent = `Bericht van ${b.van}`;
+      lijst.querySelector('.bericht .tekst').textContent = b.tekst;
+    }
+    // Scrollpositie bewaren bij het verversen, behalve als we naar nu moeten
+    if (naarNu || stil) scrollNaarNu(naarNu && scrollVoor === 0 ? 'auto' : 'smooth');
+    else lijst.scrollTop = scrollVoor;
+    naarNu = false;
+    animeerVeranderingen(d, s);
+  }
+
+  // Alleen als er iets verandert: de eerste keer, een nieuwe minuut, een nieuw moment
+  function animeerVeranderingen(d, s) {
+    const tijd = DW.digitaal(d);
+    const nu = s.huidig ? s.huidig.tijd + s.huidig.titel : '';
+    if (BEWEEG) {
+      if (eersteRender) {
+        G.from('.zij > :not(.weer)', { opacity: 0, y: 22, duration: 0.9, stagger: 0.08, ease: 'power3.out' });
+        G.from('.tabs button', { opacity: 0, y: -10, duration: 0.6, stagger: 0.08, ease: 'power2.out', delay: 0.2 });
+        G.from(lijstEl.querySelectorAll('.rij, .bericht, h2'), { opacity: 0, y: 16, duration: 0.6, stagger: 0.04, ease: 'power2.out', delay: 0.3 });
+      } else {
+        if (tijd !== vorigeTijd) G.fromTo('#digi', { opacity: 0.35, y: -8 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
+        if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });
+      }
+    }
+    eersteRender = false;
+    vorigeTijd = tijd;
+    vorigNu = nu;
+  }
+
+  DW.start(render);
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dagwijzer — thema kiezen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Figtree', system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; }
+  .wrap { max-width: 1300px; margin: 0 auto; padding: 48px 32px 80px; }
+  h1 { font-size: 40px; }
+  .intro { font-size: 18px; color: #5B5448; margin-top: 10px; max-width: 780px; line-height: 1.5; }
+  .tijden { display: flex; gap: 8px; margin: 26px 0 30px; flex-wrap: wrap; align-items: center; color: #5B5448; }
+  .tijden button { font: 700 15px 'Figtree', sans-serif; border: 0; border-radius: 99px; padding: 9px 16px; background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .tijden button.aan { background: #1E1B16; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 28px; }
+  .kaart { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .venster { aspect-ratio: 4 / 3; position: relative; overflow: hidden; background: #ddd; }
+  .venster iframe { position: absolute; top: 0; left: 0; width: 1024px; height: 768px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .info { padding: 18px 22px 22px; }
+  .info h2 { font-size: 24px; }
+  .info .huidig { font-size: 13px; background: #1E1B16; color: #fff; border-radius: 99px; padding: 3px 10px; vertical-align: middle; margin-left: 8px; }
+  .info .soort { font-size: 14px; color: #8A8172; margin-top: 2px; }
+  .info p { color: #5B5448; margin-top: 8px; line-height: 1.5; font-size: 15px; }
+  .info a { display: inline-block; margin-top: 12px; font-weight: 700; color: #124F8C; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Welk thema?</h1>
+  <p class="intro">Zes ontwerpen van hetzelfde Dagritme, van modern tot zacht, allemaal minimalistisch. Alles werkt hetzelfde (pop-ups, week, weer, animaties); alleen het uiterlijk verschilt. In elk thema is de tekst ’s ochtends, ’s middags, ’s avonds én ’s nachts gemeten op minstens 7:1 contrast.</p>
+
+  <div class="tijden">Bekijk op:
+    <button data-t="10:40">Ochtend</button>
+    <button data-t="15:20">Middag</button>
+    <button data-t="20:20">Avond</button>
+    <button data-t="02:30">Nacht</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+  const THEMAS = [
+    { id: 'zacht', naam: 'Zacht', soort: 'warm · licht', uitleg: 'Het huidige ontwerp: zachte kleuren per dagdeel, witte kaarten. Vertrouwd en vriendelijk.', huidig: true },
+    { id: 'papier', naam: 'Papier', soort: 'rustig · redactioneel', uitleg: 'Eén papierkleur, dunne lijnen, geen kaarten. Het dagdeel als groot gekleurd woord. Het meest minimalistisch.' },
+    { id: 'lucht', naam: 'Lucht', soort: 'zacht modern · licht', uitleg: 'Het hele scherm één kleurverloop zoals de lucht op dat moment, met glazen kaarten. Het meest "mooi".' },
+    { id: 'natuur', naam: 'Natuur', soort: 'warm · aards', uitleg: 'Linnen, salie en aardetinten, ruim afgerond. De linkerbalk kleurt mee met het dagdeel.' },
+    { id: 'donker', naam: 'Donker', soort: 'modern · strak', uitleg: 'Donker vlak met een zachte gloed in de kleur van het dagdeel, zoals Fay. Let op: overdag is licht beter voor het dag-nachtritme.' },
+    { id: 'contrast', naam: 'Contrast', soort: 'helder · krachtig', uitleg: 'Wit met zwart, de linkerbalk een vol vlak in de dagdeelkleur. Voor als oma slechter gaat zien.' },
+  ];
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = THEMAS.map((t) => `
+    <div class="kaart">
+      <div class="venster"><iframe data-thema="${t.id}"></iframe></div>
+      <div class="info">
+        <h2>${t.naam}${t.huidig ? '<span class="huidig">nu in gebruik</span>' : ''}</h2>
+        <div class="soort">${t.soort}</div>
+        <p>${t.uitleg}</p>
+        <a data-groot="${t.id}">Bekijk groot →</a>
+      </div>
+    </div>`).join('');
+
+  function zet(tijd) {
+    document.querySelectorAll('iframe[data-thema]').forEach((f) => { f.src = `dagritme.html?thema=${f.dataset.thema}&tijd=${tijd}&weer=halfbewolkt`; });
+    document.querySelectorAll('a[data-groot]').forEach((a) => { a.href = `dagritme.html?thema=${a.dataset.groot}&demo&tijd=${tijd}`; });
+    document.querySelectorAll('.tijden button').forEach((b) => b.classList.toggle('aan', b.dataset.t === tijd));
+  }
+  document.querySelectorAll('.tijden button').forEach((b) => { b.onclick = () => zet(b.dataset.t); });
+
+  function schaal() {
+    document.querySelectorAll('.venster').forEach((v) => { v.querySelector('iframe').style.transform = `scale(${v.clientWidth / 1024})`; });
+  }
+  addEventListener('resize', schaal);
+  schaal();
+  zet('15:20');
+</script>
+</body>
+</html>
