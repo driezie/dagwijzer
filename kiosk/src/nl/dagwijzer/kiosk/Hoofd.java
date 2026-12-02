@@ -207,6 +207,7 @@ public class Hoofd extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        opScherm = true;
         verbergBalken();
         if (dpm.isDeviceOwnerApp(getPackageName()) && !inOnderhoud()) {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
@@ -220,8 +221,21 @@ public class Hoofd extends Activity {
     @Override
     public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) verbergBalken();
+        if (focus) { verbergBalken(); return; }
+        // Focus kwijt terwijl Dagwijzer gewoon op het scherm staat = er schuift een systeemvenster over,
+        // zoals het menu "Uitschakelen / Opnieuw opstarten" van de aan/uit-knop. Dat meteen weer sluiten.
+        // (Andere schermen, zoals instellingen of de vraag van scherm delen, pauzeren Dagwijzer eerst: die blijven.)
+        if (opScherm && !inOnderhoud()) {
+            sluitSysteemvensters.run();
+            hand.postDelayed(sluitSysteemvensters, 250);
+            hand.postDelayed(sluitSysteemvensters, 800);
+        }
     }
+
+    private boolean opScherm = false;
+    private final Runnable sluitSysteemvensters = () -> {
+        if (opScherm && !inOnderhoud()) sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
+    };
 
     void verbergBalken() {
         getWindow().getDecorView().setSystemUiVisibility(
@@ -276,6 +290,7 @@ public class Hoofd extends Activity {
 
     @Override
     protected void onPause() {
+        opScherm = false;
         if (web != null) web.onPause();
         super.onPause();
     }
