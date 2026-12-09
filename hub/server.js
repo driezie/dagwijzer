@@ -25,6 +25,8 @@ const CFG = {
   resendKey: process.env.RESEND_API_KEY || '',
   meldingAan: process.env.MELDING_AAN || '',
   meldingVan: process.env.MELDING_VAN || 'Dagwijzer <onboarding@resend.dev>',
+  // STORINGSMAILS=uit: no mail for offline, back online or low battery (oma's answers still mail)
+  storingsmails: (process.env.STORINGSMAILS || 'aan').toLowerCase() !== 'uit',
   vncId: process.env.VNC_ID || 'dagwijzer',
   vncWachtwoord: process.env.VNC_WACHTWOORD || '',
   // Sleutel voor kiosk/publiceer.py: mag alleen updates klaarzetten en de status lezen
@@ -131,6 +133,11 @@ async function mail(onderwerp, tekst) {
     log(r.ok ? `E-mail verstuurd: ${onderwerp}` : `E-mail mislukt (${r.status}): ${onderwerp}`);
   } catch (e) { log(`E-mail mislukt: ${e.message}`); }
 }
+// Mail about the tablet's health (offline, online, battery); can be switched off on its own
+function storingsmail(onderwerp, tekst) {
+  if (!CFG.storingsmails) { log(`(storingsmails uit) ${onderwerp}`); return; }
+  return mail(onderwerp, tekst);
+}
 const klok = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: CFG.tijdzone, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
 // ── Waakhond: is de tablet nog in leven? ───────────────────────────────
@@ -140,7 +147,7 @@ setInterval(() => {
   if (stil > CFG.offlineMinuten * 60e3 && !staat.offlineGemeld) {
     staat.offlineGemeld = true; bewaar();
     log('Tablet offline');
-    mail('Dagwijzer: de tablet is offline',
+    storingsmail('Dagwijzer: de tablet is offline',
       `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
       `Mogelijke oorzaken: wifi of internet weg, stekker eruit en batterij leeg, of de tablet staat uit.\n` +
       `Dagwijzer blijft op de tablet zelf gewoon werken met de laatst bekende gegevens.\n\n` +
@@ -397,12 +404,12 @@ const server = http.createServer(async (req, res) => {
         if (wasOffline) {
           staat.offlineGemeld = false;
           log('Tablet weer online');
-          mail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
+          storingsmail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
         }
         if (typeof info.batterij === 'number') {
           if (info.batterij <= 15 && !info.laadt && !staat.batterijGemeld) {
             staat.batterijGemeld = true;
-            mail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
+            storingsmail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
           }
           if (info.laadt || info.batterij > 30) staat.batterijGemeld = false;
         }

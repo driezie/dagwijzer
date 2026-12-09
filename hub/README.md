@@ -12,7 +12,7 @@ Kleine server (Node, draait op Coolify) tussen de tablet en jou:
 ## Instellingen (omgevingsvariabelen in Coolify)
 
 Zie `.env.voorbeeld`. Verplicht: `TABLET_TOKEN` (zelfde als in de kiosk-app) en `BEHEER_WACHTWOORD`.
-Voor de agenda: `AGENDA_ICAL_URL`. Voor e-mail: `RESEND_API_KEY` en `MELDING_AAN`.
+Voor de agenda: `AGENDA_ICAL_URL`. Voor e-mail: `RESEND_API_KEY` en `MELDING_AAN`. Met `STORINGSMAILS=uit` komen er geen mails meer over offline, weer online en batterij; een antwoord van oma wordt nog wel gemaild.
 
 Gegevens staan in `/data` (volume): toestand, screenshot en updates.
 
