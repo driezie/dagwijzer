@@ -8,6 +8,7 @@ Kleine server (Node, draait op Coolify) tussen de tablet en jou:
 - **Beheerpagina** (wachtwoord): status, screenshot, pagina herladen, bericht sturen, thema en helderheid, onderhoud, updates, logboek.
 - **Scherm live overnemen**: de tablet (droidVNC-NG) verbindt zelf naar buiten met poort `VNC_POORT`. Jouw browser (noVNC) verbindt via `/vnc`. Bij oma hoeft niets in de router.
 - **Updates zonder USB**: `kiosk/publiceer.py` zet een nieuwe `www.zip` of `kiosk.apk` klaar, en de tablet haalt die op.
+- **Fotolijst**: met `LIJST_TOKEN` haalt de Frameo-lijst zijn eigen updates op (kanaal `lijst`, map `updates/lijst`). Die sleutel mag verder niets: geen opdrachten, berichten of antwoorden van oma.
 
 ## Instellingen (omgevingsvariabelen in Coolify)
 

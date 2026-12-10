@@ -31,6 +31,8 @@ const CFG = {
   vncWachtwoord: process.env.VNC_WACHTWOORD || '',
   // Sleutel voor kiosk/publiceer.py: mag alleen updates klaarzetten en de status lezen
   updateToken: process.env.UPDATE_TOKEN || '',
+  // Key for other screens (the photo frame): may only fetch their own updates, never oma's commands
+  lijstToken: process.env.LIJST_TOKEN || '',
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
@@ -98,6 +100,7 @@ function leesBody(req, max = 6 * 1024 * 1024) {
   });
 }
 const tabletMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.tabletToken);
+const lijstMag = (req) => CFG.lijstToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstToken);
 
 // Sessiecookie: "<vervaltijd>.<handtekening>"
 function maakSessie() {
@@ -344,13 +347,17 @@ const PUBLIEK = path.join(HIER, 'publiek');
 const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
 
 // ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
+// Channel "tablet" (oma's tablet) lives in updates/, channel "lijst" (the photo frame) in updates/lijst/
 const UPDATES = path.join(CFG.data, 'updates');
-fs.mkdirSync(UPDATES, { recursive: true });
-const updateInfo = () => {
-  const lees = (n) => { try { return JSON.parse(fs.readFileSync(path.join(UPDATES, n), 'utf8')); } catch { return null; } };
-  return { www: lees('www.json'), apk: lees('kiosk.json') };
+const KANALEN = { tablet: UPDATES, lijst: path.join(UPDATES, 'lijst') };
+for (const m of Object.values(KANALEN)) fs.mkdirSync(m, { recursive: true });
+const kanaalVan = (url) => (url.searchParams.get('kanaal') === 'lijst' ? 'lijst' : 'tablet');
+const updateInfo = (kanaal = 'tablet') => {
+  const lees = (n) => { try { return JSON.parse(fs.readFileSync(path.join(KANALEN[kanaal], n), 'utf8')); } catch { return null; } };
+  return { kanaal, www: lees('www.json'), apk: lees('kiosk.json') };
 };
-async function bewaarUpdate(req, soort) {
+async function bewaarUpdate(req, soort, kanaal = 'tablet') {
+  const UPDATES = KANALEN[kanaal];
   const data = await leesBody(req, 60 * 1024 * 1024);
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
   if (soort === 'www') {
@@ -358,17 +365,16 @@ async function bewaarUpdate(req, soort) {
     if (!versie || data.subarray(0, 2).toString() !== 'PK') throw new Error('versie of zip ontbreekt');
     fs.writeFileSync(path.join(UPDATES, 'www.zip'), data);
     fs.writeFileSync(path.join(UPDATES, 'www.json'), JSON.stringify({ versie, sha256, grootte: data.length, tijd: Date.now() }));
-    log(`Nieuwe Dagwijzer-versie klaargezet: ${versie}`);
+    log(`Nieuwe Dagwijzer-versie klaargezet (${kanaal}): ${versie}`);
   } else {
     const versieCode = Number(req.headers['x-versie-code']);
     if (!Number.isInteger(versieCode) || versieCode < 1 || data.subarray(0, 2).toString() !== 'PK') throw new Error('versiecode of apk ontbreekt');
     fs.writeFileSync(path.join(UPDATES, 'kiosk.apk'), data);
     fs.writeFileSync(path.join(UPDATES, 'kiosk.json'), JSON.stringify({ versieCode, versie: String(req.headers['x-versie'] || ''), sha256, grootte: data.length, tijd: Date.now() }));
-    log(`Nieuwe kiosk-app klaargezet: ${versieCode}`);
+    log(`Nieuwe kiosk-app klaargezet (${kanaal}): ${versieCode}`);
   }
-  staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() });
-  bewaar();
-  return updateInfo();
+  if (kanaal === 'tablet') { staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() }); bewaar(); }
+  return updateInfo(kanaal);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -383,6 +389,21 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
+      if (lijstMag(req)) {
+        const lijst = KANALEN.lijst;
+        if (p === '/api/tablet/hartslag' && req.method === 'POST') return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() });
+        if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo('lijst'));
+        // The photo frame shows the same Google Agenda (read only)
+        if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agenda);
+        if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
+          const f = path.join(lijst, path.basename(p));
+          if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
+          return fs.createReadStream(f).pipe(res);
+        }
+        return stuur(res, 404, { fout: 'onbekend' });
+      }
       if (!tabletMag(req)) return stuur(res, 401, { fout: 'onbekende tablet' });
 
       if (p === '/api/tablet/hartslag' && req.method === 'POST') {
@@ -575,9 +596,9 @@ const server = http.createServer(async (req, res) => {
     }
     // VNC-wachtwoord voor "scherm live overnemen", zodat je het niet steeds hoeft in te typen
     if (p === '/api/beheer/vnc') return stuur(res, 200, { wachtwoord: CFG.vncWachtwoord });
-    if (p === '/api/beheer/update' && req.method === 'GET') return stuur(res, 200, updateInfo());
+    if (p === '/api/beheer/update' && req.method === 'GET') return stuur(res, 200, updateInfo(kanaalVan(url)));
     if ((p === '/api/beheer/update/www' || p === '/api/beheer/update/apk') && req.method === 'POST') {
-      try { return stuur(res, 200, await bewaarUpdate(req, p.endsWith('www') ? 'www' : 'apk')); }
+      try { return stuur(res, 200, await bewaarUpdate(req, p.endsWith('www') ? 'www' : 'apk', kanaalVan(url))); }
       catch (e) { return stuur(res, 400, { fout: e.message }); }
     }
     if (p === '/api/beheer/agenda/vernieuw' && req.method === 'POST') { await haalAgenda(); return stuur(res, 200, agenda); }
