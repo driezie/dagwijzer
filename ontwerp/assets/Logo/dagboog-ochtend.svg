@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80" role="img" aria-label="Dagboog ochtend"><title>Dagboog ochtend</title><g transform="translate(0 0) scale(1.0)">
+<path d="M4 66H116" stroke="#1f1a12" stroke-width="9" stroke-linecap="round" fill="none"/>
+<circle cx="32.96" cy="28.79" r="4.6" fill="#1f1a12"/>
+<circle cx="45.79" cy="22.25" r="4.6" fill="#1f1a12"/>
+<circle cx="60.00" cy="20.00" r="4.6" fill="#1f1a12"/>
+<circle cx="74.21" cy="22.25" r="4.6" fill="#1f1a12"/>
+<circle cx="87.04" cy="28.79" r="4.6" fill="#1f1a12"/>
+<circle cx="97.21" cy="38.96" r="4.6" fill="#1f1a12"/>
+<circle cx="103.75" cy="51.79" r="4.6" fill="#1f1a12"/>
+<circle cx="20.16" cy="43.00" r="17" fill="#b7770f"/>
+</g></svg>

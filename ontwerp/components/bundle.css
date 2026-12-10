@@ -1,0 +1,155 @@
+/* Dagwijzer — componenten. Laadt na tokens.css; gebruikt alleen tokens (var(--…)).
+   Alle maten zijn px op het scherm van de lijst: 1280 × 800, 10,1" (± 149 ppi, 1 mm ≈ 5,9 px). */
+
+/* ── Scherm ─────────────────────────────────────────────────────────── */
+.dw-scherm {
+  position: relative;
+  width: 1280px;
+  height: 800px;
+  padding: var(--ruimte-6);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--papier);
+  color: var(--inkt);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 2s ease, color 2s ease; /* dagdeel wisselt rustig, nooit in één klap */
+}
+.dw-scherm *, .dw-scherm *::before, .dw-scherm *::after { box-sizing: border-box; margin: 0; }
+
+/* Dagscherm: links waar we zijn in de tijd, rechts wat er nu en straks is */
+.dw-vandaag {
+  display: grid;
+  grid-template-columns: 620px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: var(--ruimte-8);
+  height: 100%;
+}
+.dw-vandaag__links { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.dw-vandaag__rechts { display: flex; flex-direction: column; gap: var(--ruimte-3); min-width: 0; }
+
+/* ── Oriëntatie: "Het is / donderdag / middag" ─────────────────────── */
+.dw-orientatie { display: flex; flex-direction: column; }
+.dw-orientatie__aanloop { font-size: 44px; line-height: 1.25; font-weight: 500; color: var(--inkt-zacht); }
+.dw-orientatie__dag { font-size: 104px; line-height: 1; font-weight: 700; color: var(--inkt); margin-top: var(--ruimte-1); }
+.dw-orientatie__dagdeel { font-size: 160px; line-height: .95; font-weight: 700; color: var(--dagdeel); margin-top: var(--ruimte-1); }
+
+/* ── Tijd: digitaal groot, in woorden eronder ─────────────────────── */
+.dw-tijd { display: flex; flex-direction: column; gap: var(--ruimte-1); }
+.dw-tijd__cijfers { font-size: 104px; line-height: 1; font-weight: 700; color: var(--inkt); font-variant-numeric: tabular-nums; }
+.dw-tijd__woorden { font-size: 44px; line-height: 1.25; font-weight: 500; color: var(--inkt-zacht); }
+.dw-datum { font-size: 40px; line-height: 1.3; font-weight: 500; color: var(--inkt-zacht); }
+
+/* ── Dagboog: zon op de baan van de dag (aanvulling, nooit de enige drager) ── */
+.dw-dagboog { display: block; width: 168px; height: 112px; }
+.dw-dagboog__horizon { stroke: var(--inkt); stroke-width: 9; stroke-linecap: round; fill: none; }
+.dw-dagboog__stip { fill: var(--inkt); }
+.dw-dagboog__zon { fill: var(--zon); }
+[data-theme="nacht"] .dw-dagboog { display: none; }
+
+/* ── Nu-kaart ─────────────────────────────────────────────────────── */
+.dw-nu {
+  display: flex; flex-direction: column; gap: var(--ruimte-3);
+  padding: var(--ruimte-4);
+  background: var(--vlak);
+  border-radius: var(--hoek-l);
+  flex: 1 1 auto; min-height: 0;
+}
+.dw-nu__label { font-size: 36px; line-height: 1.15; font-weight: 700; color: var(--dagdeel); }
+.dw-nu__foto { display: block; width: 100%; flex: 1 1 0; min-height: 140px; object-fit: cover; border-radius: var(--hoek-m); background: var(--tint); }
+.dw-nu__titel { font-size: 64px; line-height: 1.1; font-weight: 700; color: var(--inkt); }
+.dw-nu__zin { font-size: 44px; line-height: 1.25; font-weight: 500; color: var(--inkt-zacht); margin-top: calc(-1 * var(--ruimte-2)); }
+
+/* Rust: er is nu niets gepland */
+.dw-nu--rust { justify-content: center; }
+.dw-nu--rust .dw-nu__titel { font-size: 64px; }
+
+/* ── Straks-regel ─────────────────────────────────────────────────── */
+.dw-straks {
+  display: grid; grid-template-columns: 104px 1fr; column-gap: var(--ruimte-3); align-items: center;
+  padding: var(--ruimte-2) var(--ruimte-4) var(--ruimte-2) var(--ruimte-2);
+  border-radius: var(--hoek-l);
+  border: 3px solid var(--lijn);
+}
+.dw-straks__foto { width: 104px; height: 104px; object-fit: cover; border-radius: var(--hoek-m); background: var(--tint); }
+.dw-straks__label { font-size: 36px; line-height: 1.15; font-weight: 700; color: var(--inkt-zacht); }
+.dw-straks__wat { font-size: 40px; line-height: 1.2; font-weight: 700; color: var(--inkt); }
+
+/* ── Knoppen: altijd een woord, altijd groot ──────────────────────── */
+.dw-knoppen { display: flex; gap: var(--ruimte-6); }
+.dw-knop {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ruimte-2);
+  min-width: 320px; height: var(--knop-hoogte);
+  padding: 0 var(--ruimte-6);
+  border-radius: var(--hoek-m);
+  font-family: var(--font-sans); font-size: 44px; line-height: 1; font-weight: 700;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.dw-knop svg { width: 48px; height: 48px; flex: none; }
+.dw-knop--hoofd { background: var(--knop); color: var(--op-knop); border: 4px solid var(--knop); }
+.dw-knop--rustig { background: transparent; color: var(--inkt); border: 4px solid var(--inkt); }
+.dw-knop:active { transform: translateY(2px); }
+
+/* ── Melding: één ding, het hele scherm ───────────────────────────── */
+.dw-melding { display: grid; grid-template-rows: auto 1fr auto; height: 100%; row-gap: var(--ruimte-4); }
+.dw-melding__kop { font-size: 40px; line-height: 1.2; font-weight: 500; color: var(--inkt-zacht); }
+.dw-melding__kop b { font-weight: 700; color: var(--dagdeel); }
+.dw-melding__midden { display: grid; grid-template-columns: 480px 1fr; column-gap: var(--ruimte-8); align-items: center; min-height: 0; }
+.dw-melding__foto { width: 480px; height: 460px; object-fit: cover; border-radius: var(--hoek-l); background: var(--tint); }
+.dw-melding__titel { font-size: 88px; line-height: 1.05; font-weight: 700; color: var(--inkt); }
+.dw-melding__zin { font-size: 44px; line-height: 1.25; font-weight: 500; color: var(--inkt-zacht); margin-top: var(--ruimte-3); }
+.dw-melding__knoppen { justify-content: flex-end; }
+
+/* ── Bevestiging: rustig vinkje + "Fijn." (2–3 s) ─────────────────── */
+.dw-bevestiging { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ruimte-4); height: 100%; }
+.dw-bevestiging__vink { width: 200px; height: 200px; border-radius: 50%; background: var(--tint); display: grid; place-items: center; }
+.dw-bevestiging__vink svg { width: 112px; height: 112px; stroke: var(--dagdeel); }
+.dw-bevestiging__woord { font-size: 104px; line-height: 1; font-weight: 700; color: var(--inkt); }
+
+/* ── Bericht van familie ─────────────────────────────────────────── */
+.dw-bericht { display: grid; grid-template-rows: auto 1fr auto; height: 100%; row-gap: var(--ruimte-4); }
+.dw-bericht__van { display: flex; align-items: center; gap: var(--ruimte-4); }
+.dw-bericht__portret { width: 168px; height: 168px; border-radius: var(--hoek-rond); object-fit: cover; background: var(--tint); }
+.dw-bericht__label { font-size: 36px; line-height: 1.15; font-weight: 700; color: var(--dagdeel); }
+.dw-bericht__naam { font-size: 64px; line-height: 1.1; font-weight: 700; color: var(--inkt); }
+.dw-bericht__tekst {
+  align-self: center;
+  font-size: 56px; line-height: 1.3; font-weight: 500; color: var(--inkt);
+  padding: var(--ruimte-6); background: var(--vlak); border-radius: var(--hoek-l);
+}
+.dw-bericht__knoppen { justify-content: flex-end; }
+
+/* ── Nacht: alleen geruststelling, zo min mogelijk licht ──────────── */
+.dw-nacht { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; gap: var(--ruimte-4); }
+.dw-nacht__maan { width: 120px; height: 120px; stroke: var(--dagdeel); fill: none; stroke-width: 5; }
+.dw-nacht__titel { font-size: 112px; line-height: 1.05; font-weight: 700; color: var(--dagdeel); }
+.dw-nacht__zin { font-size: 52px; line-height: 1.25; font-weight: 500; color: var(--inkt); }
+.dw-nacht__tijd { font-size: 64px; line-height: 1; font-weight: 700; color: var(--inkt-zacht); margin-top: var(--ruimte-6); font-variant-numeric: tabular-nums; }
+
+/* ── Daglijst (tweede scherm: voor bezoek en zorg) ───────────────── */
+.dw-lijst { display: flex; flex-direction: column; }
+.dw-rij {
+  display: grid; grid-template-columns: 136px 88px 1fr auto; column-gap: var(--ruimte-3); align-items: center;
+  min-height: 120px; padding: var(--ruimte-2) var(--ruimte-4);
+  border-bottom: 2px solid var(--lijn);
+  font-size: 40px; line-height: 1.2;
+}
+.dw-rij__tijd { font-weight: 700; color: var(--inkt); font-variant-numeric: tabular-nums; }
+.dw-rij__foto { width: 88px; height: 88px; object-fit: cover; border-radius: var(--hoek-s); background: var(--tint); }
+.dw-rij__titel { font-weight: 700; color: var(--inkt); }
+.dw-rij__vink { width: 48px; height: 48px; stroke: var(--inkt-zacht); }
+.dw-rij--voorbij .dw-rij__tijd, .dw-rij--voorbij .dw-rij__titel { color: var(--inkt-zacht); font-weight: 500; }
+.dw-rij--voorbij .dw-rij__foto { opacity: .55; }
+.dw-rij--nu { background: var(--tint); border-radius: var(--hoek-l); border-bottom-color: transparent; }
+.dw-rij__nu { font-size: 36px; font-weight: 700; color: var(--op-knop); background: var(--knop); border-radius: var(--hoek-rond); padding: 6px 24px; }
+
+/* ── Iconen: lijn, 4px bij 48px, ronde uiteinden ─────────────────── */
+.dw-icoon { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── Stipje voor de familie: geen verbinding (bewoner hoeft het niet te begrijpen) ── */
+.dw-stip { position: absolute; left: 12px; bottom: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--signaal-familie); opacity: .5; }
+
+/* ── Nacht: knoppen en vlakken bestaan niet ──────────────────────── */
+[data-theme="nacht"] .dw-nu, [data-theme="nacht"] .dw-straks { display: none; }

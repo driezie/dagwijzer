@@ -1,0 +1,86 @@
+/* Dagwijzer — generated from tokens.json */
+:root, [data-theme="ochtend"] {
+  --papier: #fbf4e6;
+  --vlak: #fffcf6;
+  --tint: #f6e3b8;
+  --inkt: #1f1a12;
+  --inkt-zacht: #4f4535;
+  --dagdeel: #6b3f00;
+  --lijn: #cdbb98;
+  --knop: var(--inkt);
+  --op-knop: var(--vlak);
+  --zon: #b7770f;
+  --merk-inkt: #1f1a12;
+  --signaal-familie: #a8432a;
+}
+[data-theme="middag"] {
+  --papier: #eef2f6;
+  --vlak: #ffffff;
+  --tint: #d6e2f0;
+  --inkt: #131a25;
+  --inkt-zacht: #3c4658;
+  --dagdeel: #1b4785;
+  --lijn: #b4c1d2;
+  --knop: var(--inkt);
+  --op-knop: var(--vlak);
+  --zon: #b7770f;
+  --merk-inkt: #1f1a12;
+  --signaal-familie: #a8432a;
+}
+[data-theme="avond"] {
+  --papier: #f8e9df;
+  --vlak: #fff8f3;
+  --tint: #f0d2c0;
+  --inkt: #25150e;
+  --inkt-zacht: #57392c;
+  --dagdeel: #72250d;
+  --lijn: #d8b9a6;
+  --knop: var(--inkt);
+  --op-knop: var(--vlak);
+  --zon: #b7770f;
+  --merk-inkt: #1f1a12;
+  --signaal-familie: #a8432a;
+}
+[data-theme="nacht"] {
+  --papier: #0c0b09;
+  --vlak: #0c0b09;
+  --tint: #12100d;
+  --inkt: #c4b79a;
+  --inkt-zacht: #a99d83;
+  --dagdeel: #c29c62;
+  --lijn: #3a3328;
+  --knop: #c29c62;
+  --op-knop: #0c0b09;
+  --zon: #c29c62;
+  --merk-inkt: #c4b79a;
+  --signaal-familie: #a8432a;
+}
+:root {
+  --ruimte-1: 8px;
+  --ruimte-2: 16px;
+  --ruimte-3: 24px;
+  --ruimte-4: 32px;
+  --ruimte-6: 48px;
+  --ruimte-8: 64px;
+  --ruimte-12: 96px;
+  --knop-hoogte: 128px;
+  --hoek-s: 16px;
+  --hoek-m: 28px;
+  --hoek-l: 44px;
+  --hoek-rond: 9999px;
+  --font-sans: Figtree, system-ui, sans-serif;
+}
+.dagdeel { font-family: var(--font-sans); font-size: 160px; line-height: 0.95; font-weight: 700; }
+.dag { font-family: var(--font-sans); font-size: 104px; line-height: 1; font-weight: 700; }
+.tijd { font-family: var(--font-sans); font-size: 104px; line-height: 1; font-weight: 700; }
+.nacht { font-family: var(--font-sans); font-size: 112px; line-height: 1.05; font-weight: 700; }
+.titel-groot { font-family: var(--font-sans); font-size: 88px; line-height: 1.05; font-weight: 700; }
+.titel { font-family: var(--font-sans); font-size: 64px; line-height: 1.1; font-weight: 700; }
+.zin { font-family: var(--font-sans); font-size: 44px; line-height: 1.25; font-weight: 500; }
+.knop { font-family: var(--font-sans); font-size: 44px; line-height: 1; font-weight: 700; }
+.tekst { font-family: var(--font-sans); font-size: 40px; line-height: 1.3; font-weight: 500; }
+.label { font-family: var(--font-sans); font-size: 36px; line-height: 1.15; font-weight: 700; }
+.beheer-kop { font-family: var(--font-sans); font-size: 28px; line-height: 1.2; font-weight: 700; }
+.beheer-tekst { font-family: var(--font-sans); font-size: 18px; line-height: 1.5; font-weight: 500; }
+.beheer-label { font-family: var(--font-sans); font-size: 16px; line-height: 1.3; font-weight: 700; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: block; }

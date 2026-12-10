@@ -1,0 +1,1 @@
+Sfeerbeelden voor de familie, de beheerpagina, presentaties en de doos: warm daglicht, eiken, crème, oker en salie. Gemaakt met het beeldmodel van OpenAI (GPT Image, via Figma). Nooit op de schermen van de bewoner.
