@@ -1,0 +1,197 @@
+// Test for the app API (app/docs/API.md §8): starts the hub locally with test values in a temporary DATA_MAP.
+// Run: node hub/test/app-api.mjs   (first: npm install in hub/)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+
+const HUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const vrijePoort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
+const [poort, vncPoort, expoPoort] = [await vrijePoort(), await vrijePoort(), await vrijePoort()];
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'dagwijzer-test-'));
+const BASIS = `http://127.0.0.1:${poort}`;
+
+// A stand-in for Expo's push service: remembers what it got, says DeviceNotRegistered for one token
+const pushes = [];
+const expo = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => {
+    const berichten = JSON.parse(body);
+    pushes.push(...berichten);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ data: berichten.map((b) => (b.to.includes('Weg') ? { status: 'error', details: { error: 'DeviceNotRegistered' } } : { status: 'ok', id: 'x' })) }));
+  });
+}).listen(expoPoort);
+
+const hub = spawn(process.execPath, ['server.js'], {
+  cwd: HUB,
+  env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
+    BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
+    PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
+    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let uitvoer = '';
+hub.stdout.on('data', (d) => { uitvoer += d; });
+hub.stderr.on('data', (d) => { uitvoer += d; });
+
+let fouten = 0, geslaagd = 0;
+function check(naam, ok, extra = '') {
+  if (ok) { geslaagd++; console.log(`  ok    ${naam}`); } else { fouten++; console.log(`  FOUT  ${naam} ${extra}`); }
+}
+async function vraag(pad, { methode, body, cookie, sleutel, redirect = 'follow' } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (cookie) headers.Cookie = cookie;
+  if (sleutel) headers.Authorization = `Bearer ${sleutel}`;
+  const r = await fetch(BASIS + pad, { method: methode || (body !== undefined ? 'POST' : 'GET'), headers, redirect,
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const tekst = await r.text();
+  let json = null; try { json = JSON.parse(tekst); } catch { /* not json */ }
+  return { status: r.status, json, headers: r.headers };
+}
+const koppel = (body) => vraag('/api/app/koppel', { body });
+function wsOpen(sleutel) {
+  return new Promise((ok) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${poort}/live`, sleutel ? { headers: { Authorization: `Bearer ${sleutel}` } } : {});
+    ws.on('open', () => { ws.close(); ok(true); });
+    ws.on('error', () => ok(false));
+  });
+}
+const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+
+try {
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) break; } catch { /* not up yet */ } await wacht(100); }
+
+  console.log('Inloggen en koppelcode');
+  const login = await fetch(BASIS + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
+  const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+  check('inloggen met wachtwoord geeft sessiecookie', cookie.startsWith('dw_sessie='));
+  check('inlog-opties meldt app: true', (await vraag('/api/inlog-opties')).json.app === true);
+
+  const zonder = await vraag('/api/beheer/koppelcode', { body: {} });
+  check('koppelcode maken zonder inlog geeft 401', zonder.status === 401);
+  const kc = await vraag('/api/beheer/koppelcode', { body: { naam: 'Sanne' }, cookie });
+  check('koppelcode maken met cookie', kc.status === 200 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(kc.json.code), JSON.stringify(kc.json));
+  check('koppelcode verloopt over 10 minuten', Math.abs(kc.json.verloopt - Date.now() - 10 * 60e3) < 5000);
+
+  console.log('Inwisselen');
+  const fout = await koppel({ code: 'AAAA-BBBB', naam: 'Test', platform: 'ios' });
+  check('verkeerde code geeft 401', fout.status === 401 && fout.json.fout === 'Deze code klopt niet of is verlopen.');
+  check('onbekend platform geeft 400', (await koppel({ code: kc.json.code, naam: 'Test', platform: 'nokia' })).status === 400);
+  // Lower case and spaces instead of the dash must work too
+  const goed = await koppel({ code: ` ${kc.json.code.toLowerCase().replace('-', ' ')} `, naam: 'Sanne', platform: 'ios' });
+  check('code inwisselen geeft sleutel', goed.status === 200 && /^dwa_[A-Za-z0-9_-]{43}$/.test(goed.json.sleutel) && goed.json.apparaat.naam === 'Sanne', JSON.stringify(goed.json));
+  const sleutel = goed.json.sleutel;
+  check('dubbel inwisselen geeft 401', (await koppel({ code: kc.json.code, naam: 'Nog een', platform: 'android' })).status === 401);
+
+  console.log('Sleutel gebruiken');
+  const st = await vraag('/api/beheer/status', { sleutel });
+  check('sleutel werkt op /api/beheer/status', st.status === 200 && 'online' in st.json);
+  check('sleutel geweigerd op /api/beheer/vnc (403)', (await vraag('/api/beheer/vnc', { sleutel })).status === 403);
+  check('sleutel geweigerd op POST /api/beheer/update/www (403)', (await vraag('/api/beheer/update/www', { methode: 'POST', sleutel })).status === 403);
+  check('cookie mag /api/beheer/vnc nog steeds', (await vraag('/api/beheer/vnc', { cookie })).status === 200);
+  check('onzin-sleutel geeft 401', (await vraag('/api/beheer/status', { sleutel: 'dwa_onzin' })).status === 401);
+  check('sleutel geeft geen beheerpagina', !(await (await fetch(BASIS + '/', { headers: { Authorization: `Bearer ${sleutel}` } })).text()).includes('Telefoons met de app'));
+
+  const ik = await vraag('/api/app/ik', { sleutel });
+  check('/api/app/ik', ik.status === 200 && ik.json.apparaat.naam === 'Sanne' && ik.json.apparaat.platform === 'ios' &&
+    ik.json.apparaat.door === 'koppelcode' && ik.json.apparaat.push === false && ik.json.apparaat.meldingen.foto === true && !('hash' in ik.json.apparaat), JSON.stringify(ik.json));
+  check('/api/app/ik zonder sleutel geeft 401', (await vraag('/api/app/ik')).status === 401);
+
+  // A second phone (made with the first phone's key), to unpair later
+  const kc2 = await vraag('/api/beheer/koppelcode', { body: {}, sleutel });
+  check('koppelcode maken met app-sleutel', kc2.status === 200);
+  const tweede = await koppel({ code: kc2.json.code, naam: '', platform: 'android' });
+  check('tweede telefoon zonder naam heet "Telefoon"', tweede.status === 200 && tweede.json.apparaat.naam === 'Telefoon');
+
+  const lijst = await vraag('/api/beheer/apparaten', { sleutel });
+  const rauw = JSON.stringify(lijst.json);
+  check('apparatenlijst', lijst.status === 200 && lijst.json.apparaten.length === 2);
+  check('apparatenlijst zonder hash of pushtoken', !rauw.includes('hash') && !rauw.includes(sleutel) && !rauw.includes('PushToken'));
+  check('ikzelf klopt', lijst.json.apparaten.find((a) => a.naam === 'Sanne').ikzelf === true && lijst.json.apparaten.find((a) => a.naam === 'Telefoon').ikzelf === false);
+  const opgeslagen = await (async () => { await wacht(500); return fs.readFileSync(path.join(data, 'staat.json'), 'utf8'); })();
+  check('staat.json bevat de sleutel zelf niet', !opgeslagen.includes(sleutel) && !opgeslagen.includes(tweede.json.sleutel));
+
+  console.log('Pushmeldingen');
+  check('ongeldig pushtoken geeft 400', (await vraag('/api/app/push', { body: { token: 'geen-token' }, sleutel })).status === 400);
+  const pt = await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { batterij: false, onzin: true } }, sleutel });
+  check('pushtoken bewaren', pt.status === 200 && pt.json.meldingen.batterij === false && pt.json.meldingen.foto === true && !('onzin' in pt.json.meldingen), JSON.stringify(pt.json));
+  check('/api/app/ik meldt push: true', (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === true);
+  await vraag('/api/app/push', { body: { token: 'ExpoPushToken[Weg]' }, sleutel: tweede.json.sleutel });
+  // A photo through the family link → push to both phones; Expo says the second one is gone
+  const familie = (await vraag('/api/beheer/fotos', { cookie })).json.familieToken;
+  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(2000)]);
+  const foto = await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Kees' }) });
+  check('foto via familielink', foto.status === 200);
+  for (let i = 0; i < 30 && pushes.length < 2; i++) await wacht(100);
+  const p1 = pushes.find((b) => b.to === 'ExponentPushToken[abc123]');
+  check('pushmelding nieuwe foto', p1 && p1.title === 'Nieuwe foto' && p1.body === 'Kees stuurde een foto' && p1.data.url === '/fotos' &&
+    p1.data.soort === 'foto' && p1.channelId === 'standaard' && p1.priority === 'high' && p1.sound === 'default', JSON.stringify(pushes));
+  await wacht(300);
+  check('DeviceNotRegistered zet push op null', (await vraag('/api/app/ik', { sleutel: tweede.json.sleutel })).json.apparaat.push === false);
+  check('push: null zet meldingen uit', (await vraag('/api/app/push', { body: { token: null }, sleutel })).status === 200 &&
+    (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === false);
+
+  console.log('Live meekijken');
+  check('WebSocket /live met sleutel gaat open', await wsOpen(sleutel));
+  check('WebSocket /live zonder sleutel blijft dicht', !(await wsOpen(null)));
+  check('WebSocket /live met onzin-sleutel blijft dicht', !(await wsOpen('dwa_onzin')));
+
+  console.log('Ontkoppelen en uitloggen');
+  check('ontkoppelen onbekend id geeft 404', (await vraag('/api/beheer/apparaten/weg', { body: { id: 'bestaatniet' }, cookie })).status === 404);
+  check('ontkoppelen tweede telefoon', (await vraag('/api/beheer/apparaten/weg', { body: { id: tweede.json.apparaat.id }, cookie })).status === 200);
+  check('ontkoppelde sleutel geeft 401', (await vraag('/api/beheer/status', { sleutel: tweede.json.sleutel })).status === 401);
+  check('uitloggen', (await vraag('/api/app/uitloggen', { body: {}, sleutel })).json?.ok === true);
+  check('na uitloggen geeft sleutel 401', (await vraag('/api/app/ik', { sleutel })).status === 401);
+  check('na uitloggen geen WebSocket meer', !(await wsOpen(sleutel)));
+
+  console.log('Google voor de app');
+  const uitdaging = 'a'.repeat(43);
+  const g1 = await vraag(`/auth/google?doel=app&terug=${encodeURIComponent('https://kwaad.nl/')}&uitdaging=${uitdaging}`, { redirect: 'manual' });
+  check('terug-adres buiten dagwijzer:// geeft 400', g1.status === 400);
+  const g2 = await vraag(`/auth/google?doel=app&terug=${encodeURIComponent('exp://192.168.1.2:8081/--/koppel')}&uitdaging=${uitdaging}`, { redirect: 'manual' });
+  check('exp:// zonder APP_DEV geeft 400', g2.status === 400);
+  const g3 = await vraag(`/auth/google?doel=app&terug=${encodeURIComponent('dagwijzer://koppel')}&uitdaging=kort`, { redirect: 'manual' });
+  check('ongeldige uitdaging geeft 400', g3.status === 400);
+  const g4 = await vraag(`/auth/google?doel=app&terug=${encodeURIComponent('dagwijzer://koppel')}&uitdaging=${uitdaging}`, { redirect: 'manual' });
+  check('dagwijzer:// gaat door naar Google', g4.status === 303 && (g4.headers.get('location') || '').startsWith('https://accounts.google.com/') &&
+    /dw_state=[^;]+\.app/.test(g4.headers.get('set-cookie') || ''));
+  // Back from Google without a code (for example cancelled): the app gets fout=google on its own address
+  const state = /dw_state=([^.;]+)\.app/.exec(g4.headers.get('set-cookie'))[1];
+  const g5 = await fetch(`${BASIS}/auth/google/terug?state=${state}&error=access_denied`, { redirect: 'manual', headers: { Cookie: `dw_state=${state}.app` } });
+  check('afgebroken Google gaat terug naar de app met fout=google', g5.status === 303 && g5.headers.get('location') === 'dagwijzer://koppel?fout=google', g5.headers.get('location'));
+  check('onbekende wisselcode geeft 401', (await koppel({ google: 'onzin', verifier: 'x'.repeat(43), naam: 'X', platform: 'ios' })).status === 401);
+
+  console.log('Rem op pogingen');
+  let laatste = null;
+  for (let i = 0; i < 6; i++) laatste = await koppel({ code: 'ZZZZ-ZZZZ', naam: 'X', platform: 'web' });
+  check('na 5 foute pogingen 429', laatste.status === 429 && laatste.json.fout === 'Te veel pogingen. Probeer het over 10 minuten opnieuw.');
+
+  console.log('Bestaand gedrag');
+  check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);
+  check('fotolijst-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: '{}' })).status === 200);
+  check('beheerpagina met cookie', (await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text()).includes('Telefoons met de app'));
+  check('WebSocket /live met cookie', await new Promise((ok) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${poort}/live`, { headers: { Cookie: cookie } });
+    ws.on('open', () => { ws.close(); ok(true); }); ws.on('error', () => ok(false));
+  }));
+} catch (e) {
+  fouten++;
+  console.error('Test brak af:', e);
+} finally {
+  hub.kill();
+  expo.close();
+  await wacht(200);
+  fs.rmSync(data, { recursive: true, force: true });
+}
+
+console.log(`\n${geslaagd} geslaagd, ${fouten} fout`);
+if (fouten) { console.log('\nUitvoer van de hub:\n' + uitvoer); process.exit(1); }
+process.exit(0);

@@ -82,6 +82,12 @@
   .uploadknop:focus-within { outline: 3px solid #F2B84B; outline-offset: 2px; }
   .familie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .familie input { flex: 1; min-width: 220px; font-size: 13px; }
+  /* Phones with the app */
+  .koppelcode { margin-top: 12px; padding: 16px; border-radius: 12px; background: #F7F4EE; text-align: center; }
+  .koppelcode .code { display: block; font-size: 36px; font-weight: 700; letter-spacing: 4px; font-variant-numeric: tabular-nums; color: #124F8C; }
+  #telLijst li { align-items: center; justify-content: space-between; }
+  #telLijst li span { flex: 1; }
+  #telLijst .weg { background: #FBE3DC; color: #7E240A; min-height: 44px; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
 </style>
 </head>
@@ -215,6 +221,19 @@
         <button class="zacht" id="update">Nu zoeken naar update</button>
       </div>
       <p class="klein" id="updateInfo" style="margin-top:8px"></p>
+    </section>
+
+    <section class="kaart">
+      <h2>Telefoons met de app <span class="klein" id="telInfo"></span></h2>
+      <p class="klein">Met de Dagwijzer-app op je telefoon doe je hetzelfde als hier. Maak een koppelcode en typ die over in de app. De code werkt 10 minuten en maar één keer.</p>
+      <label for="telNaam">Voor wie <span class="klein">(mag leeg)</span></label>
+      <input id="telNaam" maxlength="40" placeholder="bijv. Sanne">
+      <div class="knoppen"><button id="telCode">Koppelcode maken</button></div>
+      <div class="koppelcode" id="telCodeVak" hidden>
+        <span class="code" id="telCodeTekst" aria-live="polite"></span>
+        <span class="klein" id="telCodeTijd"></span>
+      </div>
+      <ul id="telLijst" style="margin-top:12px"></ul>
     </section>
 
     <section class="kaart">
@@ -628,6 +647,42 @@
       ${l.helder != null ? `<span class="pil">Helderheid ${l.helder}%</span>` : ''}`;
     $('batInfo').textContent = `${pts.length} metingen`;
   }
+
+  // ── Telefoons met de app ──
+  const PLATFORM = { ios: 'iPhone', android: 'Android', web: 'browser' };
+  async function telefoons() {
+    const { apparaten = [] } = await api('/api/beheer/apparaten');
+    $('telInfo').textContent = apparaten.length ? `${apparaten.length} gekoppeld` : '';
+    if (!apparaten.length) { $('telLijst').innerHTML = '<li class="klein">Nog geen telefoons gekoppeld</li>'; return; }
+    $('telLijst').replaceChildren(...apparaten.map((a) => {
+      const li = document.createElement('li');
+      const hoe = a.door && a.door.startsWith('google:') ? `met Google (${escape(a.door.slice(7))})` : 'met een koppelcode';
+      li.innerHTML = `<span><b style="min-width:0">${escape(a.naam)}</b> <span class="klein">${PLATFORM[a.platform] || escape(a.platform)}${a.push ? ', meldingen aan' : ''}</span>
+        <span class="klein" style="display:block">Gekoppeld ${hoe}, laatst gezien ${geleden(a.laatst)}</span></span>
+        <button class="weg">Ontkoppelen</button>`;
+      li.querySelector('.weg').onclick = async () => {
+        if (!confirm(`${a.naam} ontkoppelen? De app op die telefoon werkt dan niet meer tot je opnieuw koppelt.`)) return;
+        await api('/api/beheer/apparaten/weg', { id: a.id });
+        telefoons();
+      };
+      return li;
+    }));
+  }
+  let telKlok = null;
+  $('telCode').onclick = async () => {
+    const j = await api('/api/beheer/koppelcode', { naam: $('telNaam').value.trim() });
+    if (!j.code) return;
+    $('telCodeTekst').textContent = j.code; $('telCodeVak').hidden = false;
+    clearInterval(telKlok);
+    const tel = () => {
+      const s = Math.round((j.verloopt - Date.now()) / 1000);
+      if (s <= 0) { clearInterval(telKlok); $('telCodeVak').hidden = true; telefoons(); return; }
+      $('telCodeTijd').textContent = `Nog ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} geldig`;
+    };
+    tel(); telKlok = setInterval(tel, 1000);
+  };
+  telefoons();
+  setInterval(telefoons, 30000);
 
   ververs(); agenda(); batterij();
   setInterval(batterij, 2 * 60000);

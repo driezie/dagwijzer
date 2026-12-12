@@ -39,6 +39,10 @@ const CFG = {
   googleId: process.env.GOOGLE_CLIENT_ID || '',
   googleGeheim: process.env.GOOGLE_CLIENT_SECRET || '',
   toegestaan: (process.env.TOEGESTANE_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  // App for family phones: push via Expo; APP_DEV=aan also allows exp:// (Expo Go) as the Google return address
+  expoToken: process.env.EXPO_ACCESS_TOKEN || '',
+  expoPushUrl: process.env.EXPO_PUSH_URL || 'https://exp.host/--/api/v2/push/send',  // only changed by the tests
+  appDev: (process.env.APP_DEV || '').toLowerCase() === 'aan',
 };
 const GOOGLE_AAN = !!(CFG.googleId && CFG.googleGeheim && CFG.publiekeUrl);
 
@@ -117,12 +121,65 @@ function sessieGeldig(req) {
 
 // Eenvoudige rem op inlogpogingen: max. 5 per 10 minuten per IP
 const pogingen = new Map();
-function teVeelPogingen(ip) {
-  const nu = Date.now(), p = pogingen.get(ip) || { n: 0, sinds: nu };
+const koppelPogingen = new Map();  // same brake for pairing a phone, counted apart from the password login
+function teVeelPogingen(ip, teller = pogingen) {
+  const nu = Date.now(), p = teller.get(ip) || { n: 0, sinds: nu };
   if (nu - p.sinds > 10 * 60e3) { p.n = 0; p.sinds = nu; }
-  p.n += 1; pogingen.set(ip, p);
+  p.n += 1; teller.set(ip, p);
   return p.n > 5;
 }
+
+// ── App on family phones: one key per phone ("dwa_..."), the hub keeps only its sha256 ──
+if (!Array.isArray(staat.apparaten)) staat.apparaten = [];
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+let apparatenBewaard = 0;
+function appApparaat(req) {
+  const sleutel = bearer(req);
+  if (!sleutel.startsWith('dwa_')) return null;
+  const h = sha256(sleutel);
+  const a = staat.apparaten.find((x) => gelijk(x.hash, h));
+  if (!a) return null;
+  a.laatst = Date.now();
+  if (a.laatst - apparatenBewaard > 60e3) { apparatenBewaard = a.laatst; bewaar(); }  // write at most once a minute
+  return a;
+}
+function nieuwApparaat(naam, platform, door) {
+  const sleutel = 'dwa_' + crypto.randomBytes(32).toString('base64url');
+  const a = { id: crypto.randomBytes(8).toString('hex'), naam, platform, hash: sha256(sleutel), gemaakt: Date.now(), laatst: Date.now(), door,
+    push: null, meldingen: { antwoord: true, storing: true, batterij: true, foto: true } };
+  staat.apparaten.push(a);
+  bewaar();
+  log(`Telefoon gekoppeld: ${naam} (${platform})`);
+  return { sleutel, apparaat: { id: a.id, naam: a.naam } };
+}
+// Pairing codes: 8 characters without look-alikes (0/O, 1/I/L), 10 minutes, once. Kept in memory as a hash.
+const CODE_TEKENS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const normaliseerCode = (c) => String(c || '').toUpperCase().replace(/[\s-]/g, '');
+let koppelcodes = [];  // { hash, verloopt }
+function maakKoppelcode() {
+  const nu = Date.now();
+  koppelcodes = koppelcodes.filter((k) => k.verloopt > nu);
+  while (koppelcodes.length >= 5) koppelcodes.shift();  // at most 5 open; the oldest goes
+  const code = Array.from({ length: 8 }, () => CODE_TEKENS[crypto.randomInt(CODE_TEKENS.length)]).join('');
+  const k = { hash: sha256(code), verloopt: nu + 10 * 60e3 };
+  koppelcodes.push(k);
+  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, verloopt: k.verloopt };
+}
+function gebruikKoppelcode(invoer) {
+  const h = sha256(normaliseerCode(invoer));
+  const k = koppelcodes.find((x) => gelijk(x.hash, h) && x.verloopt > Date.now());
+  if (k) koppelcodes = koppelcodes.filter((x) => x !== k);
+  return !!k;
+}
+// Google for the app (PKCE): the state remembers where to return to; after Google a 2-minute exchange code
+const appStates = new Map();  // state → { terug, uitdaging, verloopt }
+const wisselcodes = new Map(); // sha256(code) → { email, uitdaging, verloopt }
+const ruimOp = (m) => { const nu = Date.now(); for (const [k, v] of m) if (v.verloopt < nu) m.delete(k); };
+const appTerugMag = (t) => t.startsWith('dagwijzer://') || (CFG.appDev && t.startsWith('exp://'));
+const metVraag = (adres, q) => `${adres}${adres.includes('?') ? '&' : '?'}${new URLSearchParams(q)}`;
+const PLATFORMS = new Set(['ios', 'android', 'web']);
+const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, meldingen: a.meldingen, push: !!a.push });
 
 // ── E-mail via Resend ─────────────────────────────────────────────────
 async function mail(onderwerp, tekst) {
@@ -141,6 +198,29 @@ function storingsmail(onderwerp, tekst) {
   if (!CFG.storingsmails) { log(`(storingsmails uit) ${onderwerp}`); return; }
   return mail(onderwerp, tekst);
 }
+// ── Push to the family phones (Expo), next to the mails. soort: antwoord, storing, batterij or foto ──
+async function push(soort, title, body, url = '/') {
+  const doel = staat.apparaten.filter((a) => a.push && (!a.meldingen || a.meldingen[soort] !== false));
+  for (let i = 0; i < doel.length; i += 100) {
+    const deel = doel.slice(i, i + 100);
+    try {
+      const r = await fetch(CFG.expoPushUrl, {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(CFG.expoToken ? { Authorization: `Bearer ${CFG.expoToken}` } : {}) },
+        body: JSON.stringify(deel.map((a) => ({ to: a.push, title, body, data: { url, soort }, sound: 'default', priority: 'high', channelId: 'standaard' }))),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { log(`Pushmelding mislukt (${r.status}): ${title}`); continue; }
+      (Array.isArray(j.data) ? j.data : []).forEach((t, n) => {
+        if (t && t.status === 'error' && t.details && t.details.error === 'DeviceNotRegistered' && deel[n]) {
+          deel[n].push = null; bewaar();
+          log(`Pushmelding: ${deel[n].naam} krijgt geen meldingen meer (app weg of meldingen uit)`);
+        }
+      });
+      log(`Pushmelding verstuurd: ${title} (${deel.length} telefoon${deel.length === 1 ? '' : 's'})`);
+    } catch (e) { log(`Pushmelding mislukt: ${e.message}`); }
+  }
+}
 const klok = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: CFG.tijdzone, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
 // ── Waakhond: is de tablet nog in leven? ───────────────────────────────
@@ -155,6 +235,16 @@ setInterval(() => {
       `Mogelijke oorzaken: wifi of internet weg, stekker eruit en batterij leeg, of de tablet staat uit.\n` +
       `Dagwijzer blijft op de tablet zelf gewoon werken met de laatst bekende gegevens.\n\n` +
       `Laatst bekende batterij: ${staat.tablet.batterij ?? '?'}%${staat.tablet.laadt ? ' (aan het laden)' : ''}.`);
+    push('storing', 'Tablet offline', `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld. Laatste batterij: ${staat.tablet.batterij ?? '?'}%.`);
+  }
+}, 60e3);
+// The photo frame: push only (no mail) when it has been silent longer than OFFLINE_MINUTEN, and when it is back
+setInterval(() => {
+  if (!staat.lijst || !staat.lijst.laatst || staat.lijst.offlineGemeld) return;
+  if (Date.now() - staat.lijst.laatst > CFG.offlineMinuten * 60e3) {
+    staat.lijst.offlineGemeld = true; bewaar();
+    log('Fotolijst offline');
+    push('storing', 'Fotolijst offline', `Sinds ${klok(staat.lijst.laatst)} geen contact.`);
   }
 }, 60e3);
 
@@ -264,6 +354,7 @@ function bewaarFoto(body, door) {
   staat.fotos.unshift(foto);
   bewaar();
   log(`Foto ontvangen${foto.van ? ` van ${foto.van}` : ''}${door === 'familie' ? ' (familielink)' : ''}`);
+  if (door === 'familie') push('foto', 'Nieuwe foto', foto.van ? `${foto.van} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   return foto;
 }
 function stuurFoto(res, id) {
@@ -393,7 +484,14 @@ net.createServer((sock) => {
 const live = { kijkers: new Set(), wachters: new Set(), invoer: [], beeld: null, beeldTijd: 0, beelden: 0 };
 if (!staat.lijst) staat.lijst = { laatst: 0 };
 if (!Array.isArray(staat.lijstOpdrachten)) staat.lijstOpdrachten = [];
-const lijstGezien = () => { staat.lijst.laatst = Date.now(); };
+function lijstGezien() {
+  staat.lijst.laatst = Date.now();
+  if (staat.lijst.offlineGemeld) {
+    staat.lijst.offlineGemeld = false; bewaar();
+    log('Fotolijst weer online');
+    push('storing', 'Fotolijst weer online', `De fotolijst heeft weer contact sinds ${klok(Date.now())}.`);
+  }
+}
 function lijstWacht(res) {
   lijstGezien();
   if (live.kijkers.size) return stuur(res, 200, { live: true });
@@ -515,7 +613,8 @@ const server = http.createServer(async (req, res) => {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') {
           // Status for the admin page (online, version), and the few commands the frame accepts
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
-          staat.lijst = { ...staat.lijst, laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
+          staat.lijst = { ...staat.lijst, versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
+          lijstGezien();
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
           return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
@@ -557,16 +656,19 @@ const server = http.createServer(async (req, res) => {
           mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
             `Oma tikte om ${klok(staat.antwoord.tijd)} op "${staat.antwoord.tekst}"` +
             (lb ? `\n\nOp het bericht van ${lb.van}: "${lb.tekst}"` : '') + '\n');
+          push('antwoord', 'Oma antwoordde', `"${staat.antwoord.tekst}"${lb ? ` op: ${String(lb.tekst || '').slice(0, 60)}` : ''}`);
         }
         if (wasOffline) {
           staat.offlineGemeld = false;
           log('Tablet weer online');
           storingsmail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
+          push('storing', 'Tablet weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
         }
         if (typeof info.batterij === 'number') {
           if (info.batterij <= 15 && !info.laadt && !staat.batterijGemeld) {
             staat.batterijGemeld = true;
             storingsmail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
+            push('batterij', 'Batterij bijna leeg', `De tablet staat op ${info.batterij}% en laadt niet.`);
           }
           if (info.laadt || info.batterij > 30) staat.batterijGemeld = false;
         }
@@ -625,13 +727,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/privacy' || p === '/privacy.html') return statisch(res, PUBLIEK, 'privacy.html');
 
     // Welke manieren van inloggen zijn er (voor de inlogpagina)
-    if (p === '/api/inlog-opties') return stuur(res, 200, { google: GOOGLE_AAN, wachtwoord: !!CFG.wachtwoord });
+    if (p === '/api/inlog-opties') return stuur(res, 200, { google: GOOGLE_AAN, wachtwoord: !!CFG.wachtwoord, app: true });
 
-    // Inloggen met Google, of Google Agenda koppelen: eerst naar Google…
+    // Inloggen met Google, Google Agenda koppelen, of een telefoon koppelen (doel=app): eerst naar Google…
     if (p === '/auth/google' && GOOGLE_AAN) {
-      const doel = url.searchParams.get('doel') === 'agenda' ? 'agenda' : 'login';
+      const doel = ['agenda', 'app'].includes(url.searchParams.get('doel')) ? url.searchParams.get('doel') : 'login';
       if (doel === 'agenda' && !sessieGeldig(req)) { res.writeHead(303, { Location: '/' }); return res.end(); }
       const state = crypto.randomBytes(18).toString('base64url');
+      if (doel === 'app') {
+        const terug = url.searchParams.get('terug') || '', uitdaging = url.searchParams.get('uitdaging') || '';
+        if (!appTerugMag(terug) || !/^[A-Za-z0-9_-]{43}$/.test(uitdaging)) return stuur(res, 400, { fout: 'ongeldig terugadres of uitdaging' });
+        ruimOp(appStates);
+        appStates.set(state, { terug, uitdaging, verloopt: Date.now() + 10 * 60e3 });
+      }
       const scope = doel === 'agenda' ? 'openid email https://www.googleapis.com/auth/calendar.readonly' : 'openid email';
       const q = new URLSearchParams({
         client_id: CFG.googleId, redirect_uri: `${CFG.publiekeUrl}/auth/google/terug`, response_type: 'code', scope, state,
@@ -644,8 +752,13 @@ const server = http.createServer(async (req, res) => {
     }
     // …en weer terug van Google
     if (p === '/auth/google/terug' && GOOGLE_AAN) {
-      const m = /(?:^|;\s*)dw_state=([^.;]+)\.(login|agenda)/.exec(req.headers.cookie || '');
-      if (!m || !gelijk(m[1], url.searchParams.get('state') || '') || !url.searchParams.get('code')) {
+      const m = /(?:^|;\s*)dw_state=([^.;]+)\.(login|agenda|app)/.exec(req.headers.cookie || '');
+      // For the app, every outcome goes back to the app's own address
+      const app = m && m[2] === 'app' ? appStates.get(m[1]) : null;
+      if (app) appStates.delete(m[1]);
+      const naarApp = app && app.verloopt > Date.now() ? (q) => { res.writeHead(303, { Location: metVraag(app.terug, q), 'Set-Cookie': 'dw_state=; Path=/auth; Max-Age=0' }); return res.end(); } : null;
+      if (!m || !gelijk(m[1], url.searchParams.get('state') || '') || !url.searchParams.get('code') || (m[2] === 'app' && !naarApp)) {
+        if (naarApp) return naarApp({ fout: 'google' });
         res.writeHead(303, { Location: '/?fout=google' }); return res.end();
       }
       const doel = m[2];
@@ -655,6 +768,16 @@ const server = http.createServer(async (req, res) => {
         const email = String(wie.email || '').toLowerCase();
         const veilig = CFG.publiekeUrl.startsWith('https') ? '; Secure' : '';
         const wisState = `dw_state=; Path=/auth; Max-Age=0`;
+        if (doel === 'app') {
+          if (!wie.email_verified || !CFG.toegestaan.includes(email)) {
+            log(`Telefoon koppelen met Google geweigerd voor ${email || 'onbekend'}`);
+            return naarApp({ fout: 'geen-toegang' });
+          }
+          ruimOp(wisselcodes);
+          const code = crypto.randomBytes(24).toString('base64url');
+          wisselcodes.set(sha256(code), { email, uitdaging: app.uitdaging, verloopt: Date.now() + 2 * 60e3 });
+          return naarApp({ code });
+        }
         if (doel === 'login') {
           if (!wie.email_verified || !CFG.toegestaan.includes(email)) {
             log(`Google-inlog geweigerd voor ${email || 'onbekend'}`);
@@ -673,17 +796,66 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/?agenda=gekoppeld', 'Set-Cookie': wisState }); return res.end();
       } catch (e) {
         log(`Google mislukt: ${e.message}`);
+        if (naarApp) return naarApp({ fout: 'google' });
         res.writeHead(303, { Location: '/?fout=google' }); return res.end();
       }
     }
 
     if (p === '/uitloggen') { res.writeHead(303, { Location: '/', 'Set-Cookie': 'dw_sessie=; Path=/; Max-Age=0' }); return res.end(); }
 
+    // ── App on a family phone ──
+    // Pairing (not logged in): with a pairing code, or with the exchange code from Google plus the PKCE verifier
+    if (p === '/api/app/koppel' && req.method === 'POST') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      let invoer = {};
+      try { invoer = JSON.parse((await leesBody(req, 4000)).toString() || '{}'); } catch { return stuur(res, 400, { fout: 'ongeldig verzoek' }); }
+      const platform = String(invoer.platform || '');
+      if (!PLATFORMS.has(platform)) return stuur(res, 400, { fout: 'onbekend platform' });
+      if (teVeelPogingen(ip, koppelPogingen)) return stuur(res, 429, { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' });
+      let door = null;
+      if (invoer.google) {
+        const w = wisselcodes.get(sha256(invoer.google));
+        wisselcodes.delete(sha256(invoer.google));  // once, also when the verifier is wrong
+        const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
+        if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
+      } else if (gebruikKoppelcode(invoer.code)) door = 'koppelcode';
+      if (!door) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze code klopt niet of is verlopen.' }); }
+      koppelPogingen.delete(ip);
+      const naam = tekstVeld(invoer.naam, 40) || (door.startsWith('google:') ? door.slice(7).split('@')[0] : 'Telefoon');
+      return stuur(res, 200, nieuwApparaat(naam, platform, door));
+    }
+    // The app's key (Bearer dwa_...): its own routes, and the admin API except the VNC password and publishing updates
+    const apparaat = appApparaat(req);
+    if (p.startsWith('/api/app/')) {
+      if (!apparaat) return stuur(res, 401, { fout: 'niet ingelogd' });
+      if (p === '/api/app/ik' && req.method === 'GET') return stuur(res, 200, { apparaat: apparaatVoorApp(apparaat) });
+      if (p === '/api/app/uitloggen' && req.method === 'POST') {
+        staat.apparaten = staat.apparaten.filter((a) => a !== apparaat);
+        bewaar(); log(`Telefoon uitgelogd: ${apparaat.naam}`);
+        return stuur(res, 200, { ok: true });
+      }
+      if (p === '/api/app/push' && req.method === 'POST') {
+        const { token, meldingen } = JSON.parse((await leesBody(req, 4000)).toString() || '{}');
+        if (token !== null && !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/.test(String(token))) return stuur(res, 400, { fout: 'ongeldig pushtoken' });
+        apparaat.push = token;
+        if (meldingen && typeof meldingen === 'object') {
+          for (const s of ['antwoord', 'storing', 'batterij', 'foto']) if (typeof meldingen[s] === 'boolean') apparaat.meldingen[s] = meldingen[s];
+        }
+        bewaar();
+        return stuur(res, 200, { ok: true, meldingen: apparaat.meldingen });
+      }
+      return stuur(res, 404, { fout: 'onbekend' });
+    }
+    const appMag = !!apparaat && p.startsWith('/api/beheer/');
+    if (appMag && (p === '/api/beheer/vnc' || (req.method === 'POST' && p.startsWith('/api/beheer/update/')))) {
+      return stuur(res, 403, { fout: 'Dit kan niet vanuit de app.' });
+    }
+
     const publiceert = CFG.updateToken.length >= 24 &&
       gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.updateToken) &&
       (p.startsWith('/api/beheer/update') || p === '/api/beheer/status' || p === '/api/beheer/batterij' ||
        (p === '/api/beheer/fotos' && req.method === 'POST'));  // add photos (e.g. test photos), never read or remove
-    if (!sessieGeldig(req) && !publiceert) {
+    if (!sessieGeldig(req) && !publiceert && !appMag) {
       if (p.startsWith('/api/')) return stuur(res, 401, { fout: 'niet ingelogd' });
       return statisch(res, PUBLIEK, 'login.html');
     }
@@ -708,6 +880,25 @@ const server = http.createServer(async (req, res) => {
         antwoord: staat.antwoord || null,
         log: staat.log.slice(0, 30),
       });
+    }
+    // Phones with the app: pairing codes, list, unpair
+    if (p === '/api/beheer/koppelcode' && req.method === 'POST') {
+      const { naam } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      const voor = tekstVeld(naam, 40);
+      log(`Koppelcode gemaakt${voor ? ` voor ${voor}` : ''}`);
+      return stuur(res, 200, maakKoppelcode());
+    }
+    if (p === '/api/beheer/apparaten' && req.method === 'GET') {
+      return stuur(res, 200, { apparaten: staat.apparaten.map((a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt,
+        laatst: a.laatst, door: a.door, push: !!a.push, ikzelf: a === apparaat })) });
+    }
+    if (p === '/api/beheer/apparaten/weg' && req.method === 'POST') {
+      const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      const a = staat.apparaten.find((x) => x.id === id);
+      if (!a) return stuur(res, 404, { fout: 'onbekende telefoon' });
+      staat.apparaten = staat.apparaten.filter((x) => x !== a);
+      bewaar(); log(`Telefoon ontkoppeld: ${a.naam}`);
+      return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/opdracht' && req.method === 'POST') {
       const { type, waarde } = JSON.parse((await leesBody(req, 20000)).toString());
@@ -804,8 +995,10 @@ const server = http.createServer(async (req, res) => {
 
 server.on('upgrade', (req, sock, head) => {
   const pad = new URL(req.url, 'http://x').pathname;
-  if (pad === '/live' && !sessieGeldig(req)) log('Fotolijst live: verbinding geweigerd (niet ingelogd)');
-  if (!sessieGeldig(req) || (pad !== '/vnc' && pad !== '/live')) { sock.destroy(); return; }
+  // Live viewing of the photo frame also takes the app's key (Authorization: Bearer dwa_...); remote control of the tablet does not
+  const mag = sessieGeldig(req) || (pad === '/live' && !!appApparaat(req));
+  if (pad === '/live' && !mag) log('Fotolijst live: verbinding geweigerd (niet ingelogd)');
+  if (!mag || (pad !== '/vnc' && pad !== '/live')) { sock.destroy(); return; }
   const doel = pad === '/live' ? liveWss : wss;
   doel.handleUpgrade(req, sock, head, (ws) => doel.emit('connection', ws, req));
 });

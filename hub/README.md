@@ -10,12 +10,17 @@ Kleine server (Node, draait op Coolify) tussen de tablet en jou:
 - **Updates zonder USB**: `kiosk/publiceer.py` zet een nieuwe `www.zip` of `kiosk.apk` klaar, en de tablet haalt die op.
 - **Fotolijst**: met `LIJST_TOKEN` haalt de Frameo-lijst zijn eigen updates op (kanaal `lijst`, map `updates/lijst`). Die sleutel mag verder niets: geen opdrachten, berichten of antwoorden van oma.
 
+- **App voor familie** (iOS en Android, contract in `app/docs/API.md`): elke telefoon krijgt een eigen sleutel (`dwa_...`), de hub bewaart alleen de sha256 ervan. Koppelen met een koppelcode (beheerpagina, kaart "Telefoons met de app", 10 minuten, eenmalig) of met Google (`/auth/google?doel=app`, PKCE). De sleutel mag alles onder `/api/beheer/*` behalve het VNC-wachtwoord en updates klaarzetten, en live meekijken via `/live`. Elke telefoon is op de beheerpagina te ontkoppelen.
+- **Pushmeldingen** via Expo, naast de mails: antwoord van oma, tablet offline en weer online, batterij bijna leeg, nieuwe foto via de familielink, en (alleen push) fotolijst offline en weer online. Per telefoon aan en uit te zetten in de app.
+
 ## Instellingen (omgevingsvariabelen in Coolify)
 
 Zie `.env.voorbeeld`. Verplicht: `TABLET_TOKEN` (zelfde als in de kiosk-app) en `BEHEER_WACHTWOORD`.
 Voor de agenda: `AGENDA_ICAL_URL`. Voor e-mail: `RESEND_API_KEY` en `MELDING_AAN`. Met `STORINGSMAILS=uit` komen er geen mails meer over offline, weer online en batterij; een antwoord van oma wordt nog wel gemaild.
 
-Gegevens staan in `/data` (volume): toestand, screenshot en updates.
+Voor de app: optioneel `EXPO_ACCESS_TOKEN` (pushmeldingen werken ook zonder). `APP_DEV=aan` staat Google-koppelen vanuit Expo Go toe (terugadres `exp://`); laat dit live uit.
+
+Gegevens staan in `/data` (volume): toestand (ook de gekoppelde telefoons), screenshot en updates.
 
 ## Poorten
 
@@ -27,4 +32,10 @@ Gegevens staan in `/data` (volume): toestand, screenshot en updates.
 ```bash
 cd hub && npm install
 TABLET_TOKEN=test-token-1234567890 BEHEER_WACHTWOORD=testwachtwoord node server.js
+```
+
+Test van de app-API (start zelf een hub met testwaarden in een tijdelijke map, en een nep-Expo voor push):
+
+```bash
+node hub/test/app-api.mjs
 ```
