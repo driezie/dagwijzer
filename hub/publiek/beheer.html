@@ -33,8 +33,6 @@
   textarea { min-height: 64px; resize: vertical; }
   ul { list-style: none; } li { padding: 7px 0; border-bottom: 1px solid #EFEAE0; font-size: 14px; display: flex; gap: 10px; }
   li:last-child { border: 0; } li b { min-width: 92px; font-variant-numeric: tabular-nums; }
-  .batgrafiek { width: 100%; height: 180px; display: block; }
-  .batcijfers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   /* Kleurthema: een klein voorbeeld van elk thema (linkerbalk, lijst en de regel van nu) */
   .themas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   .thema { background: #fff; color: #1E1B16; padding: 8px; border-radius: 14px; border: 2px solid #E2DBCF; text-align: left; font-weight: 600; }
@@ -128,7 +126,7 @@
     </section>
 
     <section class="kaart">
-      <h2>Tablet van oma: wat staat er op het scherm <span class="klein" id="shotTijd"></span></h2>
+      <h2>Scherm van oma: wat staat er nu op <span class="klein" id="shotTijd"></span></h2>
       <div class="scherm" id="schermVak">Nog geen screenshot</div>
       <div id="vnc"></div>
       <div class="knoppen">
@@ -139,7 +137,7 @@
       </div>
       <div class="melding" id="liveMelding"></div>
       <p class="klein" id="vncStatus"></p>
-      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op de tablet)</button></div>
+      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op het scherm)</button></div>
     </section>
 
     <section class="kaart">
@@ -165,15 +163,15 @@
         <option value="marimba">Marimba (vier heldere tikjes)</option>
         <option value="hard">Hard (zo luid als kan, iets lager)</option>
       </select>
-      <div class="knoppen"><button class="zacht" id="geluidTest">▶ Laat horen op de tablet</button><button id="geluidKies">Dit geluid gebruiken</button></div>
+      <div class="knoppen"><button class="zacht" id="geluidTest">▶ Laat horen op het scherm</button><button id="geluidKies">Dit geluid gebruiken</button></div>
       <label for="helder">Helderheid <span class="klein" id="helderWaarde">100%</span></label>
       <input id="helder" type="range" min="10" max="100" step="5" value="100">
       <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
     </section>
 
     <section class="kaart" style="grid-column: 1 / -1">
-      <h2>Kleurthema van de tablet <span class="klein" id="themaInfo"></span></h2>
-      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. De tablet past het meteen toe.</p>
+      <h2>Kleurthema van het scherm <span class="klein" id="themaInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. Het scherm past het meteen toe.</p>
       <div class="themas" id="themas"></div>
     </section>
 
@@ -195,7 +193,7 @@
 
     <section class="kaart" style="grid-column: 1 / -1">
       <h2>Dagritme <span class="klein" id="ritmeInfo"></span></h2>
-      <p class="klein" style="margin-bottom:12px">De vaste momenten van de dag, naast de afspraken uit Google Agenda. Geldt voor de tablet en de fotolijst. Kies je geen dag, dan geldt het moment elke dag.</p>
+      <p class="klein" style="margin-bottom:12px">De vaste momenten van de dag, naast de afspraken uit Google Agenda. Geldt voor het scherm en de fotolijst. Kies je geen dag, dan geldt het moment elke dag.</p>
       <div class="ritme-tijden">
         <div><label for="opstaan">Opstaan (ochtend begint)</label><select id="opstaan"></select></div>
         <div><label for="slapen">Slapen (nacht begint)</label><select id="slapen"></select></div>
@@ -219,7 +217,7 @@
 
     <section class="kaart">
       <h2>Onderhoud</h2>
-      <p class="klein">De tablet zit op slot: oma kan er niets anders mee dan Dagwijzer. Wil jij er even bij (bv. wifi instellen)?</p>
+      <p class="klein">Het scherm zit op slot: oma kan er niets anders mee dan Dagwijzer. Wil jij er even bij (bv. wifi instellen)?</p>
       <div class="knoppen">
         <button class="zacht" id="onderhoud">Vergrendeling 10 minuten open</button>
         <button class="zacht" id="opheffen">Vergrendeling definitief opheffen…</button>
@@ -265,12 +263,6 @@
     </section>
   </div>
 
-  <section class="kaart" style="margin-top:18px">
-    <h2>Batterij (afgelopen 2 dagen) <span class="klein" id="batInfo"></span></h2>
-    <svg class="batgrafiek" id="batGrafiek" viewBox="0 0 1000 180" preserveAspectRatio="none"></svg>
-    <div class="batcijfers" id="batCijfers"></div>
-    <p class="klein" style="margin-top:8px">Groene vlakken = aan de lader. Een dalende lijn in een groen vlak betekent: de lader is te zwak voor wat de tablet verbruikt.</p>
-  </section>
 </div>
 
 <script type="module">
@@ -476,7 +468,7 @@
     }));
     const j = await api('/api/beheer/ritme', { ritme, dagdelen: { ochtend: Number($('opstaan').value), nacht: Number($('slapen').value) } });
     if (j.fout) return ritmeMelding(`Niet opgeslagen: ${j.fout}`, true);
-    ritmeMelding('Opgeslagen. De tablet neemt het meteen over, de fotolijst binnen 5 minuten.');
+    ritmeMelding('Opgeslagen. Het scherm neemt het meteen over, de fotolijst binnen 5 minuten.');
     laadRitme();
   };
   $('ritmeStandaard').onclick = async () => {
@@ -512,7 +504,7 @@
   let themaNu = null;
   function toonThema(actief = themaNu) {
     themaNu = actief;
-    if (themaGevraagd && themaGevraagd === actief) themaGevraagd = null;  // de tablet heeft het overgenomen
+    if (themaGevraagd && themaGevraagd === actief) themaGevraagd = null;  // het scherm heeft het overgenomen
     document.querySelectorAll('[data-thema]').forEach((k) => {
       k.setAttribute('aria-pressed', String(k.dataset.thema === (themaGevraagd || actief)));
       k.classList.toggle('wacht', k.dataset.thema === themaGevraagd);
@@ -528,19 +520,18 @@
     toonLijst(s.lijst);
     $('status').innerHTML = `
       <span class="pil ${s.online ? 'online' : 'offline'}">${s.online ? 'Online' : 'Offline'} · ${geleden(s.laatsteHartslag)}</span>
-      ${t.batterij != null ? `<span class="pil">🔋 ${t.batterij}%${t.laadt ? ' · laadt' : ''}</span>` : ''}
       ${t.nu ? `<span class="pil">Nu: ${escape(t.nu)}</span>` : ''}
       ${t.versie ? `<span class="pil">versie ${escape(t.versie)}</span>` : ''}
       ${s.email ? '' : '<span class="pil offline">e-mail niet ingesteld</span>'}`;
     if (s.screenshotTijd && s.screenshotTijd !== laatsteShot) {
       laatsteShot = s.screenshotTijd;
-      $('schermVak').innerHTML = `<img alt="Screenshot van de tablet" src="/api/beheer/screenshot?t=${laatsteShot}">`;
+      $('schermVak').innerHTML = `<img alt="Screenshot van het scherm" src="/api/beheer/screenshot?t=${laatsteShot}">`;
       $('shotTijd').textContent = tijd(laatsteShot);
     }
     $('agendaInfo').textContent = s.agenda.fout ? s.agenda.fout : `${s.agenda.aantal} afspraken${s.agenda.bron ? ' uit ' + s.agenda.bron : ''} · bijgewerkt ${geleden(s.agenda.bijgewerkt)}`;
     $('log').innerHTML = s.log.map((l) => `<li><b>${tijd(l.tijd)}</b><span>${escape(l.tekst)}</span></li>`).join('');
     toonThema(t.thema || null);
-    $('vncStatus').textContent = t.vnc ? `Scherm delen op de tablet: ${t.vnc}` : '';
+    $('vncStatus').textContent = t.vnc ? `Bediening op afstand: ${t.vnc}` : '';
     const lb = s.laatsteBericht, gl = t.berichtGelezen;
     const uur = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
     const aw = s.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
@@ -557,7 +548,7 @@
       `<li><b>${new Date(i.datum).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })} ${i.tijd || ''}</b><span>${escape(i.titel)}</span></li>`).join('') || '<li class="klein">Geen afspraken gevonden</li>';
   }
 
-  $('shot').onclick = async () => { await opdracht('screenshot'); $('shot').disabled = true; $('shot').textContent = 'Wacht op tablet…'; setTimeout(() => { $('shot').disabled = false; $('shot').textContent = 'Nieuwe screenshot'; }, 70000); };
+  $('shot').onclick = async () => { await opdracht('screenshot'); $('shot').disabled = true; $('shot').textContent = 'Wacht op het scherm…'; setTimeout(() => { $('shot').disabled = false; $('shot').textContent = 'Nieuwe screenshot'; }, 70000); };
   $('herladen').onclick = () => opdracht('herladen');
   $('toegang').onclick = () => opdracht('instellingen', 'toegankelijkheid');
   $('bericht').onclick = async () => {
@@ -570,7 +561,7 @@
   $('onderhoud').onclick = () => opdracht('onderhoud', 10);
   $('update').onclick = () => opdracht('update');
   api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: Dagwijzer ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
-  $('opheffen').onclick = () => { if (confirm('Weet je het zeker? De tablet is daarna weer een gewone tablet, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
+  $('opheffen').onclick = () => { if (confirm('Weet je het zeker? Het scherm is daarna weer een gewoon apparaat, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };
   $('volumeZet').onclick = () => opdracht('volume', Number($('volume').value));
   $('geluidTest').onclick = () => opdracht('geluid', { naam: $('geluidNaam').value });
@@ -584,7 +575,7 @@
       $('googleVak').innerHTML = '<a href="/auth/google?doel=agenda"><button>Google Agenda koppelen</button></a>';
       return;
     }
-    $('googleVak').innerHTML = `Gekoppeld met <b>${escape(g.email)}</b>. Welke agenda's toont de tablet?
+    $('googleVak').innerHTML = `Gekoppeld met <b>${escape(g.email)}</b>. Welke agenda's toont het scherm?
       <div id="agLijst" style="margin:8px 0">${(g.lijst || []).map((c) =>
         `<label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:4px 0"><input type="checkbox" value="${escape(c.id)}" style="width:auto"
           ${(g.agendas || []).includes(c.id) || (c.hoofd && (g.agendas || []).includes('primary')) ? 'checked' : ''}> ${escape(c.naam)}</label>`).join('')}</div>
@@ -606,16 +597,16 @@
     // Wachtwoord komt van de hub (VNC_WACHTWOORD); anders één keer vragen en onthouden in deze browser
     let wachtwoord = (await api('/api/beheer/vnc')).wachtwoord || localStorage.getItem('dw-vnc');
     if (!wachtwoord) {
-      wachtwoord = prompt('VNC-wachtwoord van de tablet (wordt onthouden in deze browser):');
+      wachtwoord = prompt('VNC-wachtwoord van het scherm (wordt onthouden in deze browser):');
       if (!wachtwoord) return;
       localStorage.setItem('dw-vnc', wachtwoord);
     }
     let s = await ververs();
     if (!s.vncKlaar) {
       await opdracht('scherm-delen');
-      liveMelding('De tablet wordt gevraagd verbinding te maken. Dit duurt tot een minuut…');
+      liveMelding('Het scherm wordt gevraagd verbinding te maken. Dit duurt tot een minuut…');
       for (let i = 0; i < 30 && !s.vncKlaar; i++) { await new Promise((r) => setTimeout(r, 3000)); s = await ververs(); }
-      if (!s.vncKlaar) { liveMelding('De tablet maakte geen verbinding. Staat droidVNC-NG aan en is de tablet online?'); return; }
+      if (!s.vncKlaar) { liveMelding('Het scherm maakte geen verbinding. Staat droidVNC-NG aan en is het scherm online?'); return; }
     }
     liveMelding('');
     $('schermVak').style.display = 'none'; $('vnc').style.display = 'block'; $('liveStop').hidden = false; $('live').hidden = true;
@@ -629,47 +620,6 @@
     $('vnc').style.display = 'none'; $('vnc').innerHTML = ''; $('schermVak').style.display = 'grid'; $('liveStop').hidden = true; $('live').hidden = false;
   }
   $('liveStop').onclick = stopLive;
-
-  // ── Batterijgeschiedenis: laadt hij sneller op dan hij verbruikt? ──
-  async function batterij() {
-    const log = await api('/api/beheer/batterij');
-    const nu = Date.now(), van = nu - 48 * 3600e3;
-    const pts = log.filter((x) => x.t >= van);
-    const svg = $('batGrafiek');
-    if (pts.length < 2) { svg.innerHTML = '<text x="500" y="95" text-anchor="middle" font-size="16" fill="#6B6357">Nog te weinig metingen — elke 2 minuten komt er een bij</text>'; $('batCijfers').innerHTML = ''; return; }
-    const X = (t) => ((t - van) / (nu - van)) * 1000, Y = (b) => 170 - b * 1.6;
-    let h = '';
-    // laad-vlakken
-    let start = null;
-    pts.forEach((x, i) => {
-      if (x.laadt && start === null) start = x.t;
-      if ((!x.laadt || i === pts.length - 1) && start !== null) { h += `<rect x="${X(start)}" y="0" width="${Math.max(1, X(x.t) - X(start))}" height="170" fill="#DDF2E3"/>`; start = null; }
-    });
-    [0, 50, 100].forEach((b) => { h += `<line x1="0" x2="1000" y1="${Y(b)}" y2="${Y(b)}" stroke="#EFEAE0"/><text x="4" y="${Y(b) - 3}" font-size="11" fill="#6B6357">${b}%</text>`; });
-    h += `<polyline fill="none" stroke="#124F8C" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((x) => `${X(x.t).toFixed(1)},${Y(x.b).toFixed(1)}`).join(' ')}"/>`;
-    svg.innerHTML = h;
-    // tempo per uur, apart voor laden en niet laden (laatste 6 uur)
-    const tempo = (laadt) => {
-      let d = 0, ms = 0;
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i];
-        if (b.t < nu - 6 * 3600e3 || a.laadt !== laadt || b.laadt !== laadt || b.t - a.t > 10 * 60e3) continue;
-        d += b.b - a.b; ms += b.t - a.t;
-      }
-      return ms > 20 * 60e3 ? (d / (ms / 3600e3)) : null;
-    };
-    const fmt = (v) => v == null ? 'nog onbekend' : `${v > 0 ? '+' : ''}${v.toFixed(1)}% per uur`;
-    const l = pts[pts.length - 1];
-    $('batCijfers').innerHTML = `
-      <span class="pil">Aan de lader: ${fmt(tempo(true))}</span>
-      <span class="pil">Zonder lader: ${fmt(tempo(false))}</span>
-      ${l.lader ? `<span class="pil">Lader: ${escape(l.lader)}</span>` : ''}
-      ${l.mA != null ? `<span class="pil">Stroom: ${l.mA} mA</span>` : ''}
-      ${l.temp != null ? `<span class="pil">${l.temp} °C</span>` : ''}
-      ${l.mV ? `<span class="pil">${(l.mV / 1000).toFixed(2)} V</span>` : ''}
-      ${l.helder != null ? `<span class="pil">Helderheid ${l.helder}%</span>` : ''}`;
-    $('batInfo').textContent = `${pts.length} metingen`;
-  }
 
   // ── Profiel van oma ──
   const profielMelding = (tekst, fout) => { const m = $('profielMelding'); m.textContent = tekst; m.style.display = tekst ? 'block' : 'none'; m.style.background = fout ? '#FBE3DC' : '#DDF2E3'; };
@@ -734,8 +684,7 @@
   telefoons();
   setInterval(telefoons, 30000);
 
-  ververs(); agenda(); batterij();
-  setInterval(batterij, 2 * 60000);
+  ververs(); agenda();
   setInterval(ververs, 10000);
   setInterval(agenda, 5 * 60000);
 </script>

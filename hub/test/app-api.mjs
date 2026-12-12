@@ -184,6 +184,15 @@ try {
     p1.data.soort === 'foto' && p1.channelId === 'standaard' && p1.priority === 'high' && p1.sound === 'default', JSON.stringify(pushes));
   await wacht(300);
   check('DeviceNotRegistered zet push op null', (await vraag('/api/app/ik', { sleutel: tweede.json.sleutel })).json.apparaat.push === false);
+  // The screen has no battery: a low battery in the heartbeat gives no push and no log line, even with 'batterij' on
+  const bat = await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { batterij: true } }, sleutel });
+  check('meldingsoort batterij wordt nog aangenomen (oude apps)', bat.status === 200 && bat.json.meldingen.batterij === true);
+  const voorBat = pushes.length;
+  check('hartslag met batterijveld werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' },
+    body: JSON.stringify({ batterij: 5, laadt: false }) })).status === 200);
+  await wacht(400);
+  check('geen pushmelding over de batterij', pushes.length === voorBat, JSON.stringify(pushes.slice(voorBat)));
+  check('geen batterijregel in het logboek', !(await vraag('/api/beheer/status', { cookie })).json.log.some((l) => /batterij/i.test(l.tekst)));
   check('push: null zet meldingen uit', (await vraag('/api/app/push', { body: { token: null }, sleutel })).status === 200 &&
     (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === false);
 
@@ -245,7 +254,9 @@ try {
   console.log('Bestaand gedrag');
   check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);
   check('fotolijst-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: '{}' })).status === 200);
-  check('beheerpagina met cookie', (await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text()).includes('Telefoons met de app'));
+  const pagina = await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text();
+  check('beheerpagina met cookie', pagina.includes('Telefoons met de app'));
+  check('beheerpagina zegt scherm, niet tablet, en toont geen batterij', pagina.includes('Scherm van oma') && !/tablet|batterij|🔋/i.test(pagina.replace(/s\.tablet/g, '')));
   check('WebSocket /live met cookie', await new Promise((ok) => {
     const ws = new WebSocket(`ws://127.0.0.1:${poort}/live`, { headers: { Cookie: cookie } });
     ws.on('open', () => { ws.close(); ok(true); }); ws.on('error', () => ok(false));

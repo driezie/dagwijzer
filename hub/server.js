@@ -25,7 +25,7 @@ const CFG = {
   resendKey: process.env.RESEND_API_KEY || '',
   meldingAan: process.env.MELDING_AAN || '',
   meldingVan: process.env.MELDING_VAN || 'Dagwijzer <onboarding@resend.dev>',
-  // STORINGSMAILS=uit: no mail for offline, back online or low battery (oma's answers still mail)
+  // STORINGSMAILS=uit: no mail for the screen going offline or back online (oma's answers still mail)
   storingsmails: (process.env.STORINGSMAILS || 'aan').toLowerCase() !== 'uit',
   vncId: process.env.VNC_ID || 'dagwijzer',
   vncWachtwoord: process.env.VNC_WACHTWOORD || '',
@@ -208,12 +208,13 @@ async function mail(onderwerp, tekst) {
     log(r.ok ? `E-mail verstuurd: ${onderwerp}` : `E-mail mislukt (${r.status}): ${onderwerp}`);
   } catch (e) { log(`E-mail mislukt: ${e.message}`); }
 }
-// Mail about the tablet's health (offline, online, battery); can be switched off on its own
+// Mail about the screen's health (offline, back online); can be switched off on its own
 function storingsmail(onderwerp, tekst) {
   if (!CFG.storingsmails) { log(`(storingsmails uit) ${onderwerp}`); return; }
   return mail(onderwerp, tekst);
 }
-// ── Push to the family phones (Expo), next to the mails. soort: antwoord, storing, batterij or foto ──
+// ── Push to the family phones (Expo), next to the mails. soort: antwoord, storing or foto
+// ('batterij' still exists in a phone's settings for older app versions, but nothing sends it: the screen has no battery) ──
 async function push(soort, title, body, url = '/') {
   const doel = staat.apparaten.filter((a) => a.push && (!a.meldingen || a.meldingen[soort] !== false));
   for (let i = 0; i < doel.length; i += 100) {
@@ -244,13 +245,12 @@ setInterval(() => {
   const stil = Date.now() - staat.laatsteHartslag;
   if (stil > CFG.offlineMinuten * 60e3 && !staat.offlineGemeld) {
     staat.offlineGemeld = true; bewaar();
-    log('Tablet offline');
-    storingsmail('Dagwijzer: de tablet is offline',
-      `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
-      `Mogelijke oorzaken: wifi of internet weg, stekker eruit en batterij leeg, of de tablet staat uit.\n` +
-      `Dagwijzer blijft op de tablet zelf gewoon werken met de laatst bekende gegevens.\n\n` +
-      `Laatst bekende batterij: ${staat.tablet.batterij ?? '?'}%${staat.tablet.laadt ? ' (aan het laden)' : ''}.`);
-    push('storing', 'Tablet offline', `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld. Laatste batterij: ${staat.tablet.batterij ?? '?'}%.`);
+    log('Scherm offline');
+    storingsmail('Dagwijzer: het scherm is offline',
+      `Het scherm heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
+      `Mogelijke oorzaken: wifi of internet weg, de stekker zit er niet in, of het scherm staat uit.\n` +
+      `Dagwijzer blijft op het scherm zelf gewoon werken met de laatst bekende gegevens.\n`);
+    push('storing', 'Scherm offline', `Het scherm heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.`);
   }
 }, 60e3);
 // The photo frame: push only (no mail) when it has been silent longer than OFFLINE_MINUTEN, and when it is back
@@ -536,7 +536,7 @@ net.createServer((sock) => {
     if (tabletVnc) tabletVnc.socket.destroy();
     tabletVnc = { socket: sock, rest: buf.subarray(250) };
     sock.on('close', () => { if (tabletVnc && tabletVnc.socket === sock) tabletVnc = null; });
-    log('Tablet klaar voor scherm delen');
+    log('Scherm klaar om op afstand te bedienen');
   };
   sock.on('data', opData);
 }).listen(CFG.vncPoort, () => console.log(`VNC-doorgeefluik op poort ${CFG.vncPoort}`));
@@ -599,7 +599,7 @@ liveWss.on('connection', (ws) => {
 
 const wss = new WebSocketServer({ noServer: true, handleProtocols: (p) => (p.has('binary') ? 'binary' : false) });
 wss.on('connection', (ws) => {
-  if (!tabletVnc) { ws.close(4004, 'Tablet niet verbonden voor scherm delen'); return; }
+  if (!tabletVnc) { ws.close(4004, 'Scherm niet verbonden voor bediening op afstand'); return; }
   const { socket, rest } = tabletVnc;
   tabletVnc = null;
   log('Scherm delen gestart');
@@ -732,18 +732,11 @@ const server = http.createServer(async (req, res) => {
         }
         if (wasOffline) {
           staat.offlineGemeld = false;
-          log('Tablet weer online');
-          storingsmail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
-          push('storing', 'Tablet weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
+          log('Scherm weer online');
+          storingsmail('Dagwijzer: het scherm is weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
+          push('storing', 'Scherm weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
         }
-        if (typeof info.batterij === 'number') {
-          if (info.batterij <= 15 && !info.laadt && !staat.batterijGemeld) {
-            staat.batterijGemeld = true;
-            storingsmail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
-            push('batterij', 'Batterij bijna leeg', `De tablet staat op ${info.batterij}% en laadt niet.`);
-          }
-          if (info.laadt || info.batterij > 30) staat.batterijGemeld = false;
-        }
+        // The screen is always on the mains: no battery warning (battery fields in the heartbeat are kept but not shown)
         const opdrachten = staat.opdrachten; staat.opdrachten = [];
         bewaar();
         return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
