@@ -63,6 +63,14 @@ function wsOpen(sleutel) {
     ws.on('error', () => ok(false));
   });
 }
+// Keep a live connection open; dicht resolves with the close code
+function wsHouden(sleutel) {
+  const ws = new WebSocket(`ws://127.0.0.1:${poort}/live`, { headers: { Authorization: `Bearer ${sleutel}` } });
+  const open = new Promise((ok) => { ws.on('open', () => ok(true)); ws.on('error', () => ok(false)); });
+  const dicht = new Promise((ok) => ws.on('close', (code) => ok(code)));
+  return { open, dicht };
+}
+const binnen = (belofte, ms) => Promise.race([belofte, new Promise((ok) => setTimeout(() => ok('te laat'), ms))]);
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 
 try {
@@ -146,9 +154,14 @@ try {
 
   console.log('Ontkoppelen en uitloggen');
   check('ontkoppelen onbekend id geeft 404', (await vraag('/api/beheer/apparaten/weg', { body: { id: 'bestaatniet' }, cookie })).status === 404);
+  const live2 = wsHouden(tweede.json.sleutel), live1 = wsHouden(sleutel);
+  check('beide telefoons kijken live mee', (await live2.open) && (await live1.open));
   check('ontkoppelen tweede telefoon', (await vraag('/api/beheer/apparaten/weg', { body: { id: tweede.json.apparaat.id }, cookie })).status === 200);
+  check('ontkoppelen sluit zijn live-verbinding', (await binnen(live2.dicht, 2000)) === 4001);
+  check('live-verbinding van de andere telefoon blijft open', (await binnen(live1.dicht, 300)) === 'te laat');
   check('ontkoppelde sleutel geeft 401', (await vraag('/api/beheer/status', { sleutel: tweede.json.sleutel })).status === 401);
   check('uitloggen', (await vraag('/api/app/uitloggen', { body: {}, sleutel })).json?.ok === true);
+  check('uitloggen sluit de eigen live-verbinding', (await binnen(live1.dicht, 2000)) === 4001);
   check('na uitloggen geeft sleutel 401', (await vraag('/api/app/ik', { sleutel })).status === 401);
   check('na uitloggen geen WebSocket meer', !(await wsOpen(sleutel)));
 
@@ -173,6 +186,21 @@ try {
   let laatste = null;
   for (let i = 0; i < 6; i++) laatste = await koppel({ code: 'ZZZZ-ZZZZ', naam: 'X', platform: 'web' });
   check('na 5 foute pogingen 429', laatste.status === 429 && laatste.json.fout === 'Te veel pogingen. Probeer het over 10 minuten opnieuw.');
+  // The proxy appends the real address last; a made-up first value must not give a fresh counter
+  const viaProxy = (eerste, echt) => fetch(BASIS + '/api/app/koppel', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `${eerste}, ${echt}` }, body: JSON.stringify({ code: 'ZZZZ-ZZZZ', platform: 'web' }) });
+  const geroteerd = await Promise.all(Array.from({ length: 6 }, (_, i) => viaProxy(`10.9.9.${i}`, '203.0.113.9')));
+  check('andere eerste X-Forwarded-For omzeilt de rem niet', geroteerd.filter((r) => r.status === 429).length === 1);
+  // Over all addresses together: at most 30 wrong attempts per 10 minutes
+  const verspreid = await Promise.all(Array.from({ length: 31 }, (_, i) => viaProxy('1.1.1.1', `198.51.100.${i}`)));
+  check('rem over alle adressen samen', verspreid.some((r) => r.status === 429));
+  check('daarna ook 429 vanaf een nieuw adres', (await viaProxy('1.1.1.1', '192.0.2.77')).status === 429);
+
+  console.log('Rem op koppelcodes');
+  let codes = [];
+  for (let i = 0; i < 19; i++) codes.push(await vraag('/api/beheer/koppelcode', { body: {}, cookie }));
+  check('tot 20 koppelcodes per uur', codes.slice(0, 18).every((r) => r.status === 200));
+  check('daarboven 429', codes[18].status === 429 && codes[18].json.fout === 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.', JSON.stringify(codes.map((r) => r.status)));
 
   console.log('Bestaand gedrag');
   check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);

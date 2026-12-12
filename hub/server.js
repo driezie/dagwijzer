@@ -119,6 +119,13 @@ function sessieGeldig(req) {
   return !!sig && gelijk(sig, juist) && Number(exp) > Date.now();
 }
 
+// The client's address. Traefik (Coolify) appends the real address as the LAST value of X-Forwarded-For;
+// earlier values come from the client itself and could be anything, so a brake must never use them.
+function klantIp(req) {
+  const delen = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return delen.length ? delen[delen.length - 1] : String(req.socket.remoteAddress || '');
+}
+
 // Eenvoudige rem op inlogpogingen: max. 5 per 10 minuten per IP
 const pogingen = new Map();
 const koppelPogingen = new Map();  // same brake for pairing a phone, counted apart from the password login
@@ -128,6 +135,14 @@ function teVeelPogingen(ip, teller = pogingen) {
   p.n += 1; teller.set(ip, p);
   return p.n > 5;
 }
+// A brake over all addresses together, so switching addresses does not help either
+function venster(teller, duur) {
+  const nu = Date.now();
+  if (nu - teller.sinds > duur) { teller.n = 0; teller.sinds = nu; }
+  return teller;
+}
+const koppelFouten = { n: 0, sinds: 0 };  // wrong pairing attempts: max 30 per 10 minutes in total
+const koppelcodesGemaakt = { n: 0, sinds: 0 };  // pairing codes made: max 20 per hour in total
 
 // ── App on family phones: one key per phone ("dwa_..."), the hub keeps only its sha256 ──
 if (!Array.isArray(staat.apparaten)) staat.apparaten = [];
@@ -371,6 +386,13 @@ function familieTeVeel(ip) {
   t.n += 1; familieTeller.set(ip, t);
   return t.n > 40;
 }
+// Forget addresses whose window has passed, so these counters do not grow forever
+setInterval(() => {
+  const nu = Date.now();
+  for (const [teller, duur] of [[pogingen, 10 * 60e3], [koppelPogingen, 10 * 60e3], [familieTeller, 3600e3]]) {
+    for (const [ip, t] of teller) if (nu - t.sinds > duur) teller.delete(ip);
+  }
+}, 10 * 60e3);
 const fotoLijst = () => staat.fotos.map(({ id, tekst, van, tijd }) => ({ id, tekst, van, tijd }));
 
 // What the tablet and the frame get: the agenda plus the routine (null fields = built-in)
@@ -509,6 +531,10 @@ function lijstBeeld(res, jpg) {
   stuur(res, 200, { doorgaan: live.kijkers.size > 0, invoer });
 }
 const liveWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+// A phone that is unpaired or logs out stops watching at once
+function sluitLive(apparaatId) {
+  for (const ws of live.kijkers) if (ws.apparaatId === apparaatId) ws.close(4001, 'Telefoon ontkoppeld');
+}
 liveWss.on('connection', (ws) => {
   live.kijkers.add(ws);
   if (live.kijkers.size === 1) { log('Fotolijst: live meekijken gestart'); live.beelden = 0; }
@@ -700,7 +726,7 @@ const server = http.createServer(async (req, res) => {
 
     // Inloggen
     if (p === '/login' && req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      const ip = klantIp(req);
       const form = new URLSearchParams((await leesBody(req, 10000)).toString());
       if (!CFG.wachtwoord || teVeelPogingen(ip) || !gelijk(form.get('wachtwoord') || '', CFG.wachtwoord)) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -715,7 +741,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/stuur' || p === '/stuur.html') return statisch(res, PUBLIEK, 'stuur.html');
     if (p === '/foto-klaarmaken.js') return statisch(res, PUBLIEK, 'foto-klaarmaken.js');
     if (p === '/api/familie/foto' && req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      const ip = klantIp(req);
       if (!familieMag(req)) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze link werkt niet meer. Vraag een nieuwe link.' }); }
       if (familieTeVeel(ip)) return stuur(res, 429, { fout: 'Even genoeg foto\'s voor nu. Probeer het over een uur opnieuw.' });
       try { return stuur(res, 200, { ok: true, foto: bewaarFoto(await leesBody(req, 4 * 1024 * 1024), 'familie') }); }
@@ -806,12 +832,14 @@ const server = http.createServer(async (req, res) => {
     // ── App on a family phone ──
     // Pairing (not logged in): with a pairing code, or with the exchange code from Google plus the PKCE verifier
     if (p === '/api/app/koppel' && req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      const ip = klantIp(req);
       let invoer = {};
       try { invoer = JSON.parse((await leesBody(req, 4000)).toString() || '{}'); } catch { return stuur(res, 400, { fout: 'ongeldig verzoek' }); }
       const platform = String(invoer.platform || '');
       if (!PLATFORMS.has(platform)) return stuur(res, 400, { fout: 'onbekend platform' });
-      if (teVeelPogingen(ip, koppelPogingen)) return stuur(res, 429, { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' });
+      if (venster(koppelFouten, 10 * 60e3).n >= 30 || teVeelPogingen(ip, koppelPogingen)) {
+        return stuur(res, 429, { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' });
+      }
       let door = null;
       if (invoer.google) {
         const w = wisselcodes.get(sha256(invoer.google));
@@ -819,7 +847,10 @@ const server = http.createServer(async (req, res) => {
         const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
         if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
       } else if (gebruikKoppelcode(invoer.code)) door = 'koppelcode';
-      if (!door) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze code klopt niet of is verlopen.' }); }
+      if (!door) {
+        if (venster(koppelFouten, 10 * 60e3).n++ === 29) log('Telefoon koppelen: te veel foute pogingen, 10 minuten op slot');
+        await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze code klopt niet of is verlopen.' });
+      }
       koppelPogingen.delete(ip);
       const naam = tekstVeld(invoer.naam, 40) || (door.startsWith('google:') ? door.slice(7).split('@')[0] : 'Telefoon');
       return stuur(res, 200, nieuwApparaat(naam, platform, door));
@@ -831,6 +862,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/app/ik' && req.method === 'GET') return stuur(res, 200, { apparaat: apparaatVoorApp(apparaat) });
       if (p === '/api/app/uitloggen' && req.method === 'POST') {
         staat.apparaten = staat.apparaten.filter((a) => a !== apparaat);
+        sluitLive(apparaat.id);
         bewaar(); log(`Telefoon uitgelogd: ${apparaat.naam}`);
         return stuur(res, 200, { ok: true });
       }
@@ -884,6 +916,8 @@ const server = http.createServer(async (req, res) => {
     // Phones with the app: pairing codes, list, unpair
     if (p === '/api/beheer/koppelcode' && req.method === 'POST') {
       const { naam } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      if (venster(koppelcodesGemaakt, 3600e3).n >= 20) return stuur(res, 429, { fout: 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.' });
+      koppelcodesGemaakt.n++;
       const voor = tekstVeld(naam, 40);
       log(`Koppelcode gemaakt${voor ? ` voor ${voor}` : ''}`);
       return stuur(res, 200, maakKoppelcode());
@@ -897,6 +931,7 @@ const server = http.createServer(async (req, res) => {
       const a = staat.apparaten.find((x) => x.id === id);
       if (!a) return stuur(res, 404, { fout: 'onbekende telefoon' });
       staat.apparaten = staat.apparaten.filter((x) => x !== a);
+      sluitLive(a.id);
       bewaar(); log(`Telefoon ontkoppeld: ${a.naam}`);
       return stuur(res, 200, { ok: true });
     }
@@ -996,11 +1031,16 @@ const server = http.createServer(async (req, res) => {
 server.on('upgrade', (req, sock, head) => {
   const pad = new URL(req.url, 'http://x').pathname;
   // Live viewing of the photo frame also takes the app's key (Authorization: Bearer dwa_...); remote control of the tablet does not
-  const mag = sessieGeldig(req) || (pad === '/live' && !!appApparaat(req));
+  const sessie = sessieGeldig(req);
+  const apparaat = !sessie && pad === '/live' ? appApparaat(req) : null;
+  const mag = sessie || !!apparaat;
   if (pad === '/live' && !mag) log('Fotolijst live: verbinding geweigerd (niet ingelogd)');
   if (!mag || (pad !== '/vnc' && pad !== '/live')) { sock.destroy(); return; }
   const doel = pad === '/live' ? liveWss : wss;
-  doel.handleUpgrade(req, sock, head, (ws) => doel.emit('connection', ws, req));
+  doel.handleUpgrade(req, sock, head, (ws) => {
+    if (apparaat) ws.apparaatId = apparaat.id;
+    doel.emit('connection', ws, req);
+  });
 });
 
 server.listen(CFG.poort, () => console.log(`Dagwijzer-hub op poort ${CFG.poort}`));
