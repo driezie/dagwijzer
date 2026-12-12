@@ -46,6 +46,17 @@
   .thema .mini .rechts { align-items: stretch; padding: 0 8px; }
   .thema small { display: block; font-weight: 400; color: #6B6357; font-size: 12px; margin-top: 2px; }
   .thema.wacht { opacity: .7; }
+  /* Daily routine editor */
+  .ritme-rij { display: grid; grid-template-columns: 110px 1.2fr 90px 64px 1.6fr auto auto; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #EFEAE0; }
+  .ritme-rij input { padding: 8px 9px; }
+  .ritme-kop { font-size: 12px; font-weight: 600; color: #6B6357; border-bottom: 0; padding-bottom: 0; }
+  .dagen { display: flex; gap: 3px; }
+  .dagen button { padding: 0; width: 30px; height: 36px; font-size: 12px; background: #EFEAE0; color: #1E1B16; border-radius: 8px; }
+  .dagen button[aria-pressed="true"] { background: #124F8C; color: #fff; }
+  .ritme-rij .weg { background: #FBE3DC; color: #7E240A; min-height: 36px; }
+  .ritme-tijden { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .ritme-tijden label { margin-top: 0; } .ritme-tijden select { width: 150px; }
+  @media (max-width: 860px) { .ritme-rij { grid-template-columns: 1fr 1fr; } .ritme-kop { display: none; } }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
 </style>
 </head>
@@ -108,6 +119,23 @@
       <div class="themas" id="themas"></div>
     </section>
 
+    <section class="kaart" style="grid-column: 1 / -1">
+      <h2>Dagritme <span class="klein" id="ritmeInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">De vaste momenten van de dag, naast de afspraken uit Google Agenda. Geldt voor de tablet en de fotolijst. Kies je geen dag, dan geldt het moment elke dag.</p>
+      <div class="ritme-tijden">
+        <div><label for="opstaan">Opstaan (ochtend begint)</label><select id="opstaan"></select></div>
+        <div><label for="slapen">Slapen (nacht begint)</label><select id="slapen"></select></div>
+      </div>
+      <div class="ritme-rij ritme-kop"><span>Tijd</span><span>Naam</span><span>Minuten</span><span>Icoon</span><span>Uitleg</span><span>Dagen</span><span></span></div>
+      <div id="ritme"></div>
+      <div class="knoppen">
+        <button class="zacht" id="ritmeErbij">Moment toevoegen</button>
+        <button id="ritmeOpslaan">Opslaan</button>
+        <button class="zacht" id="ritmeStandaard">Terug naar het standaardritme</button>
+      </div>
+      <p class="melding" id="ritmeMelding"></p>
+    </section>
+
     <section class="kaart">
       <h2>Agenda (Google) <button class="zacht" id="agendaNu">Vernieuwen</button></h2>
       <div id="googleVak" class="klein" style="margin-bottom:10px"></div>
@@ -152,6 +180,51 @@
   };
   const opdracht = (type, waarde) => api('/api/beheer/opdracht', { type, waarde });
   const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ── Dagritme ──
+  const DAGKORT = [['ma', 1], ['di', 2], ['wo', 3], ['do', 4], ['vr', 5], ['za', 6], ['zo', 0]];
+  for (let u = 4; u <= 11; u++) $('opstaan').insertAdjacentHTML('beforeend', `<option value="${u}">${u}:00</option>`);
+  for (let u = 19; u <= 23; u++) $('slapen').insertAdjacentHTML('beforeend', `<option value="${u}">${u}:00</option>`);
+  function ritmeRij(i = { tijd: '12:00', duur: 30, titel: '', icoon: '', hint: '', dagen: [] }) {
+    const r = document.createElement('div');
+    r.className = 'ritme-rij';
+    r.innerHTML = `<input type="time" class="r-tijd" aria-label="Tijd" value="${escape(i.tijd)}">
+      <input class="r-titel" aria-label="Naam" maxlength="60" placeholder="Bijv. Lunch" value="${escape(i.titel || '')}">
+      <input type="number" class="r-duur" aria-label="Minuten" min="5" max="600" step="5" value="${Number(i.duur) || 30}">
+      <input class="r-icoon" aria-label="Icoon" maxlength="8" placeholder="🍞" value="${escape(i.icoon || '')}">
+      <input class="r-hint" aria-label="Uitleg" maxlength="120" placeholder="Wat je doet (mag leeg)" value="${escape(i.hint || '')}">
+      <span class="dagen">${DAGKORT.map(([k, n]) => `<button type="button" data-dag="${n}" aria-label="${k}" aria-pressed="${(i.dagen || []).includes(n)}">${k}</button>`).join('')}</span>
+      <button type="button" class="weg" aria-label="Moment weghalen">Weg</button>`;
+    r.querySelector('.dagen').onclick = (e) => { const b = e.target.closest('button'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); };
+    r.querySelector('.weg').onclick = () => r.remove();
+    return r;
+  }
+  function toonRitme(d) {
+    $('ritme').replaceChildren(...d.ritme.map(ritmeRij));
+    $('opstaan').value = d.dagdelen.ochtend; $('slapen').value = d.dagdelen.nacht;
+    $('ritmeInfo').textContent = d.standaard ? 'standaardritme' : `${d.ritme.length} momenten`;
+  }
+  const ritmeMelding = (tekst, fout) => { const m = $('ritmeMelding'); m.textContent = tekst; m.style.display = 'block'; m.style.background = fout ? '#FBE3DC' : '#DDF2E3'; };
+  async function laadRitme() { toonRitme(await api('/api/beheer/ritme')); }
+  $('ritmeErbij').onclick = () => { const r = ritmeRij(); $('ritme').append(r); r.querySelector('.r-titel').focus(); };
+  $('ritmeOpslaan').onclick = async () => {
+    const ritme = [...$('ritme').children].map((r) => ({
+      tijd: r.querySelector('.r-tijd').value, titel: r.querySelector('.r-titel').value, duur: Number(r.querySelector('.r-duur').value),
+      icoon: r.querySelector('.r-icoon').value, hint: r.querySelector('.r-hint').value,
+      dagen: [...r.querySelectorAll('.dagen [aria-pressed="true"]')].map((b) => Number(b.dataset.dag)),
+    }));
+    const j = await api('/api/beheer/ritme', { ritme, dagdelen: { ochtend: Number($('opstaan').value), nacht: Number($('slapen').value) } });
+    if (j.fout) return ritmeMelding(`Niet opgeslagen: ${j.fout}`, true);
+    ritmeMelding('Opgeslagen. De tablet neemt het meteen over, de fotolijst binnen 5 minuten.');
+    laadRitme();
+  };
+  $('ritmeStandaard').onclick = async () => {
+    if (!confirm('Het dagritme terugzetten naar het standaardritme (avondeten 17:00, bedtijd 22:00)?')) return;
+    await api('/api/beheer/ritme', { standaard: true });
+    ritmeMelding('Terug naar het standaardritme.');
+    laadRitme();
+  };
+  laadRitme();
 
   // ── Kleurthema ──
   // Kleuren per thema (middag) uit shared/themas/*.css: linkerbalk, achtergrond, kaart, accent, tekst

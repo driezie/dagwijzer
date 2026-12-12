@@ -215,6 +215,35 @@ async function haalGoogleAgenda() {
 
 // ── Google Agenda (geheime iCal-link, als reserve als Google niet gekoppeld is) ──
 let agenda = { items: [], bijgewerkt: 0, fout: null };
+
+// ── Daily routine, edited on the admin page; the tablet and the photo frame get it with the agenda ──
+// null = the built-in routine of shared/dagwijzer.js
+const STANDAARD_RITME = [
+  { tijd: '17:00', duur: 45, titel: 'Avondeten', icoon: '🍲', hint: 'Een boterham of soep', dagen: [] },
+  { tijd: '22:00', duur: 30, titel: 'Bedtijd', icoon: '🛏️', hint: 'Fijn om te gaan slapen als je moe bent', dagen: [] },
+];
+const STANDAARD_DAGDELEN = { ochtend: 7, middag: 12, avond: 18, nacht: 22 };
+const tekstVeld = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+function controleerRitme(invoer) {
+  if (!Array.isArray(invoer) || invoer.length > 40) throw new Error('ongeldig dagritme');
+  return invoer.map((i) => {
+    const m = String(i.tijd || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`ongeldige tijd: ${i.tijd}`);
+    const titel = tekstVeld(i.titel, 60);
+    if (!titel) throw new Error('elk moment heeft een naam nodig');
+    const dagen = Array.isArray(i.dagen) ? [...new Set(i.dagen.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+    return { tijd: `${m[1].padStart(2, '0')}:${m[2]}`, duur: Math.max(5, Math.min(600, Math.round(Number(i.duur) || 30))),
+      titel, icoon: tekstVeld(i.icoon, 8), hint: tekstVeld(i.hint, 120), dagen: dagen.length === 7 ? [] : dagen,
+      melding: !!i.melding };
+  }).sort((a, b) => a.tijd.localeCompare(b.tijd));
+}
+function controleerDagdelen(d) {
+  const uur = (v, min, max) => { const n = Math.round(Number(v)); if (!(n >= min && n <= max)) throw new Error('ongeldig tijdstip'); return n; };
+  const ochtend = uur(d.ochtend, 4, 11), nacht = uur(d.nacht, 19, 23);
+  return { ochtend, middag: 12, avond: 18, nacht };
+}
+// What the tablet and the frame get: the agenda plus the routine (null fields = built-in)
+const agendaVoorScherm = () => ({ ...agenda, ritme: staat.ritme || null, dagdelen: staat.dagdelen || null });
 const tweeCijfers = (n) => String(n).padStart(2, '0');
 function lokaal(t) {
   if (t.isDate) return { datum: `${t.year}-${tweeCijfers(t.month)}-${tweeCijfers(t.day)}`, tijd: null };
@@ -395,7 +424,7 @@ const server = http.createServer(async (req, res) => {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() });
         if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo('lijst'));
         // The photo frame shows the same Google Agenda (read only)
-        if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agenda);
+        if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
         if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
           const f = path.join(lijst, path.basename(p));
           if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
@@ -446,7 +475,7 @@ const server = http.createServer(async (req, res) => {
         staat.screenshotTijd = Date.now(); bewaar();
         return stuur(res, 200, { ok: true });
       }
-      if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agenda);
+      if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
       if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo());
       if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
         const f = path.join(UPDATES, path.basename(p));
@@ -567,6 +596,20 @@ const server = http.createServer(async (req, res) => {
       if (type === 'bericht-weg') staat.laatsteBericht = null;
       const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
       log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
+      return stuur(res, 200, { ok: true });
+    }
+    if (p === '/api/beheer/ritme' && req.method === 'GET') {
+      return stuur(res, 200, { ritme: staat.ritme || STANDAARD_RITME, dagdelen: staat.dagdelen || STANDAARD_DAGDELEN, standaard: !staat.ritme });
+    }
+    if (p === '/api/beheer/ritme' && req.method === 'POST') {
+      const invoer = JSON.parse((await leesBody(req, 50000)).toString() || '{}');
+      try {
+        if (invoer.standaard) { staat.ritme = null; staat.dagdelen = null; }
+        else { staat.ritme = controleerRitme(invoer.ritme); staat.dagdelen = controleerDagdelen(invoer.dagdelen || {}); }
+      } catch (e) { return stuur(res, 400, { fout: e.message }); }
+      staat.opdrachten.push({ type: 'ritme', waarde: null, tijd: Date.now() });  // the tablet fetches it at once
+      bewaar();
+      log(invoer.standaard ? 'Dagritme terug naar het standaardritme' : `Dagritme opgeslagen (${staat.ritme.length} momenten)`);
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/screenshot') {

@@ -83,6 +83,7 @@ const DW = (() => {
 
   // Dagdelen (instelbaar). De nacht loopt van bedtijd tot opstaan.
   const DAGDELEN = { ochtend: 7, middag: 12, avond: 18, nacht: 22 };
+  const STANDAARD = { ritme: RITME, dagdelen: Object.assign({}, DAGDELEN) };
 
   let BERICHT = { van: 'Sanne', tekst: 'Hoi oma! Ik kom dinsdag om 3 uur. Dikke kus ❤️', id: 'voorbeeld' };
 
@@ -383,6 +384,20 @@ const DW = (() => {
   let AGENDA = [];
   try { AGENDA = JSON.parse(localStorage.getItem(AGENDACACHE)) || []; } catch (e) { AGENDA = []; }
 
+  // Routine from the admin page (comes with the agenda). Kept on the device, so it also starts right without internet.
+  const RITMECACHE = 'dagwijzer-ritme-hub';
+  function zetHubRitme(r) {
+    if (BRON.ritme) return;  // a Google Sheet goes first
+    if (r && Array.isArray(r.ritme)) {
+      RITME = r.ritme.map((i) => ({
+        tijd: i.tijd, duur: i.duur || 30, titel: esc(i.titel || ''), icoon: esc(i.icoon || ''), hint: esc(i.hint || ''),
+        dagen: i.dagen && i.dagen.length ? i.dagen : undefined, melding: !!i.melding, zin: '',
+      }));
+    } else RITME = STANDAARD.ritme;
+    Object.assign(DAGDELEN, r && r.dagdelen ? r.dagdelen : STANDAARD.dagdelen);
+  }
+  if (HUB) { try { zetHubRitme(JSON.parse(localStorage.getItem(RITMECACHE))); } catch (e) { /* none yet */ } }
+
   // Een afspraak uit Google Agenda wordt een gewone regel in het dagritme.
   // Begint de titel met een emoji ("💇 Kapper"), dan wordt dat het icoontje.
   // Staat #melding in de beschrijving, dan komt er een rustig scherm in beeld als de afspraak begint.
@@ -413,6 +428,11 @@ const DW = (() => {
       const j = await r.json();
       AGENDA = agendaNaarRitme(j.items || []);
       localStorage.setItem(AGENDACACHE, JSON.stringify(AGENDA));
+      if ('ritme' in j) {
+        const r = { ritme: j.ritme, dagdelen: j.dagdelen };
+        zetHubRitme(r);
+        localStorage.setItem(RITMECACHE, JSON.stringify(r));
+      }
     } catch (e) { /* geen internet: de laatst bekende agenda blijft staan */ }
   }
 
@@ -430,6 +450,7 @@ const DW = (() => {
   function voerUit(o) {
     const herlaad = () => setTimeout(() => location.reload(), 300);
     if (o.type === 'herladen') herlaad();
+    else if (o.type === 'ritme') laadAgenda();  // routine changed on the admin page: fetch it now
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));

@@ -209,7 +209,7 @@
   .profiel .info { color: var(--grijs); font-size: 3.2vmin; }
   /* Week: days are buttons, with week navigation */
   .week .dagrij { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); width: 100%; text-align: left; font: inherit; color: inherit; border: 0; min-height: 44px; }
-  .week .dagrij .pijl { grid-column: 2; grid-row: 1 / span 2; width: 2.6vmin; height: 2.6vmin; opacity: 0.55; }
+  .week .dagrij .pijl { grid-column: 2; grid-row: 1; width: 2.6vmin; height: 2.6vmin; opacity: 0.55; }
   .week .dagrij.vandaag .pijl { opacity: 0.7; }
   /* Changing weeks: the days slide in from the side you are going to */
   @keyframes vanRechts { from { opacity: 0; transform: translateX(10vmin); } to { transform: none; } }
@@ -612,13 +612,12 @@
     w.append(titel);
     for (let n = start; n < start + 7; n++) {
       const dag = new Date(DW.logisch(d)); dag.setDate(dag.getDate() + n);
-      const bijzonder = uniek(DW.vandaag(dag)).filter((i) => i.datum || (i.dagen && i.dagen.length < 7));
       const r = el('button', 'dagrij' + (n === 0 ? ' vandaag' : ''));
       r.addEventListener('click', () => toonDag(dag, n));
       const naam = el('p', 'dagnaam', DW.cap(n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DW.dagNaam(dag)) + ' ');
       naam.append(el('span', null, `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`));
-      const wat = bijzonder.length ? bijzonder.map((i) => `${i.heleDag ? '' : i.tijd + ' '}${plat(i.titel)}`).join(', ') : 'Een gewone dag';
-      r.append(naam, el('p', 'wat', wat));
+      // Only the day and the date: what happens that day shows when you tap it (otherwise it is too much)
+      r.append(naam);
       r.insertAdjacentHTML('beforeend', PIJL);
       w.append(r);
     }
