@@ -240,7 +240,8 @@
   .volbericht { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--wit);
                 display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--rand); gap: var(--s5); }
   .volbericht[hidden] { display: none; }
-  html[data-deel="nacht"] .volbericht { display: none; }
+  /* At night a new message does not jump onto the screen by itself, but tapping Lezen always opens it */
+  html[data-deel="nacht"] .volbericht:not(.hand) { display: none; }
   .volbericht .label { position: absolute; top: var(--rand); left: var(--rand); display: flex; align-items: center; gap: var(--s3); font-size: 3vmin; color: var(--aqua); }
   .volbericht .label svg { width: 3.4vmin; height: 3.4vmin; }
   .volbericht .afzender { width: 18vmin; height: 18vmin; border-radius: 50%; background: var(--aqua); color: var(--navy);
@@ -648,7 +649,7 @@
       const t = el('div', 'tekst');
       t.append(el('p', 'van', `Bericht van ${bericht.van}`), el('p', null, bericht.tekst));
       const knop = el('button', 'knop', 'Lezen');
-      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht));
+      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht, true));
       k.append(t, knop);
       lijst.push(k);
     }
@@ -821,7 +822,8 @@
   };
   // ── Fullscreen message: opens by itself for a new message, or from the list ──
   const GEZIEN = 'dagwijzer-volscherm-gezien';
-  function toonVol(b) {
+  function toonVol(b, hand) {
+    $('volbericht').classList.toggle('hand', !!hand);
     $('volAfzender').textContent = (b.van || '?').charAt(0).toUpperCase();
     $('volVan').textContent = `Van ${b.van}${b.tijd ? ', ' + wanneer(b.tijd) : ''}`;
     $('volTekst').textContent = b.tekst;
@@ -863,7 +865,7 @@
   function berichtKaart(b, nieuw) {
     const k = el('div', 'item' + (nieuw ? ' nieuw' : ''));
     k.append(el('p', 'van', `${b.van}, ${wanneer(b.tijd)}`), el('p', 'tekst', b.tekst));
-    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b); });
+    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b, true); });
     if (b.antwoord) k.append(el('p', 'gestuurd', `Je antwoordde: ${b.antwoord}`));
     else {
       const rij = el('div', 'antwoorden');
