@@ -9,6 +9,7 @@ import { T } from '@/components/ui';
 
 import { IconTile } from '@/components/ui/kit';
 import type { IconName } from '@/components/ui/icon';
+import { lijstModifiers } from '@/components/lijst-stijl';
 import { C, type Kleur } from '@/constants/theme';
 
 export type InstellingRij = {
@@ -18,8 +19,8 @@ export type InstellingSectie = { titel?: string; voet?: string; rijen: Instellin
 
 export function InstellingenLijst({ secties, kop }: { secties: InstellingSectie[]; kop?: ReactNode }) {
   return (
-    <Host style={{ flex: 1 }} colorScheme="light">
-      <FieldGroup>
+    <Host style={{ flex: 1, backgroundColor: C.background }} colorScheme="light">
+      <FieldGroup modifiers={lijstModifiers}>
         {kop}
         {secties.map((s, i) => (
           <FieldGroup.Section key={s.titel ?? i} title={s.titel}>
@@ -31,7 +32,7 @@ export function InstellingenLijst({ secties, kop }: { secties: InstellingSectie[
                 leading={<IconTile icon={r.icon} bg={r.tegel} kleur="onPrimary" size={30} />}
                 trailing={r.waarde && Platform.OS === 'web' ? <T v="body" kleur={C.muted}>{r.waarde}</T> : r.waarde}
                 colors={r.gevaar ? { contentColor: C.badInk } : undefined}>
-                {r.titel}
+                <Text textStyle={r.gevaar ? { color: C.badInk } : undefined}>{r.titel}</Text>
               </ListItem>
             ))}
             {s.voet ? <FieldGroup.SectionFooter><Text>{s.voet}</Text></FieldGroup.SectionFooter> : null}

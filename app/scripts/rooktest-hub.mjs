@@ -62,6 +62,13 @@ try {
   const lb2 = await (await fetch(BASIS + '/api/tablet/live/beeld', { method: 'POST', headers: LH, body: fs.readFileSync(FOTO) })).json();
   check('live: tik komt bij de lijst', lb.doorgaan === true && lb2.invoer?.[0]?.soort === 'tik' && lb2.invoer[0].x === 0.5);
   ws.close();
+  // Oma's profile (lib/profiel.ts, app/profiel.tsx)
+  const p0 = await api('/api/beheer/profiel'); check('profiel lezen', p0.s === 200 && p0.j.naam === 'Oma' && p0.j.foto === false);
+  const p1 = await api('/api/beheer/profiel', { naam: 'Mien' }); check('profiel naam', p1.j?.naam === 'Mien');
+  const p2 = await api('/api/beheer/profiel', { foto: `data:image/jpeg;base64,${jpg}` });
+  const pf = await fetch(BASIS + `/api/beheer/profiel.jpg?v=${p2.j?.versie}`, { headers: H });
+  check('profiel foto', p2.j?.foto === true && pf.status === 200 && (pf.headers.get('content-type') || '').startsWith('image/'));
+  const p3 = await api('/api/beheer/profiel', { foto: null }); check('profiel standaardfoto', p3.j?.foto === false);
   check('uitloggen', (await api('/api/app/uitloggen', {})).s === 200);
   check('daarna 401', (await api('/api/beheer/status')).s === 401);
 } catch (e) { mis++; console.log('MIS', e); }

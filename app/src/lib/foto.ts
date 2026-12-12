@@ -30,3 +30,24 @@ export async function stuurFoto(asset: ImagePicker.ImagePickerAsset, van: string
   const j = await hub<{ foto: Foto }>('/api/beheer/fotos', { data: `data:image/jpeg;base64,${uit.base64}`, tekst, van });
   return j.foto;
 }
+
+/**
+ * Oma's profile photo: one photo, cropped square in the system picker, made a JPEG of 800 px.
+ * Returns the data URL for POST /api/beheer/profiel, or null when cancelled.
+ */
+export async function kiesProfielfoto(bron: 'rol' | 'camera'): Promise<string | null> {
+  const opties: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 };
+  let r: ImagePicker.ImagePickerResult;
+  if (bron === 'camera') {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted) throw new Error('Dagwijzer mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
+    r = await ImagePicker.launchCameraAsync(opties);
+  } else r = await ImagePicker.launchImageLibraryAsync(opties);
+  const a = r.canceled ? null : r.assets[0];
+  if (!a) return null;
+  const ctx = ImageManipulator.manipulate(a.uri);
+  if (Math.min(a.width, a.height) > 800) ctx.resize(a.width <= a.height ? { width: 800 } : { height: 800 });
+  const uit = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true });
+  if (!uit.base64) throw new Error('De foto kon niet klaargemaakt worden.');
+  return `data:image/jpeg;base64,${uit.base64}`;
+}

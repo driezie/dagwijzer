@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/ui/icon';
 import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
 
 export function T({ v = 'body', kleur = C.ink, style, ...p }: TextProps & { v?: TypeVariant; kleur?: string }) {
@@ -75,10 +76,12 @@ export function Knoppen({ children }: { children: ReactNode }) {
 
 export type PilSoort = 'ok' | 'mis' | 'let' | 'neutraal';
 export function Pil({ tekst, soort = 'neutraal' }: { tekst: string; soort?: PilSoort }) {
-  const [bg, ink] = { ok: [C.okBg, C.okInk], mis: [C.badBg, C.badInk], let: [C.warnBg, C.warnInk], neutraal: [C.soft, C.ink] }[soort];
+  // Always an icon next to the word: the status never depends on colour alone.
+  const [bg, ink, icoon] = ({ ok: [C.okBg, 'okInk', 'check'], mis: [C.badBg, 'badInk', 'cross'], let: [C.warnBg, 'warnInk', 'pending'], neutraal: [C.soft, 'muted', 'info'] } as const)[soort];
   return (
     <View style={[s.pil, { backgroundColor: bg }]}>
-      <T v="subhead" kleur={ink} style={{ fontWeight: '600' }}>{tekst}</T>
+      <Icon name={icoon} size={14} kleur={ink} />
+      <T v="subhead" kleur={C[ink]} style={{ fontWeight: '600', flexShrink: 1 }}>{tekst}</T>
     </View>
   );
 }
@@ -91,7 +94,7 @@ export function Rij({ titel, sub, onPress, rechts, laatste }: { titel: string; s
         <T v="body">{titel}</T>
         {sub ? <T v="footnote" kleur={C.muted}>{sub}</T> : null}
       </View>
-      {rechts ?? (onPress ? <T v="title" kleur={C.muted} importantForAccessibility="no">›</T> : null)}
+      {rechts ?? (onPress ? <Icon name="chevron" size={14} kleur="muted" /> : null)}
     </>
   );
   const stijl = [s.rij, !laatste && s.rijLijn];
@@ -159,7 +162,7 @@ export const s = StyleSheet.create({
   kaartKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },
   knop: { minHeight: Size.button, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: Space.lg, paddingVertical: Space.md, alignItems: 'center', justifyContent: 'center' },
   knoppen: { gap: Space.sm, marginTop: Space.md },
-  pil: { paddingHorizontal: Space.md, paddingVertical: Space.xs, borderRadius: Radius.pill, alignSelf: 'flex-start' },
+  pil: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, paddingHorizontal: Space.md, paddingVertical: Space.xs, borderRadius: Radius.pill, alignSelf: 'flex-start', maxWidth: '100%' },
   rij: { minHeight: Size.tap + Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm },
   rijLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
   veld: {

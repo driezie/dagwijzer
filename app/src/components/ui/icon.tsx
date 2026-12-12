@@ -5,6 +5,7 @@ import { C, type Kleur } from '@/constants/theme';
 /** One name per icon: SF Symbol on iOS, Material Symbol on Android and web (same set-up as Pootpad). */
 export const ICONS = {
   home: { ios: 'house', md: 'home' },
+  person: { ios: 'person.crop.circle', md: 'account_circle' },
   photo: { ios: 'photo.on.rectangle', md: 'photo_library' },
   camera: { ios: 'camera.fill', md: 'photo_camera' },
   clock: { ios: 'clock', md: 'schedule' },

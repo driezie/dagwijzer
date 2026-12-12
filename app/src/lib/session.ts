@@ -17,11 +17,13 @@ let state: State = { geladen: false, sessie: null };
 const luisteraars = new Set<() => void>();
 const zet = (s: State) => { state = s; luisteraars.forEach((f) => f()); };
 
-// The web build (only for a quick look on the pc) has no secure store; it keeps the session in memory.
+// The web build (only for a quick look on the pc) has no secure store. It keeps the session in memory,
+// and during development in sessionStorage so a reload of the preview does not ask for a new code.
+const devWeb = Platform.OS === 'web' && __DEV__ && typeof sessionStorage !== 'undefined';
 const opslag = {
-  lees: () => (Platform.OS === 'web' ? Promise.resolve(null) : SecureStore.getItemAsync(KEY, OPTIES)),
-  schrijf: (v: string) => (Platform.OS === 'web' ? Promise.resolve() : SecureStore.setItemAsync(KEY, v, OPTIES)),
-  wis: () => (Platform.OS === 'web' ? Promise.resolve() : SecureStore.deleteItemAsync(KEY, OPTIES)),
+  lees: async () => (Platform.OS !== 'web' ? SecureStore.getItemAsync(KEY, OPTIES) : devWeb ? sessionStorage.getItem(KEY) : null),
+  schrijf: async (v: string) => { if (Platform.OS !== 'web') await SecureStore.setItemAsync(KEY, v, OPTIES); else if (devWeb) sessionStorage.setItem(KEY, v); },
+  wis: async () => { if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(KEY, OPTIES); else if (devWeb) sessionStorage.removeItem(KEY); },
 };
 
 export async function laadSessie() {

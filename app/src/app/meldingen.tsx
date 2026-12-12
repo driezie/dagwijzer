@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
 import { Linking } from 'react-native';
 
+import { lijstModifiers } from '@/components/lijst-stijl';
 import { C } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
@@ -46,8 +47,8 @@ export default function MeldingenScherm() {
 
   // Native Form (SwiftUI on iOS) with real toggles; the explanation sits in the section footers.
   return (
-    <Host style={{ flex: 1 }} colorScheme="light">
-      <FieldGroup>
+    <Host style={{ flex: 1, backgroundColor: C.background }} colorScheme="light">
+      <FieldGroup modifiers={lijstModifiers}>
         <FieldGroup.Section title="Deze telefoon">
           <Switch label="Meldingen" value={aan} disabled={bezig || !soorten} onValueChange={(v) => void zet(v)} />
           <FieldGroup.SectionFooter>

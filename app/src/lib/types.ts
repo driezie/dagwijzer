@@ -27,3 +27,4 @@ export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | n
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean };
 export type Meldingen = { antwoord: boolean; storing: boolean; batterij: boolean; foto: boolean };
+export type Profiel = { naam: string; foto: boolean; versie: number };

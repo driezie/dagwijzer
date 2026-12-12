@@ -41,7 +41,7 @@ export default function Bericht() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Scherm titel="Bericht sturen" kop={false} intro="Het bericht staat groot op de tablet, binnen een minuut.">
+      <Scherm titel="Bericht sturen" kop={false} intro="Binnen een minuut verschijnt het bericht over het hele scherm bij oma, met een zacht belletje. Oma kan meteen antwoorden.">
         <Veld label="Bericht" value={tekst} onChangeText={setTekst} multiline maxLength={200} placeholder="Hoi oma! Ik kom morgen om 3 uur." autoFocus />
         <Veld label="Van" value={van} onChangeText={setVan} maxLength={40} placeholder="Je naam" />
         <Veld label="Antwoordknoppen (mag leeg)" value={opties} onChangeText={setOpties} maxLength={80} placeholder="Ja, Nee"

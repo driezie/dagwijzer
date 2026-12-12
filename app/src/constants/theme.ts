@@ -22,6 +22,13 @@ export const C = {
   separator: '#D9D1C3',
   primarySoft: '#E3ECF6',
   surfaceMuted: '#F7F4EE',
+  // Icon tiles in lists, like the iOS Settings app. White icons on these stay above 3:1.
+  tegelBlauw: '#124F8C',
+  tegelGroen: '#2F7D4A',
+  tegelOranje: '#B85C00',
+  tegelRood: '#B83A2E',
+  tegelPaars: '#6B4FA0',
+  tegelGrijs: '#6E675C',
 } as const;
 export type Kleur = keyof typeof C;
 
