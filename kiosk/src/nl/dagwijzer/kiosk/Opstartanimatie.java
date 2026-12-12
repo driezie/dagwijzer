@@ -42,7 +42,7 @@ class Opstartanimatie {
         t.start();
     }
 
-    private static boolean heeftRoot() {
+    static boolean heeftRoot() {
         for (String s : SU) if (new File(s).exists()) return true;
         return false;
     }

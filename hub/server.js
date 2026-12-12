@@ -387,6 +387,50 @@ net.createServer((sock) => {
   sock.on('data', opData);
 }).listen(CFG.vncPoort, () => console.log(`VNC-doorgeefluik op poort ${CFG.vncPoort}`));
 
+// ── Photo frame live ("scherm live overnemen"): the frame calls out, so nothing has to be opened at home ──
+// The frame waits at /api/tablet/live/wacht until someone watches, then sends a JPEG at a time to /live/beeld and
+// gets the taps back in the answer. Viewers on the admin page get the pictures over a WebSocket (/live).
+const live = { kijkers: new Set(), wachters: new Set(), invoer: [], beeld: null, beeldTijd: 0, beelden: 0 };
+if (!staat.lijst) staat.lijst = { laatst: 0 };
+if (!Array.isArray(staat.lijstOpdrachten)) staat.lijstOpdrachten = [];
+const lijstGezien = () => { staat.lijst.laatst = Date.now(); };
+function lijstWacht(res) {
+  lijstGezien();
+  if (live.kijkers.size) return stuur(res, 200, { live: true });
+  const w = { res, timer: null };
+  w.timer = setTimeout(() => { live.wachters.delete(w); stuur(res, 200, { live: false }); }, 25000);
+  live.wachters.add(w);
+  res.on('close', () => { clearTimeout(w.timer); live.wachters.delete(w); });
+}
+function lijstBeeld(res, jpg) {
+  lijstGezien();
+  live.beeld = jpg; live.beeldTijd = Date.now(); live.beelden++;
+  for (const ws of live.kijkers) if (ws.readyState === ws.OPEN && ws.bufferedAmount < 2e6) ws.send(jpg);  // a slow viewer skips frames
+  const invoer = live.invoer.splice(0);
+  stuur(res, 200, { doorgaan: live.kijkers.size > 0, invoer });
+}
+const liveWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+liveWss.on('connection', (ws) => {
+  live.kijkers.add(ws);
+  if (live.kijkers.size === 1) { log('Fotolijst: live meekijken gestart'); live.beelden = 0; }
+  for (const w of live.wachters) { clearTimeout(w.timer); stuur(w.res, 200, { live: true }); }
+  live.wachters.clear();
+  if (live.beeld && Date.now() - live.beeldTijd < 3000) ws.send(live.beeld);
+  ws.on('message', (d) => {
+    try {
+      const o = JSON.parse(d.toString());
+      if (!['tik', 'veeg', 'toets'].includes(o.soort)) return;
+      const getal = (v) => (typeof v === 'number' && isFinite(v) ? v : undefined);
+      live.invoer.push({ soort: o.soort, x: getal(o.x), y: getal(o.y), x2: getal(o.x2), y2: getal(o.y2), ms: getal(o.ms), code: getal(o.code) });
+      if (live.invoer.length > 20) live.invoer.shift();
+    } catch { /* ignore */ }
+  });
+  ws.on('close', () => {
+    live.kijkers.delete(ws);
+    if (!live.kijkers.size) { live.invoer = []; log('Fotolijst: live meekijken gestopt'); }
+  });
+});
+
 const wss = new WebSocketServer({ noServer: true, handleProtocols: (p) => (p.has('binary') ? 'binary' : false) });
 wss.on('connection', (ws) => {
   if (!tabletVnc) { ws.close(4004, 'Tablet niet verbonden voor scherm delen'); return; }
@@ -467,7 +511,16 @@ const server = http.createServer(async (req, res) => {
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
         const lijst = KANALEN.lijst;
-        if (p === '/api/tablet/hartslag' && req.method === 'POST') return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() });
+        if (p === '/api/tablet/hartslag' && req.method === 'POST') {
+          // Status for the admin page (online, version), and the few commands the frame accepts
+          const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
+          staat.lijst = { laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60), web: tekstVeld(info.web, 60) };
+          const opdrachten = staat.lijstOpdrachten.splice(0);
+          bewaar();
+          return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
+        }
+        if (p === '/api/tablet/live/wacht' && req.method === 'GET') return lijstWacht(res);
+        if (p === '/api/tablet/live/beeld' && req.method === 'POST') return lijstBeeld(res, await leesBody(req, 2 * 1024 * 1024));
         if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo('lijst'));
         // The photo frame shows the same Google Agenda (read only)
         if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
@@ -638,6 +691,8 @@ const server = http.createServer(async (req, res) => {
         opdrachtenWachtend: staat.opdrachten,
         screenshotTijd: staat.screenshotTijd,
         vncKlaar: !!tabletVnc,
+        lijst: { ...staat.lijst, online: Date.now() - (staat.lijst.laatst || 0) < 3 * 60e3, live: live.kijkers.size > 0,
+          beeldTijd: live.beeldTijd, wachtend: staat.lijstOpdrachten.length },
         agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
         email: !!(CFG.resendKey && CFG.meldingAan),
         laatsteBericht: staat.laatsteBericht || null,
@@ -690,6 +745,14 @@ const server = http.createServer(async (req, res) => {
       log(invoer.standaard ? 'Dagritme terug naar het standaardritme' : `Dagritme opgeslagen (${staat.ritme.length} momenten)`);
       return stuur(res, 200, { ok: true });
     }
+    // Commands for the photo frame (only these; it picks them up with its next heartbeat, within a minute)
+    if (p === '/api/beheer/lijst/opdracht' && req.method === 'POST') {
+      const { type } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      if (!['herladen', 'update'].includes(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
+      staat.lijstOpdrachten.push({ type, waarde: null, tijd: Date.now() });
+      bewaar(); log(`Fotolijst: opdracht klaargezet (${type})`);
+      return stuur(res, 200, { ok: true });
+    }
     if (p === '/api/beheer/screenshot') {
       if (!fs.existsSync(SCREENSHOT)) return stuur(res, 404, { fout: 'nog geen screenshot' });
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
@@ -731,8 +794,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('upgrade', (req, sock, head) => {
-  if (new URL(req.url, 'http://x').pathname !== '/vnc' || !sessieGeldig(req)) { sock.destroy(); return; }
-  wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
+  const pad = new URL(req.url, 'http://x').pathname;
+  if (!sessieGeldig(req) || (pad !== '/vnc' && pad !== '/live')) { sock.destroy(); return; }
+  const doel = pad === '/live' ? liveWss : wss;
+  doel.handleUpgrade(req, sock, head, (ws) => doel.emit('connection', ws, req));
 });
 
 server.listen(CFG.poort, () => console.log(`Dagwijzer-hub op poort ${CFG.poort}`));

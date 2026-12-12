@@ -115,6 +115,9 @@ public class Hoofd extends Activity {
         // Later, so it never slows down the start itself.
         hand.postDelayed(() -> Opstartanimatie.bijwerken(getApplicationContext()), 30000);
 
+        // Remote control from the admin page (photo frame, needs root): waits at the hub until someone watches
+        hand.postDelayed(() -> Afstand.start(getApplicationContext(), brug.hubUrl(), brug.token()), 10000);
+
         // Updates via de hub: kort na het starten en daarna elke updateMinuten (standaard een half uur)
         bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken());
         final long wacht = brug.updateMinuten() * 60000L;
