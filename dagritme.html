@@ -65,6 +65,22 @@
   .berichtknop[hidden] { display: none; }
   .berichtknop.nieuw::after { content: ''; position: absolute; top: -.4vmin; right: -.4vmin; width: 2.2vmin; height: 2.2vmin; border-radius: 50%; background: #B4472A; border: .4vmin solid var(--kaart); }
 
+  /* Knop Kleuren: rustiger dan Berichten (kaartkleur met rand), zelfde hoogte */
+  .kleurknop { margin-left: 1.6vmin; color: var(--ink); background: var(--kaart); box-shadow: inset 0 0 0 .35vmin var(--zacht); }
+  /* Kleuren kiezen: zes thema's als kaartjes met een klein voorbeeld */
+  .k-raster { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: min-content; gap: 2.4vmin; padding: .6vmin; }
+  .k-thema { display: flex; flex-direction: column; text-align: left; font: 700 4vmin var(--font); color: var(--ink); background: var(--kaart);
+    border: .5vmin solid transparent; border-radius: 3vmin; padding: 1.6vmin; cursor: pointer; min-height: 44px; }
+  .k-thema[aria-pressed="true"] { border-color: var(--accent); }
+  .k-thema:active { transform: scale(.98); }
+  .k-mini { display: grid; grid-template-columns: 40% 1fr; height: 14vmin; border-radius: 1.8vmin; overflow: hidden; margin-bottom: 1.6vmin; box-shadow: inset 0 0 0 .2vmin rgba(0,0,0,.12); }
+  .k-mini i { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  .k-mini i + i { align-items: stretch; padding: 0 1.6vmin; }
+  .k-mini b { display: block; height: 1.2vmin; border-radius: 9px; margin: .6vmin 0; }
+  .k-naam { display: flex; align-items: center; justify-content: space-between; }
+  .k-vink { font-size: 3.4vmin; color: var(--accent); }
+  .k-uitleg { font-weight: 500; font-size: 3vmin; color: var(--zacht); margin-top: .4vmin; }
+
   /* Berichtengeschiedenis: volledig scherm, nieuwste bovenaan */
   .geschiedenis { place-items: stretch; }
   .g-binnen { display: flex; flex-direction: column; height: 100vh; padding: 4vmin 8vw 3vmin; }
@@ -220,7 +236,7 @@
   .wleeg { font-size: 3.8vmin; color: var(--zacht); }
 </style>
 <!-- Laadt lettertype en thema (na de stijlen hierboven, zodat het thema ze kan overschrijven) -->
-<script src="shared/dagwijzer.js?v=4"></script>
+<script src="shared/dagwijzer.js?v=5"></script>
 </head>
 <body data-dagdeel="middag">
   <div id="opstart" aria-hidden="true">
@@ -234,6 +250,7 @@
       <div class="statusbalk">
         <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
         <button class="berichtknop" id="berichtknop">Berichten</button>
+        <button class="berichtknop kleurknop" id="kleurknop">Kleuren</button>
       </div>
       <div class="klok" id="klok"></div>
       <div class="dag" id="dag"></div>
@@ -277,6 +294,13 @@
     </div>
   </div>
 
+  <div class="moment geschiedenis" id="kscherm" hidden>
+    <div class="g-binnen">
+      <div class="g-kop">Kleuren</div>
+      <div class="k-raster" id="k-raster"></div>
+      <div class="m-knoppen"><button class="m-ja" id="k-sluit">Klaar</button></div>
+    </div>
+  </div>
   <div class="moment geschiedenis" id="gscherm" hidden>
     <div class="g-binnen">
       <div class="g-kop">Berichten</div>
@@ -726,6 +750,59 @@
   }
   m('berichtknop').onclick = () => { laatsteAanraking = Date.now(); openGeschiedenis(); };
   m('g-sluit').onclick = sluitGeschiedenis;
+
+  // ── Kleuren kiezen op de tablet zelf (dezelfde thema's als op de beheerpagina) ──
+  // Voorbeeldkleuren per thema (middag): linkerbalk, achtergrond, kaart, accent, tekst
+  const KLEUREN = [
+    { id: 'lucht', naam: 'Lucht', uitleg: 'Zacht kleurverloop', zij: '#DDEBFF', bg: '#E6F5EF', accent: '#174B8C', ink: '#1A2233' },
+    { id: 'zacht', naam: 'Zacht', uitleg: 'Warm en licht', zij: '#BFDDF7', bg: '#E6F2FD', accent: '#0F4C8A', ink: '#0E2A45' },
+    { id: 'papier', naam: 'Papier', uitleg: 'Rustig, als een krant', zij: '#F7F4EE', bg: '#F7F4EE', accent: '#1D4A85', ink: '#1B1A17' },
+    { id: 'natuur', naam: 'Natuur', uitleg: 'Linnen en groen', zij: '#DCE6D3', bg: '#F4F1E7', accent: '#2B5734', ink: '#1F2B1C' },
+    { id: 'donker', naam: 'Donker', uitleg: 'Donker en strak', zij: '#14151B', bg: '#0B0C10', accent: '#86BBFF', ink: '#F2F1ED' },
+    { id: 'contrast', naam: 'Contrast', uitleg: 'Zo duidelijk mogelijk', zij: '#0A3A73', bg: '#FFFFFF', accent: '#0A3A73', ink: '#000000', zijInk: '#FFFFFF' },
+  ];
+  m('k-raster').innerHTML = KLEUREN.map((t) => `<button class="k-thema" data-thema="${t.id}" aria-pressed="false">
+      <span class="k-mini" aria-hidden="true">
+        <i style="background:${t.zij}"><b style="width:40%;background:${t.zijInk || t.ink};opacity:.8"></b><b style="width:50%;height:2vmin;background:${t.zijInk || t.accent}"></b></i>
+        <i style="background:${t.bg}"><b style="background:${t.ink};opacity:.25"></b><b style="height:3vmin;background:${t.accent}"></b><b style="background:${t.ink};opacity:.25"></b></i>
+      </span>
+      <span class="k-naam">${t.naam}<span class="k-vink"></span></span><span class="k-uitleg">${t.uitleg}</span>
+    </button>`).join('');
+  let kleurKlok = null;
+  function tekenKleuren() {
+    const nu = document.documentElement.dataset.thema;
+    m('k-raster').querySelectorAll('.k-thema').forEach((k) => {
+      const ja = k.dataset.thema === nu;
+      k.setAttribute('aria-pressed', String(ja));
+      k.querySelector('.k-vink').textContent = ja ? '✓ gekozen' : '';
+    });
+  }
+  function openKleuren() {
+    tekenKleuren();
+    const el = m('kscherm');
+    el.hidden = false;
+    if (BEWEEG) G.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power1.out', overwrite: true });
+    else el.classList.add('zicht');
+    clearTimeout(kleurKlok); kleurKlok = setTimeout(sluitKleuren, 120000);  // vergeten dicht te doen: na 2 minuten vanzelf terug
+  }
+  function sluitKleuren() {
+    clearTimeout(kleurKlok);
+    const el = m('kscherm');
+    if (el.hidden) return;
+    if (BEWEEG) G.to(el, { opacity: 0, duration: 0.3, onComplete: () => { el.hidden = true; } });
+    else { el.classList.remove('zicht'); el.hidden = true; }
+  }
+  m('k-raster').addEventListener('click', (e) => {
+    const k = e.target.closest('.k-thema'); if (!k) return;
+    laatsteAanraking = Date.now();
+    clearTimeout(kleurKlok); kleurKlok = setTimeout(sluitKleuren, 120000);
+    zetThema(k.dataset.thema);
+    // The new stylesheet needs a moment to load; mark the choice once it is applied
+    const kijk = () => { if (document.documentElement.dataset.thema === k.dataset.thema) tekenKleuren(); else setTimeout(kijk, 50); };
+    kijk();
+  });
+  m('kleurknop').onclick = () => { laatsteAanraking = Date.now(); openKleuren(); };
+  m('k-sluit').onclick = sluitKleuren;
 
   let eersteRender = true;
   let opstarten = true;  // zolang het opstartscherm er nog staat

@@ -10,7 +10,7 @@ const INSTELLINGEN = {
   // Lettertype van Google Fonts (Medium 500 en Bold 700). Vergelijk ze op lettertypes.html
   lettertype: 'Figtree',
   // Standaardontwerp van Dagritme: zacht, papier, donker, natuur, contrast of lucht.
-  // Op de beheerpagina kun je een ander thema kiezen; die keuze onthoudt de tablet zelf.
+  // Een ander thema kies je op de tablet (knop Kleuren) of op de beheerpagina; de tablet onthoudt de keuze.
   thema: 'lucht',
   // Weer via Open-Meteo (gratis, geen account). Vul oma's woonplaats in; null = geen weer.
   // Coördinaten vind je door de plaats op te zoeken op https://open-meteo.com
@@ -48,6 +48,21 @@ const THEMAS = ['zacht', 'papier', 'lucht', 'natuur', 'donker', 'contrast'];
   else document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${href}">`);
   document.documentElement.dataset.thema = naam;
 })();
+
+// Switch theme while the page is open (chosen on the tablet itself): the new stylesheet loads first,
+// then the old one goes, so the screen never shows a moment without a theme.
+function zetThema(naam) {
+  if (THEMAS.indexOf(naam) < 0) return;
+  try { localStorage.setItem('dagwijzer-thema', naam); } catch (e) { /* geen opslag */ }
+  if (document.documentElement.dataset.thema === naam) return;
+  const oud = Array.from(document.querySelectorAll('link[href*="shared/themas/"]'));
+  const klaar = () => { oud.forEach((l) => l.remove()); document.documentElement.dataset.thema = naam; };
+  if (naam === 'zacht') { klaar(); return; }
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = `shared/themas/${naam}.css`;
+  l.onload = klaar; l.onerror = klaar;
+  document.head.appendChild(l);
+}
 
 const DW = (() => {
   const DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
@@ -419,8 +434,7 @@ const DW = (() => {
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
     else if (o.type === 'instellingen' && KIOSK && KIOSK.instellingen) KIOSK.instellingen(String(o.waarde || 'toegankelijkheid'));
     else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0) {
-      try { localStorage.setItem('dagwijzer-thema', o.waarde); } catch (e) { /* geen opslag */ }
-      if (document.documentElement.dataset.thema !== o.waarde) herlaad();
+      zetThema(o.waarde);
     }
     else if (o.type === 'geluid') window.dispatchEvent(new CustomEvent('dw-geluid', { detail: o.waarde || {} }));
     else if (o.type === 'testtijd') {
