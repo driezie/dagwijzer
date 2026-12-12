@@ -34,7 +34,8 @@ import android.webkit.WebViewClient;
  */
 public class Hoofd extends Activity {
     static final String TAG = "Dagwijzer";
-    static final String START = "file:///android_asset/www/dagritme.html";
+    /** Page that is shown: "start" in config.json (e.g. wit.html on the Frameo frame), otherwise dagritme.html. */
+    static String pagina = "dagritme.html";
 
     WebView web;
     View opstart;   // eigen opstartscherm boven de WebView, tot Dagwijzer helemaal klaarstaat
@@ -59,6 +60,13 @@ public class Hoofd extends Activity {
         zetVolume(prefs().getInt("volume", 70));
 
         brug = new Brug(this);
+        pagina = brug.startPagina();
+        // A new app brings its own (newer) page: forget a page downloaded for the previous app version
+        if (!bundelVersie().equals(prefs().getString("bundel", ""))) {
+            String oud = prefs().getString("wwwMap", null);
+            prefs().edit().remove("wwwMap").remove("wwwVersie").putString("bundel", bundelVersie()).apply();
+            if (oud != null) wis(new java.io.File(oud));
+        }
         richtApparaatIn();
 
         WebView.setWebContentsDebuggingEnabled(true); // via USB te inspecteren (chrome://inspect)
@@ -108,10 +116,11 @@ public class Hoofd extends Activity {
         // Later, so it never slows down the start itself.
         hand.postDelayed(() -> Opstartanimatie.bijwerken(getApplicationContext()), 30000);
 
-        // Updates via de hub: kort na het starten en daarna elk half uur
-        bijwerker = new Bijwerker(this, brug.hubUrl(), brug.token());
+        // Updates via de hub: kort na het starten en daarna elke updateMinuten (standaard een half uur)
+        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken());
+        final long wacht = brug.updateMinuten() * 60000L;
         hand.postDelayed(new Runnable() {
-            @Override public void run() { bijwerker.zoek(); hand.postDelayed(this, 30 * 60000L); }
+            @Override public void run() { bijwerker.zoek(); hand.postDelayed(this, wacht); }
         }, 20000);
     }
 
@@ -141,6 +150,12 @@ public class Hoofd extends Activity {
     };
 
     String bundelVersie() { return brug.bundelVersie(); }
+
+    private static void wis(java.io.File f) {
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) wis(k);
+        f.delete();
+    }
 
     /** Alleen als device owner: echte vergrendelmodus en vaste instellingen. */
     void richtApparaatIn() {
@@ -311,6 +326,22 @@ public class Hoofd extends Activity {
     SharedPreferences prefs() { return getSharedPreferences("dagwijzer", MODE_PRIVATE); }
 
     void opUi(Runnable r) { hand.post(r); }
+
+    /**
+     * Night: the screen goes fully dark. Brightness 0 still leaves the backlight glowing on this panel,
+     * so the panel is switched off like the power button (KEYCODE_SLEEP via root: it only sleeps, never toggles).
+     * An exact alarm wakes the screen at wekOm; the power button wakes it in between.
+     */
+    void schermUit(long wekOm) {
+        if (wekOm > System.currentTimeMillis()) {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 7,
+                    new Intent(this, Opstart.class).setAction(Opstart.WEKKER), android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, wekOm, pi);
+        }
+        try { new ProcessBuilder("su", "-c", "input keyevent 223").start(); }
+        catch (Exception e) { Log.e(TAG, "scherm uit", e); }
+    }
 
     // Terug- en zoekknop doen niets; Dagwijzer is het enige wat er is
     @Override

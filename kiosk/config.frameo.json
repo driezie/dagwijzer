@@ -1,0 +1,11 @@
+{
+  "versie": "1.10",
+  "versieCode": 11,
+  "hubUrl": "@hubUrl",
+  "token": "@lijstToken",
+  "licht": true,
+  "start": "wit.html",
+  "updateUrl": "@hubUrl",
+  "updateToken": "@lijstToken",
+  "updateMinuten": 5
+}

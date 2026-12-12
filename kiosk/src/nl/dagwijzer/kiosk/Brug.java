@@ -45,11 +45,29 @@ public class Brug {
 
     String hubUrl() { return config.optString("hubUrl", "").replaceAll("/$", ""); }
     String token() { return config.optString("token", ""); }
+    /** Where updates come from: own address and key (the frame), otherwise the hub. */
+    String updateUrl() { String u = config.optString("updateUrl", ""); return u.isEmpty() ? hubUrl() : u.replaceAll("/$", ""); }
+    String updateToken() { String t = config.optString("updateToken", ""); return t.isEmpty() ? token() : t; }
+    int updateMinuten() { return Math.max(1, config.optInt("updateMinuten", 30)); }
+
+    final Lampje lampje = new Lampje();
+
+    /** Pattern for the RGB light, see Lampje. Does nothing on devices without it. */
+    @JavascriptInterface
+    public void lampje(String json) { lampje.zet(json); }
+    String startPagina() {
+        String p = config.optString("start", "dagritme.html");
+        return p.matches("[a-z-]+\\.html") ? p : "dagritme.html";
+    }
     String bundelVersie() { return config.optString("wwwVersie", "ingebouwd"); }
 
     /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */
     @JavascriptInterface
     public void klaar() { app.klaar(); }
+
+    /** Night: switch the screen fully off (backlight and panel) and wake it again at the given time (ms since 1970). */
+    @JavascriptInterface
+    public void schermUit(double wekOm) { app.opUi(() -> app.schermUit((long) wekOm)); }
 
     @JavascriptInterface
     public void zoekUpdate() { if (app.bijwerker != null) app.bijwerker.zoek(); }
@@ -64,6 +82,8 @@ public class Brug {
         try {
             c.put("hubUrl", config.optString("hubUrl", ""));
             c.put("token", config.optString("token", ""));
+            c.put("licht", config.optBoolean("licht", false));   // light mode for slow hardware
+            c.put("lampje", Lampje.aanwezig());
             c.put("versie", config.optString("versie", "app") + " · web " + app.prefs().getString("wwwVersie", bundelVersie()));
         } catch (Exception ignored) { }
         return c.toString();

@@ -2,13 +2,19 @@
 
 Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
           python publiceer.py --app     → ook de kiosk-app (apk), als de versieCode hoger is
+          python publiceer.py --config config.frameo.json [--app]
+                                        → de fotolijst (uit uit-frameo/, kanaal "lijst" op de hub)
 Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
 """
-import getpass, http.cookiejar, json, os, sys, urllib.parse, urllib.request
+import getpass, http.cookiejar, json, os, re, sys, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
-versie = json.load(open(os.path.join(HIER, 'uit', 'versie.json'), encoding='utf-8'))
+UIT, KANAAL = os.path.join(HIER, 'uit'), ''
+if '--config' in sys.argv:
+    naam = re.sub(r'^config\.|\.json$', '', os.path.basename(sys.argv[sys.argv.index('--config') + 1]))
+    UIT, KANAAL = os.path.join(HIER, 'uit-' + naam), '?kanaal=lijst'
+versie = json.load(open(os.path.join(UIT, 'versie.json'), encoding='utf-8'))
 hub = cfg['hubUrl'].rstrip('/')
 
 jar = http.cookiejar.CookieJar()
@@ -25,11 +31,12 @@ if not sleutel:
 def stuur(pad, bestand, kop):
     if sleutel:
         kop = dict(kop, Authorization='Bearer ' + sleutel)
-    req = urllib.request.Request(hub + pad, data=open(bestand, 'rb').read(), method='POST', headers=kop)
+    req = urllib.request.Request(hub + pad + KANAAL, data=open(bestand, 'rb').read(), method='POST', headers=kop)
     print(pad, '->', json.loads(web.open(req).read()))
 
-stuur('/api/beheer/update/www', os.path.join(HIER, 'uit', 'www.zip'), {'X-Versie': versie['wwwVersie']})
+stuur('/api/beheer/update/www', os.path.join(UIT, 'www.zip'), {'X-Versie': versie['wwwVersie']})
 if '--app' in sys.argv:
-    stuur('/api/beheer/update/apk', os.path.join(HIER, 'uit', 'dagwijzer-kiosk.apk'),
+    stuur('/api/beheer/update/apk', os.path.join(UIT, 'dagwijzer-kiosk.apk'),
           {'X-Versie-Code': str(versie['versieCode']), 'X-Versie': versie['versie']})
-print('Klaar. De tablet werkt zichzelf bij (direct, of uiterlijk binnen 30 minuten).')
+print('Klaar. De fotolijst werkt zichzelf bij binnen een paar minuten.' if KANAAL else
+      'Klaar. De tablet werkt zichzelf bij (direct, of uiterlijk binnen 30 minuten).')

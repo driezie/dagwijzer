@@ -204,6 +204,15 @@
   .nu-lijn::before, .nu-lijn::after { content: ''; flex: 1; height: .5vmin; background: var(--accent); border-radius: 9px; }
 
 
+  /* Lichte stand (trage hardware, aangezet door de app): zelfde indeling, geen dure effecten.
+     !important omdat de thema's na deze regels laden. */
+  html.licht body, html.licht .moment { background: var(--bg) !important; transition: none !important; }
+  html.licht .zij { background: transparent !important; }
+  html.licht .lijst, html.licht .g-lijst { -webkit-mask-image: none !important; mask-image: none !important; }
+  html.licht .rij.nu, html.licht .lijst .rij.nu { box-shadow: 0 0 0 .6vmin var(--accent) !important; }
+  html.licht .w-mist { filter: none !important; }
+  html.licht .w-vlok { box-shadow: none !important; }
+
   /* Volledig-scherm moment: rustig in beeld, nooit met geluid, verdwijnt vanzelf */
   .moment { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); opacity: 0; transition: opacity 2s ease; }
   .moment.zicht { opacity: 1; }
@@ -319,7 +328,11 @@
   // Rustig en alleen bij een verandering: nooit iets dat steeds beweegt om de aandacht te trekken.
   // Zonder internet (geen GSAP) of met "minder beweging" aan werkt alles gewoon, zonder animatie.
   const G = window.gsap;
-  const RUSTIG = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Light mode for slow hardware (the Frameo frame): the app turns it on via config.json ("licht": true).
+  // Same screen, but no motion and none of the effects a weak GPU struggles with (see .licht in the CSS).
+  const LICHT = (() => { try { return !!(window.Kiosk && JSON.parse(window.Kiosk.config()).licht); } catch (e) { return false; } })();
+  if (LICHT) document.documentElement.classList.add('licht');
+  const RUSTIG = matchMedia('(prefers-reduced-motion: reduce)').matches || LICHT;
   const BEWEEG = !!G && !RUSTIG;
   if (G && window.ScrollToPlugin) G.registerPlugin(ScrollToPlugin);
   // Animaties lopen op echte tijd: als het scherm even hapert, springt alles naar het eindbeeld

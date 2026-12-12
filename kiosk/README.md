@@ -58,6 +58,41 @@ De tablet haalt de update direct op (de hub stuurt een opdracht mee), en anders 
    `adb shell settings put secure enabled_accessibility_services net.christianbeier.droidvnc_ng/net.christianbeier.droidvnc_ng.InputService`
 5. Eén keer "scherm delen" vanaf de beheerpagina, tijdens **onderhoud**, en bij de Android-vraag "Don't show again" aanvinken en "Start now" tikken.
 
+## Op een Denver Frameo-fotolijst (Android 6.0.1)
+
+De app werkt vanaf Android 6.0 (API 23), dus ook op de Denver Frameo 10,1 inch (Harmony PFF-1081). Frameo is daar helemaal van verwijderd (back-up in `Documents/Frameo-backup`).
+
+```powershell
+python bouw.py --config config.frameo.json
+adb install -r uit-frameo/dagwijzer-kiosk.apk
+adb shell dpm set-device-owner nl.dagwijzer.kiosk/.Beheerder
+```
+
+- `config.frameo.json` heeft **geen hub**: de hub kent maar één tablet, en met hetzelfde token zou de lijst de opdrachten, berichten en hartslag van oma's tablet overnemen. Zonder hub toont Dagwijzer het ingebouwde dagritme en het voorbeeldbericht.
+- Uitvoer in `uit-frameo/`, zodat `publiceer.py` nooit per ongeluk deze versie naar de hub stuurt.
+- Scherm delen (droidVNC-NG) werkt niet: die app vraagt Android 7 of hoger.
+- De lijst heeft geen terugknop; de uitweg is ADB. De lijst heeft root, dus de beheerdersrol gaat er ook zonder hub af:
+  `adb shell "su -c 'rm /data/system/device_owner.xml /data/system/device_policies.xml'"` en daarna `adb reboot`.
+
+### Fotolijst bijwerken zonder kabel
+
+De lijst haalt elke 5 minuten zijn eigen updates op bij de hub (kanaal `lijst`). Hij gebruikt daarvoor
+`lijstToken` uit `config.local.json`; op de hub staat dezelfde waarde als `LIJST_TOKEN`. Die sleutel mag
+alleen updates ophalen, dus de lijst ziet nooit de opdrachten, berichten of antwoorden van oma.
+
+```
+python bouw.py --config config.frameo.json
+python publiceer.py --config config.frameo.json          # alleen de pagina
+python publiceer.py --config config.frameo.json --app    # ook de app; verhoog eerst versieCode
+```
+
+### Het lampje
+
+De lijst heeft één RGB-lampje (`/sys/class/leds/red|green|blue`): alle leds krijgen dezelfde kleur.
+De pagina stuurt een patroon met `Kiosk.lampje(json)`, per kanaal een vast getal of een golf
+`{min, max, periode, fase}`. De app schrijft het met root (`Lampje.java`). Nu is het wit:
+rustig ademen overdag, gedimd 's avonds, uit 's nachts en sneller bij een nieuw bericht.
+
 ## Uitweg
 
 - **Beheerpagina → "Vergrendeling 10 minuten open"**: om bv. wifi in te stellen. Gaat daarna vanzelf weer dicht.

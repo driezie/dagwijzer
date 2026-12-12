@@ -40,8 +40,8 @@ class Bijwerker {
     static String startUrl(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences("dagwijzer", Context.MODE_PRIVATE);
         String map = p.getString("wwwMap", null);
-        if (map != null && new File(map, "dagritme.html").exists()) return "file://" + map + "/dagritme.html";
-        return Hoofd.START;
+        if (map != null && new File(map, Hoofd.pagina).exists()) return "file://" + map + "/" + Hoofd.pagina;
+        return "file:///android_asset/www/" + Hoofd.pagina;
     }
 
     void zoek() {
@@ -75,7 +75,7 @@ class Bijwerker {
         File doel = new File(app.getFilesDir(), "www-" + versie.replaceAll("[^A-Za-z0-9._-]", "_"));
         verwijder(doel);
         pakUit(zip, doel);
-        if (!new File(doel, "dagritme.html").exists()) throw new Exception("dagritme.html ontbreekt in de update");
+        if (!new File(doel, Hoofd.pagina).exists()) throw new Exception(Hoofd.pagina + " ontbreekt in de update");
         String oud = app.prefs().getString("wwwMap", null);
         app.prefs().edit().putString("wwwMap", doel.getAbsolutePath()).putString("wwwVersie", versie).apply();
         if (oud != null && !oud.equals(doel.getAbsolutePath())) verwijder(new File(oud));

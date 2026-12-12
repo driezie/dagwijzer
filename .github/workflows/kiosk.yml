@@ -10,7 +10,7 @@ name: Kiosk publiceren
 on:
   push:
     branches: [main]
-    paths: ['dagritme.html', 'shared/**', 'kiosk/**', '.github/workflows/kiosk.yml']
+    paths: ['dagritme.html', 'wit.html', 'img/**', 'shared/**', 'kiosk/**', '.github/workflows/kiosk.yml']
   workflow_dispatch:
     inputs:
       app:
@@ -79,8 +79,17 @@ jobs:
       - name: Naar de hub sturen
         run: python3 kiosk/publiceer.py ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
 
+      # The Denver photo frame (wit.html): own build with config.frameo.json, channel "lijst" on the hub
+      - name: Fotolijst bouwen
+        run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py --config config.frameo.json
+
+      - name: Fotolijst naar de hub sturen
+        run: python3 kiosk/publiceer.py --config config.frameo.json ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: dagwijzer-kiosk
-          path: kiosk/uit/
+          path: |
+            kiosk/uit/
+            kiosk/uit-frameo/
           retention-days: 14

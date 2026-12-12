@@ -1,6 +1,7 @@
 """Bouwt de Dagwijzer kiosk-app (APK) zonder Gradle: aapt2 → javac → d8 → zipalign → apksigner.
 
-Gebruik:  python bouw.py            (bouwt kiosk/uit/dagwijzer-kiosk.apk)
+Gebruik:  python bouw.py                            (bouwt kiosk/uit/dagwijzer-kiosk.apk)
+          python bouw.py --config config.frameo.json (andere instellingen, uitvoer in kiosk/uit-frameo/)
 Vereist:  config.local.json naast dit script (zie config.voorbeeld.json) en de bouwtools in
           %LOCALAPPDATA%/dagwijzer-bouw (JDK 17 + Android build-tools 34 + platform 25).
 
@@ -30,6 +31,7 @@ IN_CI = bool(os.environ.get('CI'))
 WERK = os.path.join(HIER, 'werk')
 UIT = os.path.join(HIER, 'uit')
 SLEUTEL = os.path.join(HIER, 'sleutel', 'dagwijzer.keystore')
+MIN_SDK = '23'   # Android 6.0: Galaxy Tab (7.1) and the Denver Frameo frame (6.0.1)
 
 
 def draai(*cmd, **kw):
@@ -40,11 +42,13 @@ def draai(*cmd, **kw):
 def web_bundelen(assets):
     """Kopieert Dagritme met alles wat het nodig heeft, zodat het offline werkt."""
     www = os.path.join(assets, 'www')
-    for rel in ['dagritme.html', 'shared/dagwijzer.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
+    for rel in ['dagritme.html', 'wit.html', 'shared/dagwijzer.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
         doel = os.path.join(www, rel)
         os.makedirs(os.path.dirname(doel), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), doel)
     shutil.copytree(os.path.join(ROOT, 'shared', 'themas'), os.path.join(www, 'shared', 'themas'))
+    shutil.copytree(os.path.join(ROOT, 'img', 'ill'), os.path.join(www, 'img', 'ill'))  # illustrations per moment
+    shutil.copytree(os.path.join(ROOT, 'img', 'profiel'), os.path.join(www, 'img', 'profiel'))  # profile picture
     os.makedirs(os.path.join(www, 'vendor'), exist_ok=True)
     for f in ('gsap.min.js', 'ScrollToPlugin.min.js'):
         shutil.copy2(os.path.join(GSAP, f), os.path.join(www, 'vendor', f))
@@ -62,10 +66,24 @@ def web_bundelen(assets):
 
 
 def main():
-    cfg_pad = os.path.join(HIER, 'config.local.json')
+    global UIT
+    cfg_naam = 'config.local.json'
+    if '--config' in sys.argv:
+        cfg_naam = sys.argv[sys.argv.index('--config') + 1]
+        # Own output folder, so a variant never overwrites the files publiceer.py sends to the hub
+        UIT = os.path.join(HIER, 'uit-' + re.sub(r'^config\.|\.json$', '', os.path.basename(cfg_naam)))
+    cfg_pad = os.path.join(HIER, cfg_naam)
     if not os.path.exists(cfg_pad):
-        sys.exit('config.local.json ontbreekt (kopieer config.voorbeeld.json)')
+        sys.exit(f'{cfg_naam} ontbreekt (kopieer config.voorbeeld.json)')
     cfg = json.load(open(cfg_pad, encoding='utf-8'))
+    # "@key" takes that value from config.local.json, so secrets never end up in a committed config
+    lokaal_pad = os.path.join(HIER, 'config.local.json')
+    for k, v in list(cfg.items()):
+        if isinstance(v, str) and v.startswith('@'):
+            lokaal = json.load(open(lokaal_pad, encoding='utf-8')) if os.path.exists(lokaal_pad) else {}
+            if not lokaal.get(v[1:]):
+                sys.exit(f'{k}: "{v[1:]}" ontbreekt in config.local.json')
+            cfg[k] = lokaal[v[1:]]
     versie = cfg.get('versie', '1.0')
     code = int(os.environ.get('VERSIE_CODE') or cfg.get('versieCode', 1))
     cfg['versieCode'] = code
@@ -98,7 +116,7 @@ def main():
     gen = os.path.join(WERK, 'gen'); os.makedirs(gen)
     basis = os.path.join(WERK, 'basis.apk')
     draai(exe('aapt2.exe'), 'link', '-I', ANDROID_JAR, '--manifest', os.path.join(HIER, 'AndroidManifest.xml'),
-          '-A', assets, '--java', gen, '--min-sdk-version', '24', '--target-sdk-version', '25',
+          '-A', assets, '--java', gen, '--min-sdk-version', MIN_SDK, '--target-sdk-version', '25',
           '--version-code', str(code), '--version-name', versie, '-o', basis, os.path.join(WERK, 'res.zip'))
 
     # 2. Java compileren (Java 8 voor Android 7.1)
@@ -112,7 +130,7 @@ def main():
     # 3. Naar Android-bytecode (dex)
     env = dict(os.environ, JAVA_HOME=JDK, PATH=os.path.join(JDK, 'bin') + os.pathsep + os.environ['PATH'])
     dex = os.path.join(WERK, 'dex'); os.makedirs(dex)
-    draai(exe('d8.bat'), '--release', '--min-api', '24', '--lib', ANDROID_JAR, '--output', dex,
+    draai(exe('d8.bat'), '--release', '--min-api', MIN_SDK, '--lib', ANDROID_JAR, '--output', dex,
           *glob.glob(os.path.join(klassen, '**', '*.class'), recursive=True), env=env)
 
     # 4. dex toevoegen, uitlijnen en ondertekenen
@@ -131,8 +149,8 @@ def main():
               '-dname', 'CN=Dagwijzer kiosk')
     apk = os.path.join(UIT, 'dagwijzer-kiosk.apk')
     draai(exe('apksigner.bat'), 'sign', '--ks', SLEUTEL, '--ks-pass', 'pass:dagwijzer', '--ks-key-alias', 'dagwijzer',
-          '--min-sdk-version', '24', '--out', apk, uitgelijnd, env=env)
-    draai(exe('apksigner.bat'), 'verify', '--min-sdk-version', '24', apk, env=env)
+          '--min-sdk-version', MIN_SDK, '--out', apk, uitgelijnd, env=env)
+    draai(exe('apksigner.bat'), 'verify', '--min-sdk-version', MIN_SDK, apk, env=env)
     print(f'\nKlaar: {apk} ({os.path.getsize(apk) // 1024} KB), versie {versie} ({code})')
 
 

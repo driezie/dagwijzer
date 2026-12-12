@@ -36,6 +36,8 @@ const INSTELLINGEN = {
 // dan INSTELLINGEN.thema. "zacht" heeft geen extra bestand nodig. Vergelijk ze op themas.html
 const THEMAS = ['zacht', 'papier', 'lucht', 'natuur', 'donker', 'contrast'];
 (() => {
+  // A page with its own design (wit.html on the photo frame) sets window.DW_GEEN_THEMA before this script
+  if (window.DW_GEEN_THEMA) { document.documentElement.dataset.thema = 'eigen'; return; }
   let gekozen = null;
   try { gekozen = localStorage.getItem('dagwijzer-thema'); } catch (e) { /* geen opslag */ }
   if (THEMAS.indexOf(gekozen) < 0) gekozen = null;
@@ -592,5 +594,6 @@ const DW = (() => {
   return { nu, berichten, berichtGelezen, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
-    get WEER() { return WEER; } };
+    get WEER() { return WEER; },
+    get AGENDA() { return AGENDA; } };
 })();
