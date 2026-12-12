@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { getSessie, wisSessie } from './session';
+import { getSessie, useSessie, wisSessie } from './session';
 
 export class HubFout extends Error {
   constructor(message: string, public status = 0) { super(message); }
@@ -59,19 +59,27 @@ export function useHub<T>(pad: string, elke = 0) {
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(true);
   const levend = useRef(true);
+  // Load again when this phone gets (another) key, e.g. right after pairing.
+  const sleutel = useSessie().sessie?.sleutel;
 
   // Results are only applied in promise callbacks, never synchronously in the effect.
-  const haal = useCallback(() => hub<T>(pad).then(
+  const haal = useCallback(() => (sleutel ? hub<T>(pad) : Promise.reject(new HubFout('Niet gekoppeld.'))).then(
     (d) => { if (levend.current) { setData(d); setFout(null); } },
     (e: Error) => { if (levend.current) setFout(e.message); },
-  ).finally(() => { if (levend.current) setBezig(false); }), [pad]);
+  ).finally(() => { if (levend.current) setBezig(false); }), [pad, sleutel]);
 
   const vernieuw = useCallback(async () => { setBezig(true); await haal(); }, [haal]);
 
-  // Load when the screen comes into view (also after a sheet closes), then every `elke` ms while in front.
-  useFocusEffect(useCallback(() => { void haal(); }, [haal]));
+  // Load on mount, again when the screen comes back into view (after a sheet closes), and every `elke` ms
+  // while in front. The first focus is skipped: native tabs on web do not always send it, so mount loads.
+  const gezien = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (gezien.current) void haal();
+    gezien.current = true;
+  }, [haal]));
   useEffect(() => {
     levend.current = true;
+    void haal();
     if (!elke) return () => { levend.current = false; };
     const t = setInterval(() => { if (AppState.currentState === 'active') void haal(); }, elke);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void haal(); });

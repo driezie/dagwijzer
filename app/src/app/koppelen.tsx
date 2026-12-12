@@ -43,7 +43,7 @@ export default function Koppelen() {
       <Scherm titel="Dagwijzer" intro="Beheer op afstand het scherm van je naaste: berichten, foto's en het dagritme.">
         <Kaart titel="Koppel deze telefoon">
           <T v="body" kleur={C.muted} style={{ marginBottom: Space.lg }}>
-            Vraag iemand die Dagwijzer al beheert om een koppelcode. Die maak je op de beheerpagina of in de app onder Meer en dan Telefoons.
+            Vraag iemand die Dagwijzer al beheert om een koppelcode. Die maak je op de beheerpagina of in de app onder Instellingen en dan Telefoons.
           </T>
           <Veld label="Je naam" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoComplete="given-name"
             textContentType="givenName" maxLength={40} returnKeyType="next" uitleg="Zo zien anderen welke telefoon dit is." />

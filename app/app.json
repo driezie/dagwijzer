@@ -10,10 +10,14 @@
     "ios": {
       "bundleIdentifier": "studio.driezie.dagwijzer",
       "supportsTablet": false,
-      "config": { "usesNonExemptEncryption": false },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "nl",
-        "CFBundleLocalizations": ["nl"]
+        "CFBundleLocalizations": [
+          "nl"
+        ]
       }
     },
     "android": {
@@ -24,9 +28,14 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false
     },
-    "web": { "output": "single", "favicon": "./assets/favicon.png", "lang": "nl" },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "lang": "nl"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -34,7 +43,11 @@
       "expo-image",
       [
         "expo-splash-screen",
-        { "backgroundColor": "#F4F1EA", "image": "./assets/splash-icon.png", "imageWidth": 120 }
+        {
+          "backgroundColor": "#F4F1EA",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
       ],
       [
         "expo-image-picker",
@@ -44,12 +57,23 @@
           "microphonePermission": false
         }
       ],
-      ["expo-notifications", { "color": "#124F8C" }],
-      "@react-native-community/datetimepicker"
+      [
+        "expo-notifications",
+        {
+          "color": "#124F8C"
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-font"
     ],
-    "experiments": { "typedRoutes": true, "reactCompiler": true },
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
     "owner": "driezie",
     "description": "Beheer op afstand het rustige scherm van iemand met dementie: berichten, foto's en dagritme.",
-    "runtimeVersion": { "policy": "appVersion" }
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }

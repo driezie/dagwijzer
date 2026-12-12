@@ -9,9 +9,9 @@ import { createRequire } from 'node:module';
 const [, , HUB, FOTO] = process.argv;
 const require = createRequire(path.join(HUB, 'package.json'));
 const WebSocket = require('ws');
-const POORT = 5262, BASIS = `http://127.0.0.1:${POORT}`;
+const POORT = Number(process.env.ROOK_POORT || 5262), BASIS = `http://127.0.0.1:${POORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'dw-rook-'));
-const hub = spawn(process.execPath, ['server.js'], { cwd: HUB, env: { ...process.env, PORT: String(POORT), VNC_POORT: '5263', DATA_MAP: data,
+const hub = spawn(process.execPath, ['server.js'], { cwd: HUB, env: { ...process.env, PORT: String(POORT), VNC_POORT: String(POORT + 1), DATA_MAP: data,
   TABLET_TOKEN: 'rooktest-tablet-1234567890', BEHEER_WACHTWOORD: 'rooktest-wachtwoord', LIJST_TOKEN: 'rooktest-lijst-1234567890', APP_DEV: 'aan' }, stdio: 'ignore' });
 let ok = 0, mis = 0;
 const check = (naam, v) => { v ? ok++ : mis++; console.log(`${v ? 'ok ' : 'MIS'} ${naam}`); };

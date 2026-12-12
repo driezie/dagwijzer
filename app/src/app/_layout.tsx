@@ -50,7 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="logboek" options={detail} />
           <Stack.Screen name="onderhoud" options={detail} />
           <Stack.Screen name="telefoons" options={detail} />
-          <Stack.Screen name="meldingen" options={detail} />
+          <Stack.Screen name="meldingen" options={{ ...detail, title: 'Meldingen', headerLargeTitle: true, headerTransparent: true, headerBlurEffect: 'systemChromeMaterial' }} />
         </Stack.Protected>
       </Stack>
     </GestureHandlerRootView>

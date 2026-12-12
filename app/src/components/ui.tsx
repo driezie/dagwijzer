@@ -53,7 +53,7 @@ type KnopSoort = 'hoofd' | 'zacht' | 'gevaar';
 export function Knop({ label, onPress, soort = 'hoofd', bezig = false, uit = false, style, hint }: {
   label: string; onPress: () => void; soort?: KnopSoort; bezig?: boolean; uit?: boolean; style?: StyleProp<ViewStyle>; hint?: string;
 }) {
-  const kleuren = { hoofd: [C.primary, C.onPrimary], zacht: [C.soft, C.ink], gevaar: [C.badBg, C.badInk] }[soort];
+  const [bg, fg, rand] = { hoofd: [C.primary, C.onPrimary, C.primary], zacht: [C.primarySoft, C.primary, C.primarySoft], gevaar: [C.surface, C.badInk, C.separator] }[soort];
   return (
     <Pressable
       accessibilityRole="button"
@@ -62,9 +62,9 @@ export function Knop({ label, onPress, soort = 'hoofd', bezig = false, uit = fal
       accessibilityState={{ disabled: uit || bezig, busy: bezig }}
       disabled={uit || bezig}
       onPress={() => { void Haptics.selectionAsync().catch(() => {}); onPress(); }}
-      style={({ pressed }) => [s.knop, { backgroundColor: kleuren[0], opacity: uit ? 0.5 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [s.knop, { backgroundColor: bg, borderColor: rand, opacity: uit ? 0.4 : pressed ? 0.76 : 1 }, style]}
     >
-      {bezig ? <ActivityIndicator color={kleuren[1]} /> : <T v="headline" kleur={kleuren[1]} style={{ textAlign: 'center' }}>{label}</T>}
+      {bezig ? <ActivityIndicator color={fg} /> : <T v="headline" kleur={fg} style={{ textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 }
@@ -155,9 +155,9 @@ export function Keuze<W extends string | number>({ opties, waarde, kies, label }
 export const s = StyleSheet.create({
   scherm: { paddingHorizontal: Space.lg },
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
-  kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, marginBottom: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, marginBottom: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   kaartKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },
-  knop: { minHeight: Size.button, borderRadius: Radius.lg, paddingHorizontal: Space.lg, paddingVertical: Space.md, alignItems: 'center', justifyContent: 'center' },
+  knop: { minHeight: Size.button, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: Space.lg, paddingVertical: Space.md, alignItems: 'center', justifyContent: 'center' },
   knoppen: { gap: Space.sm, marginTop: Space.md },
   pil: { paddingHorizontal: Space.md, paddingVertical: Space.xs, borderRadius: Radius.pill, alignSelf: 'flex-start' },
   rij: { minHeight: Size.tap + Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm },

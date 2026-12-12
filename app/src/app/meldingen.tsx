@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Linking, Switch, View } from 'react-native';
+import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
+import { Linking } from 'react-native';
 
-import { Kaart, Knop, Melding, Rij, Scherm, T } from '@/components/ui';
-import { C, Space } from '@/constants/theme';
+import { C } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
 import type { Meldingen } from '@/lib/types';
@@ -44,29 +44,40 @@ export default function MeldingenScherm() {
     } finally { setBezig(false); }
   }
 
+  // Native Form (SwiftUI on iOS) with real toggles; the explanation sits in the section footers.
   return (
-    <Scherm titel="Meldingen" kop={false} intro="Je telefoon waarschuwt je als er iets is. De e-mails van de server blijven gewoon komen.">
-      <Kaart>
-        <Rij titel="Meldingen op deze telefoon" sub={aan ? 'Aan' : 'Uit'} laatste
-          rechts={<Switch value={aan} disabled={bezig || !soorten} onValueChange={(v) => void zet(v)} trackColor={{ true: C.primary }}
-            accessibilityLabel="Meldingen op deze telefoon" />} />
-      </Kaart>
-      {toestand === 'geweigerd' ? (
-        <Kaart>
-          <T v="body">Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.</T>
-          <Knop label="Instellingen openen" soort="zacht" onPress={() => void Linking.openSettings()} style={{ marginTop: Space.md }} />
-        </Kaart>
-      ) : null}
-      {soorten ? (
-        <Kaart titel="Waarvoor">
-          {SOORTEN.map((s, i) => (
-            <Rij key={s.key} titel={s.titel} sub={s.sub} laatste={i === SOORTEN.length - 1}
-              rechts={<Switch value={soorten[s.key]} disabled={bezig || !aan} trackColor={{ true: C.primary }} accessibilityLabel={s.titel}
-                onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />} />
-          ))}
-        </Kaart>
-      ) : null}
-      <View><Melding tekst={melding?.tekst} fout={melding?.fout} /></View>
-    </Scherm>
+    <Host style={{ flex: 1 }} colorScheme="light">
+      <FieldGroup>
+        <FieldGroup.Section title="Deze telefoon">
+          <Switch label="Meldingen" value={aan} disabled={bezig || !soorten} onValueChange={(v) => void zet(v)} />
+          <FieldGroup.SectionFooter>
+            <Text>{toestand === 'geweigerd'
+              ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
+              : 'Je telefoon waarschuwt je als er iets is. De e-mails van de server blijven gewoon komen.'}</Text>
+          </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
+        {toestand === 'geweigerd' ? (
+          <FieldGroup.Section>
+            <ListItem onPress={() => void Linking.openSettings()}>Instellingen openen</ListItem>
+          </FieldGroup.Section>
+        ) : null}
+        {soorten ? (
+          <FieldGroup.Section title="Waarvoor">
+            {SOORTEN.map((s) => (
+              <Switch key={s.key} label={s.titel} value={soorten[s.key]} disabled={bezig || !aan}
+                onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
+            ))}
+            <FieldGroup.SectionFooter>
+              <Text>{SOORTEN.map((s) => `${s.titel}: ${s.sub.charAt(0).toLowerCase()}${s.sub.slice(1)}.`).join(' ')}</Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        ) : null}
+        {melding ? (
+          <FieldGroup.Section>
+            <Text textStyle={{ color: melding.fout ? C.badInk : C.okInk }}>{melding.tekst}</Text>
+          </FieldGroup.Section>
+        ) : null}
+      </FieldGroup>
+    </Host>
   );
 }

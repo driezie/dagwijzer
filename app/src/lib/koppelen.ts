@@ -10,9 +10,11 @@ import { bewaarSessie } from './session';
 type KoppelAntwoord = { sleutel: string; apparaat: { id: string; naam: string } };
 const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 
+/** The key travels with every request, so a release build only talks to a hub over https. */
 export const normaliseerHub = (adres: string) => {
   let a = adres.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(a)) a = 'https://' + a;
+  if (!__DEV__ && !a.toLowerCase().startsWith('https://')) throw new HubFout('Het adres van de server moet met https:// beginnen.');
   return a;
 };
 
