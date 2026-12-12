@@ -266,13 +266,31 @@
   .vel .item.nieuw .gestuurd { color: var(--zacht); }
   /* Profile: settings */
   .vel .profielraster { flex: 1; display: grid; grid-template-columns: 40fr 60fr; gap: var(--s7); min-height: 0; }
-  .instellingen { display: flex; flex-direction: column; gap: var(--s5); overflow-y: auto; }
-  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s5) var(--s6); }
+  .instellingen { display: flex; flex-direction: column; gap: var(--s4); overflow-y: auto; scrollbar-width: none; }
+  .instellingen::-webkit-scrollbar { display: none; }
+  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s4) var(--s6); }
   .instelling .label { font-size: 3vmin; color: var(--grijs); margin-bottom: var(--s3); }
   .keuzes { display: flex; gap: var(--s3); }
   .keuzes .knop { flex: 1; height: 8vmin; padding: 0 var(--s4); font-size: 3vmin; background: var(--zwart); color: var(--wit); }
   .keuzes .knop[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .instelling .waarde { font-size: 3.6vmin; font-weight: 700; }
+  /* Oma's buttons: big, one thing each, picture + word */
+  .groteknop { display: flex; align-items: center; gap: var(--s5); width: 100%; min-height: 13vmin; padding: var(--s3) var(--s6);
+               border-radius: 4vmin; background: var(--wit); color: var(--ink); text-align: left; flex: none; }
+  .groteknop .beeld { width: 10vmin; height: 10vmin; flex: none; object-fit: contain; }
+  .groteknop svg.beeld { width: 8vmin; height: 8vmin; margin: 0 var(--s1); color: var(--blauw); }
+  .groteknop span { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+  .groteknop b { font-size: 4.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
+  .groteknop small:empty { display: none; }
+  .groteknop[hidden] { display: none; }
+  .keuzes.groot .knop { height: 10vmin; font-size: 3.8vmin; font-weight: 600; }
+  .instelling .label { font-size: 3.2vmin; }
+  /* Family settings: one quiet button at the bottom, opens the rest */
+  .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
+                 color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
+  .familie { display: flex; flex-direction: column; gap: var(--s4); }
+  .familie[hidden] { display: none; }
   .kleuren { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s3); }
   .kleur { display: flex; flex-direction: column; align-items: center; gap: var(--s2); min-height: 44px; padding: var(--s3) var(--s2);
            border-radius: 3vmin; background: var(--zwart); color: var(--wit); font-size: 2.6vmin; box-shadow: inset 0 0 0 .3vmin transparent; }
@@ -352,54 +370,58 @@
         <div class="avatar" id="profielLetter"></div>
         <p class="naam" id="profielNaam"></p>
         <p class="info" id="profielInfo"></p>
+        <p class="info" id="profielDag"></p>
       </div>
+      <!-- For oma: a few big buttons. Settings for the family sit behind one small button at the bottom. -->
       <div class="instellingen">
+        <button class="groteknop" id="fotosNu">
+          <!-- Font Awesome Free 6.7.2 image (regular), CC BY 4.0, https://fontawesome.com/license/free -->
+          <svg class="beeld" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M448 80c8.8 0 16 7.2 16 16l0 319.8-5-6.5-136-176c-4.5-5.9-11.6-9.3-19-9.3s-14.4 3.4-19 9.3L202 340.7l-30.5-42.7C167 291.7 159.8 288 152 288s-15 3.7-19.5 10.1l-80 112L48 416.3l0-.3L48 96c0-8.8 7.2-16 16-16l384 0zM64 32C28.7 32 0 60.7 0 96L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-320c0-35.3-28.7-64-64-64L64 32zm80 192a48 48 0 1 0 0-96 48 48 0 1 0 0 96z"/></svg>
+          <span><b>Foto's bekijken</b><small id="fotosNuTekst">Van de familie</small></span>
+        </button>
+        <button class="groteknop" id="knopJarig">
+          <img class="beeld" src="img/ill/verjaardag.png" alt="">
+          <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
+        </button>
         <div class="instelling">
-          <p class="label">Vandaag</p>
-          <p class="waarde" id="profielDag"></p>
-        </div>
-        <div class="instelling">
-          <p class="label">Verjaardagen</p>
-          <p class="waarde" id="profielJarig"></p>
-          <div class="keuzes"><button class="knop" id="knopJarig">Bekijk verjaardagen</button></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Kleuren</p>
-          <div class="kleuren" id="keuzeKleur"></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Grootte van de tekst</p>
-          <div class="keuzes" id="keuzeTekst">
-            <button class="knop" data-waarde="normaal">Normaal</button>
-            <button class="knop" data-waarde="groot">Groter</button>
+          <p class="label">Letters</p>
+          <div class="keuzes groot" id="keuzeTekst">
+            <button class="knop" data-waarde="normaal">Gewoon</button>
+            <button class="knop" data-waarde="groot">Groot</button>
           </div>
-        </div>
-        <div class="instelling" id="instellingNacht">
-          <p class="label">Scherm 's nachts uit</p>
-          <div class="keuzes" id="keuzeNacht">
-            <button class="knop" data-waarde="nee">Nee, blijft aan</button>
-            <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
-          </div>
-        </div>
-        <div class="instelling" id="instellingFotos">
-          <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
-          <div class="keuzes" id="keuzeFotos">
-            <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
-            <button class="knop" data-waarde="nee">Nee</button>
-          </div>
-          <div class="keuzes" style="margin-top: var(--s3)"><button class="knop" id="fotosNu">Nu bekijken</button></div>
         </div>
         <div class="instelling" id="instellingLicht">
-          <p class="label">Helderheid van het scherm</p>
-          <div class="keuzes" id="keuzeLicht">
+          <p class="label">Licht van het scherm</p>
+          <div class="keuzes groot" id="keuzeLicht">
             <button class="knop" data-waarde="35">Zacht</button>
-            <button class="knop" data-waarde="65">Normaal</button>
+            <button class="knop" data-waarde="65">Gewoon</button>
             <button class="knop" data-waarde="100">Fel</button>
           </div>
         </div>
-        <div class="instelling">
-          <p class="label">Over deze lijst</p>
-          <p class="waarde" id="profielOver"></p>
+        <button class="familieknop" id="knopFamilie" aria-expanded="false" aria-controls="familie">Instellingen voor familie</button>
+        <div class="familie" id="familie" hidden>
+          <div class="instelling">
+            <p class="label">Kleuren</p>
+            <div class="kleuren" id="keuzeKleur"></div>
+          </div>
+          <div class="instelling" id="instellingFotos">
+            <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
+            <div class="keuzes" id="keuzeFotos">
+              <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
+              <button class="knop" data-waarde="nee">Nee</button>
+            </div>
+          </div>
+          <div class="instelling" id="instellingNacht">
+            <p class="label">Scherm 's nachts uit</p>
+            <div class="keuzes" id="keuzeNacht">
+              <button class="knop" data-waarde="nee">Nee, blijft aan</button>
+              <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
+            </div>
+          </div>
+          <div class="instelling">
+            <p class="label">Over deze lijst</p>
+            <p class="waarde" id="profielOver"></p>
+          </div>
         </div>
       </div>
     </div>
@@ -900,22 +922,28 @@
     const k = e.target.closest('.knop'); if (!k) return;
     inst.fotos = k.dataset.waarde === 'ja'; bewaar(); pasToe();
   });
-  if (!DW.HUB) $('instellingFotos').hidden = true;
+  if (!DW.HUB) { $('instellingFotos').hidden = true; $('fotosNu').hidden = true; }
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
   if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
 
+  $('knopFamilie').addEventListener('click', () => {
+    const open = $('familie').hidden;
+    $('familie').hidden = !open; $('knopFamilie').setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => $('knopFamilie').scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
+  });
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   $('knopProfiel').addEventListener('click', () => {
     const d = DW.nu(), s = DW.status(d);
     $('profielInfo').textContent = `Het is ${DW.volledigeDatum(d)}.`;
-    const klaar = s.items.filter((i) => i.fase === 'klaar').length;
-    $('profielDag').textContent = s.items.length
-      ? `${klaar} van de ${s.items.length} momenten gedaan` + (s.volgend ? `. Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : '')
-      : 'Een rustige dag zonder afspraken';
+    $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
+    $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
+    $('velProfiel').querySelector('.instellingen').scrollTop = 0;
     let over = 'Dagwijzer';
     try { const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null; if (c && c.versie) over += ` ${c.versie}`; } catch (e) { /* no app */ }
     const vj = verjaardagen(d);
-    $('profielJarig').textContent = vj.length ? `Eerstvolgende: ${vj[0].kort}` + (vj.length > 1 ? `, daarna nog ${vj.length - 1}` : '') : 'Er staan nog geen verjaardagen in de agenda';
+    $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
     $('profielOver').textContent = over + (DW.HUB ? ', verbonden met de agenda' : '');
     open($('velProfiel'));
   });
@@ -1026,7 +1054,7 @@
   }
   $('fotosNu').addEventListener('click', async () => {
     if (!fotos.length) await laadFotos();
-    if (!fotos.length) { $('fotosNu').textContent = "Nog geen foto's"; setTimeout(() => { $('fotosNu').textContent = 'Nu bekijken'; }, 3000); return; }
+    if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
   $('dia').addEventListener('click', () => {
