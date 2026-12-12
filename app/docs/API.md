@@ -1,0 +1,130 @@
+# Dagwijzer-app en de hub: afspraken (API-contract)
+
+Stand: 12 december 2026. Dit bestand is de enige bron voor wat de app van de hub verwacht.
+De hub (`hub/server.js`) en de app (`app/`) worden apart gebouwd; wijzig dit contract alleen in overleg.
+
+Alle bestaande routes en de sessiecookie van de beheerpagina blijven **ongewijzigd** werken.
+Alles hieronder komt erbij.
+
+## 1. Sleutel per telefoon
+
+- Elke gekoppelde telefoon krijgt een eigen sleutel: `dwa_` + 32 willekeurige bytes (base64url).
+- De hub bewaart **alleen de sha256** van de sleutel, in `staat.apparaten`:
+  ```js
+  { id, naam, platform, hash, gemaakt, laatst, door, push: null | 'ExponentPushToken[...]',
+    meldingen: { antwoord: true, storing: true, batterij: true, foto: true } }
+  ```
+  `id` = 8 willekeurige bytes hex. `door` = hoe gekoppeld (`'koppelcode'` of `'google:<email>'`). `laatst` wordt
+  bij elk verzoek bijgewerkt (hooguit eens per minuut wegschrijven).
+- De app stuurt de sleutel mee als `Authorization: Bearer dwa_...`.
+- Er staat **geen** sleutel in de app-bundle. De app bewaart zijn eigen sleutel in de beveiligde opslag van de telefoon.
+
+### Waar de sleutel geldt
+Een geldige app-sleutel geeft dezelfde toegang als de sessiecookie tot alle `/api/beheer/*`-routes, **behalve**:
+- `GET /api/beheer/vnc` (VNC-wachtwoord) → 403;
+- `POST /api/beheer/update/*` (nieuwe versies klaarzetten) → 403.
+
+Ook de WebSocket `/live` (live meekijken) accepteert de sleutel in de header `Authorization: Bearer dwa_...`
+tijdens de upgrade. (React Native stuurt headers mee met `new WebSocket(url, undefined, { headers })`.)
+
+Een ongeldige of ingetrokken sleutel geeft `401 { fout: 'niet ingelogd' }`; de app gaat dan terug naar koppelen.
+
+## 2. Koppelen met een koppelcode
+
+### Code maken (ingelogd: cookie of app-sleutel)
+`POST /api/beheer/koppelcode` body `{ naam?: string }` (naam = voor wie, max 40 tekens, mag leeg)
+→ `200 { code: 'K7QM-3XPA', verloopt: <ms epoch> }`
+
+- 8 tekens uit `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (geen 0/O/1/I/L), getoond als `XXXX-XXXX`.
+- 10 minuten geldig, **eenmalig**. Maximaal 5 open codes tegelijk; de oudste vervalt.
+- Hub bewaart alleen de hash (in het geheugen mag, verloopt toch snel).
+- Log: `Koppelcode gemaakt voor <naam>`.
+
+### Code inwisselen (niet ingelogd)
+`POST /api/app/koppel` body `{ code: string, naam: string, platform: 'ios' | 'android' | 'web' }`
+- `code`: hoofdletterongevoelig, streepje en spaties worden genegeerd.
+- `naam`: naam van de telefoon/persoon, max 40 tekens (de app vraagt "Hoe heet je?").
+→ `200 { sleutel: 'dwa_...', apparaat: { id, naam } }`
+→ `401 { fout: 'Deze code klopt niet of is verlopen.' }` (na 1 s vertraging)
+→ `429 { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' }` (zelfde rem als `/login`: 5 per 10 min per IP)
+
+Log: `Telefoon gekoppeld: <naam> (<platform>)`.
+
+## 3. Koppelen met Google
+
+Hergebruikt de bestaande Google-inlog (zelfde redirect-URI `/auth/google/terug`, geen nieuwe Google-client).
+
+1. De app maakt een willekeurige `verifier` (43 tekens base64url) en `uitdaging = base64url(sha256(verifier))`.
+2. De app opent in de systeembrowser (expo-web-browser `openAuthSessionAsync`):
+   `GET /auth/google?doel=app&terug=<redirect>&uitdaging=<uitdaging>`
+   - `terug` moet beginnen met `dagwijzer://`. Alleen als `APP_DEV=aan` in de omgeving staat, mag ook `exp://`
+     (Expo Go tijdens ontwikkelen). Anders `400`.
+   - De hub bewaart `terug` en `uitdaging` bij de state (bijv. in de `dw_state`-cookie of in het geheugen, 10 min).
+3. Na Google, als het e-mailadres in `TOEGESTANE_EMAILS` staat en geverifieerd is, stuurt de hub door naar
+   `<terug>?code=<wisselcode>` (wisselcode: 24 willekeurige bytes base64url, 2 minuten geldig, eenmalig, hoort bij
+   de uitdaging en het e-mailadres).
+   Bij geen toegang: `<terug>?fout=geen-toegang`; bij een andere fout: `<terug>?fout=google`.
+4. De app wisselt in: `POST /api/app/koppel` body `{ google: <wisselcode>, verifier, naam, platform }`
+   → zelfde antwoord als bij de koppelcode. `door` wordt `google:<email>`. Als `naam` leeg is: het deel vóór de @.
+
+`GET /api/inlog-opties` krijgt erbij: `app: true` (de hub kent de app-API).
+
+## 4. Eigen telefoon
+
+- `GET /api/app/ik` (app-sleutel) → `{ apparaat: { id, naam, platform, gemaakt, door, meldingen, push: boolean } }`
+- `POST /api/app/uitloggen` (app-sleutel) → trekt de eigen sleutel in → `{ ok: true }`. Log: `Telefoon uitgelogd: <naam>`.
+
+## 5. Telefoons beheren (cookie of app-sleutel)
+
+- `GET /api/beheer/apparaten` → `{ apparaten: [{ id, naam, platform, gemaakt, laatst, door, push: boolean, ikzelf: boolean }] }`
+  (`ikzelf` = de sleutel van dit verzoek; nooit hash of pushtoken teruggeven)
+- `POST /api/beheer/apparaten/weg` body `{ id }` → `{ ok: true }` of `404`. Log: `Telefoon ontkoppeld: <naam>`.
+
+De beheerpagina krijgt een kaart **Telefoons met de app**: lijst, knop "Ontkoppelen" per telefoon, en knop
+"Koppelcode maken" die de code groot toont met hoe lang hij nog geldig is.
+
+## 6. Pushmeldingen
+
+- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto } }`
+  → `{ ok: true, meldingen }`. `token: null` = geen meldingen meer naar deze telefoon.
+  Token moet passen op `/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/`.
+- De hub stuurt via `POST https://exp.host/--/api/v2/push/send` (array van berichten, max 100 per verzoek).
+  Optioneel `EXPO_ACCESS_TOKEN` in de omgeving → header `Authorization: Bearer`. Zonder werkt het ook.
+- Antwoord van Expo met `details.error === 'DeviceNotRegistered'` → `push` van dat apparaat op `null`.
+- Pushen gebeurt **naast** de bestaande e-mails; de mails veranderen niet. `STORINGSMAILS` geldt alleen voor mail.
+
+| Soort | Wanneer | Titel | Tekst | `data.url` |
+|---|---|---|---|---|
+| `antwoord` | oma tikt op een antwoordknop (zelfde plek als de mail) | `Oma antwoordde` | `"<antwoord>" op: <bericht, ingekort tot 60>` | `/` |
+| `storing` | tablet offline / weer online (zelfde plek als de storingsmail) | `Tablet offline` / `Tablet weer online` | zelfde inhoud als de mail, kort | `/` |
+| `storing` | fotolijst offline: geen teken van leven (`staat.lijst.laatst`) langer dan `OFFLINE_MINUTEN`; en weer online. Nieuw, **alleen push** (geen mail) | `Fotolijst offline` / `Fotolijst weer online` | `Sinds <klok> geen contact.` | `/` |
+| `batterij` | tablet ≤ 15% en laadt niet (zelfde plek als de mail) | `Batterij bijna leeg` | `De tablet staat op <n>% en laadt niet.` | `/` |
+| `foto` | nieuwe foto via de familielink (`door === 'familie'`) | `Nieuwe foto` | `<van> stuurde een foto` of `Er is een foto ingestuurd` | `/fotos` |
+
+Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', priority: 'high', channelId: 'standaard' }`.
+
+## 7. Wat de app verder gebruikt (bestaat al, ongewijzigd)
+
+| Doel | Route |
+|---|---|
+| Status van tablet en fotolijst, laatste bericht en antwoord, logboek | `GET /api/beheer/status` |
+| Opdracht naar de tablet (`bericht`, `bericht-weg`, `thema`, `volume`, `helderheid`, `herladen`, `screenshot`, `geluid`, `onderhoud`) | `POST /api/beheer/opdracht` `{ type, waarde }` |
+| Opdracht naar de fotolijst (`herladen`, `update`) | `POST /api/beheer/lijst/opdracht` `{ type }` |
+| Foto's: lijst, familielink, max | `GET /api/beheer/fotos` |
+| Foto sturen (JPEG ≤ 1600 px als data-URL, `{ data, tekst, van }`) | `POST /api/beheer/fotos` |
+| Foto bekijken | `GET /api/beheer/foto/<id>.jpg` |
+| Foto weghalen | `POST /api/beheer/fotos/weg` `{ id }` |
+| Nieuwe familielink | `POST /api/beheer/familielink/nieuw` |
+| Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
+| Agenda | `GET /api/beheer/agenda` |
+| Screenshot van de tablet | `GET /api/beheer/screenshot` |
+| Batterijgeschiedenis | `GET /api/beheer/batterij` |
+| Live meekijken fotolijst | WebSocket `/live`: binaire berichten = JPEG-beelden; zelf sturen: JSON `{ soort: 'tik', x, y }`, `{ soort: 'veeg', x, y, x2, y2, ms }`, `{ soort: 'toets', code }` met x/y als fractie 0..1 |
+
+## 8. Testen
+
+`hub/test/app-api.mjs` start de hub lokaal met testwaarden in een tijdelijke `DATA_MAP` en controleert:
+koppelcode maken met cookie, inwisselen, verkeerde code (401), dubbel inwisselen (401), sleutel op `/api/beheer/status`,
+sleutel geweigerd op `/api/beheer/vnc`, `/api/app/ik`, apparaten-lijst zonder hash, ontkoppelen (daarna 401),
+pushtoken bewaren en weigeren bij een ongeldig token, WebSocket `/live` met sleutel (verbinding open) en zonder (dicht).
+Draaien: `node hub/test/app-api.mjs`.
