@@ -448,7 +448,7 @@ const DW = (() => {
   }
 
   function voerUit(o) {
-    const herlaad = () => setTimeout(() => location.reload(), 300);
+    const herlaad = () => setTimeout(() => location.reload(), 1500);  // long enough to see the notice first
     if (o.type === 'herladen') herlaad();
     else if (o.type === 'ritme') laadAgenda();  // routine changed on the admin page: fetch it now
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
@@ -473,6 +473,7 @@ const DW = (() => {
     else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);
     else if (o.type === 'kiosk-opheffen' && KIOSK && KIOSK.kioskOpheffen) KIOSK.kioskOpheffen();
     else if (o.type === 'update' && KIOSK && KIOSK.zoekUpdate) KIOSK.zoekUpdate();
+    else if (o.type === 'fotos') window.dispatchEvent(new CustomEvent('dw-fotos'));
   }
 
   // Geschiedenis: elk bericht dat ooit op de tablet kwam, nieuwste eerst (de laatste 30)
@@ -533,7 +534,7 @@ const DW = (() => {
       });
       if (r.ok) {
         const j = await r.json();
-        (j.opdrachten || []).forEach(voerUit);
+        (j.opdrachten || []).forEach((o) => { voerUit(o); window.dispatchEvent(new CustomEvent('dw-opdracht', { detail: o })); });
         if ((j.opdrachten || []).length && naRun) naRun();
       }
     } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }

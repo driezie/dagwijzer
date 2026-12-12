@@ -299,6 +299,14 @@
   .kleur .staal i { display: block; }
   .kleur[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .kleur[aria-pressed="true"] .naam::before { content: '✓ '; }
+  /* ── Small notice bottom right: a change from the family has arrived. Quiet, for the family, gone after 5 s. ── */
+  .melding { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 40; display: flex; align-items: center; gap: var(--s3);
+             padding: var(--s3) var(--s5); border-radius: 99999px; background: var(--wit); color: var(--ink); font-size: 2.4vmin; font-weight: 600;
+             box-shadow: 0 .4vmin 2vmin rgba(0,0,0,.18); opacity: 0; transform: translateY(2vmin); pointer-events: none;
+             transition: opacity 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1); }
+  .melding.aan { opacity: 1; transform: none; }
+  .melding .stip { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #2e9d5b; flex: none; }
+  @media (prefers-reduced-motion: reduce) { .melding { transition: none; } }
   /* ── Slideshow: family photos when nobody has touched the screen for a while ──
      The time, day and part of the day stay big in the corner, so it still tells you what time it is.
      Only opacity changes (cheap on the frame): no blur, no moving photos. */
@@ -426,6 +434,8 @@
       </div>
     </div>
   </section>
+
+  <div class="melding" id="melding" role="status" aria-live="polite"><span class="stip" aria-hidden="true"></span><span id="meldingTekst"></span></div>
 
   <section class="volbericht" id="volbericht" hidden role="dialog" aria-label="Nieuw bericht">
     <p class="label"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"/></svg>Nieuw bericht</p>
@@ -927,6 +937,25 @@
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
   if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
+
+  // ── Notice bottom right when a change from the admin page arrives ──
+  const MELDINGEN = { herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
+    bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt" };
+  let meldingKlok = null;
+  function toonMelding(tekst) {
+    $('meldingTekst').textContent = tekst;
+    $('melding').classList.add('aan');
+    clearTimeout(meldingKlok); meldingKlok = setTimeout(() => $('melding').classList.remove('aan'), 5000);
+  }
+  addEventListener('dw-opdracht', (e) => { const t = MELDINGEN[e.detail && e.detail.type]; if (t) toonMelding(t); });
+  addEventListener('dw-fotos', () => { laadFotos(); });
+  // After an update: say once that the new version is there
+  try {
+    const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null, v = c && c.versie;
+    const oud = localStorage.getItem('dagwijzer-versie');
+    if (v && oud && oud !== v) setTimeout(() => toonMelding('Bijgewerkt naar de nieuwste versie'), 2500);
+    if (v) localStorage.setItem('dagwijzer-versie', v);
+  } catch (e) { /* no app */ }
 
   $('knopFamilie').addEventListener('click', () => {
     const open = $('familie').hidden;
