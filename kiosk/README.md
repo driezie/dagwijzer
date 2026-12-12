@@ -27,7 +27,19 @@ Instellingen staan in `config.local.json` (niet in git; voorbeeld: `config.voorb
 
 **Bewaar `kiosk/sleutel/dagwijzer.keystore` goed** (maak een back-up). Zonder dezelfde sleutel kan de app zichzelf niet meer bijwerken.
 
-## Updaten zonder USB
+## Automatisch updaten (GitHub Actions)
+
+Elke push naar `main` die het scherm of de app raakt, bouwt alles en zet de update klaar op de hub (`.github/workflows/kiosk.yml`). De tablet werkt zichzelf daarna bij. De app zelf gaat alleen mee als `kiosk/src`, `kiosk/res` of het manifest veranderd is. De versieCode nummert de workflow zelf op. Live meekijken: tabblad **Actions** op GitHub.
+
+Eenmalig twee secrets instellen (Settings → Secrets and variables → Actions):
+
+- `KIOSK_CONFIG_JSON`: de inhoud van `config.local.json`, met `"updateToken"` (dezelfde waarde als `UPDATE_TOKEN` op de hub).
+- `KIOSK_KEYSTORE_B64`: de ondertekeningssleutel als base64:
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("kiosk\sleutel\dagwijzer.keystore")) | Set-Clipboard`
+
+Let op: bouw je daarna nog met de hand, zet dan in `config.local.json` een versieCode die hoger is dan die van de laatste automatische build (staat op de beheerpagina), anders negeert de tablet je app.
+
+## Updaten zonder USB (met de hand)
 
 ```powershell
 python bouw.py

@@ -1,0 +1,86 @@
+# Bouwt Dagwijzer en de kiosk-app en zet de update klaar op de hub; de tablet werkt zichzelf daarna bij.
+# Gaat vanzelf bij elke push naar main die het scherm of de app raakt. Handmatig: Actions → "Kiosk publiceren" → Run workflow.
+#
+# Eenmalig instellen (Settings → Secrets and variables → Actions → New repository secret):
+#   KIOSK_CONFIG_JSON   de volledige inhoud van kiosk/config.local.json, mét "updateToken" (= UPDATE_TOKEN op de hub)
+#   KIOSK_KEYSTORE_B64  kiosk/sleutel/dagwijzer.keystore als base64 (PowerShell:
+#                       [Convert]::ToBase64String([IO.File]::ReadAllBytes("kiosk\sleutel\dagwijzer.keystore")) | Set-Clipboard)
+name: Kiosk publiceren
+
+on:
+  push:
+    branches: [main]
+    paths: ['dagritme.html', 'shared/**', 'kiosk/**', '.github/workflows/kiosk.yml']
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Ook de app zelf opnieuw installeren op de tablet'
+        type: boolean
+        default: false
+
+concurrency:
+  group: kiosk-publiceren
+  cancel-in-progress: false
+
+jobs:
+  publiceren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Geheimen klaarzetten
+        env:
+          KIOSK_CONFIG_JSON: ${{ secrets.KIOSK_CONFIG_JSON }}
+          KIOSK_KEYSTORE_B64: ${{ secrets.KIOSK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KIOSK_CONFIG_JSON" ] || [ -z "$KIOSK_KEYSTORE_B64" ]; then
+            echo "::error::Secrets KIOSK_CONFIG_JSON en KIOSK_KEYSTORE_B64 ontbreken (zie bovenin deze workflow)"; exit 1
+          fi
+          printf '%s' "$KIOSK_CONFIG_JSON" > kiosk/config.local.json
+          python3 -c "import json; json.load(open('kiosk/config.local.json'))"
+          mkdir -p kiosk/sleutel
+          printf '%s' "$KIOSK_KEYSTORE_B64" | base64 -d > kiosk/sleutel/dagwijzer.keystore
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android-bouwtools (platform 25, build-tools 34)
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-25" "build-tools;34.0.0" > /dev/null
+
+      - name: GSAP 3.15.1 (lokaal in de app, werkt offline en op Chrome 71)
+        run: |
+          mkdir -p "$RUNNER_TEMP/gsap" && cd "$RUNNER_TEMP/gsap"
+          npm pack gsap@3.15.1 --silent && tar xzf gsap-3.15.1.tgz
+          echo "GSAP_DIST=$RUNNER_TEMP/gsap/package/dist" >> "$GITHUB_ENV"
+
+      - name: Moet de app zelf mee?
+        id: app
+        env:
+          VOOR: ${{ github.event.before }}
+          HANDMATIG: ${{ inputs.app }}
+        run: |
+          app=false
+          if [ "$HANDMATIG" = "true" ]; then app=true
+          elif [ -n "$VOOR" ] && git cat-file -e "$VOOR^{commit}" 2>/dev/null; then
+            git diff --name-only "$VOOR" "$GITHUB_SHA" | grep -qE '^kiosk/(src/|res/|AndroidManifest\.xml)' && app=true
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "App opnieuw installeren: $app"
+
+      - name: Bouwen
+        # versieCode = minuten sinds 1970: loopt altijd op, dus de tablet ziet elke nieuwe app als nieuwer
+        run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py
+
+      - name: Naar de hub sturen
+        run: python3 kiosk/publiceer.py ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dagwijzer-kiosk
+          path: kiosk/uit/
+          retention-days: 14

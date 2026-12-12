@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Brug tussen Dagwijzer (JavaScript, window.Kiosk) en de tablet.
- * Instellingen (hub-adres, token, VNC) staan in assets/config.json, gemaakt door bouw.ps1.
+ * Instellingen (hub-adres, token, VNC) staan in assets/config.json, gemaakt door bouw.py.
  */
 public class Brug {
     static final String VNC_PAKKET = "net.christianbeier.droidvnc_ng";
