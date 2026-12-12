@@ -799,6 +799,7 @@
       rij.replaceChildren(...opties.map((o) => {
         const k = el('button', 'knop', o);
         k.addEventListener('click', () => {
+          stopVolGeluid();
           DW.beantwoord(b.id, o);
           rij.replaceChildren(el('p', 'klaar', `Verstuurd: ${o}`));
           setTimeout(sluitVol, 2500);
@@ -812,17 +813,35 @@
     try { localStorage.setItem(GEZIEN, b.id); } catch (e) { /* no storage */ }
   }
   function sluitVol() {
+    stopVolGeluid();
     $('volbericht').hidden = true;
     if (bericht) DW.markeerGelezen(bericht.id);
     render(DW.nu());
   }
-  $('volLater').addEventListener('click', () => { $('volbericht').hidden = true; });
+  $('volLater').addEventListener('click', () => { stopVolGeluid(); $('volbericht').hidden = true; });
+  // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
+  // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered
+  const BERICHT_GELUID_MS = 5 * 60000;
+  let volGeluidKlok = null;
+  function stopVolGeluid() { clearInterval(volGeluidKlok); volGeluidKlok = null; }
+  function startVolGeluid(id) {
+    stopVolGeluid();
+    DW.geluid('bericht');
+    let herhaald = 0;
+    volGeluidKlok = setInterval(() => {
+      const b = DW.berichten().find((x) => x.id === id);
+      if ($('volbericht').hidden || !bericht || bericht.id !== id || (b && b.antwoord) || herhaald >= 3) { stopVolGeluid(); return; }
+      herhaald += 1;
+      DW.geluid('bericht');
+    }, BERICHT_GELUID_MS);
+  }
   function nieuwBerichtVol() {
     if (!bericht || !$('volbericht').hidden) return;
     let gezien = null; try { gezien = localStorage.getItem(GEZIEN); } catch (e) { /* no storage */ }
     if (gezien === bericht.id) return;
     const b = DW.berichten().find((x) => x.id === bericht.id) || bericht;
     toonVol(b);
+    if (!b.antwoord) startVolGeluid(b.id);
   }
 
   // Quick answers when the sender gave none

@@ -612,7 +612,64 @@ const DW = (() => {
   const afvinkStatus = (d, i) => localStorage.getItem(afvinkSleutel(d, i)); // 'gedaan' | 'later' | null
   const zetAfvink = (d, i, waarde) => localStorage.setItem(afvinkSleutel(d, i), waarde);
 
-  return { nu, berichten, berichtGelezen, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  // ── Sound: a few calm sounds to choose from (on the admin page), never an alarm ──
+  // Made with Web Audio, so no sound file is needed. Never at night, and never twice close together.
+  // Shared by the tablet (dagritme.html) and the photo frame (wit.html).
+  let geluidCtx = null, laatsteGeluid = 0;
+  // One tone: wave form, frequency, start time, loudness, how long it rings
+  function toon(type, f, t, hard, lengte) {
+    const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(hard, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + lengte);
+    o.connect(g); g.connect(geluidCtx.destination);
+    o.start(t); o.stop(t + lengte + 0.1);
+  }
+  const GELUIDEN = {
+    // Three soft rising tones (the first sound)
+    belletje: (t, bericht) => (bericht ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99]).forEach((f, n) => toon('sine', f, t + n * 0.3, 0.4, 1.6)),
+    // Door bell: ding… dong, lower and fuller
+    dingdong: (t) => { [[659.25, 0], [523.25, 0.55]].forEach(([f, d]) => { toon('sine', f, t + d, 0.8, 2.2); toon('sine', f * 2, t + d, 0.25, 1.2); }); },
+    // Clock: one low, warm stroke with overtones (like a small church bell)
+    klok: (t) => { [[392, 0.9, 3.2], [392 * 2.76, 0.3, 1.8], [392 * 5.4, 0.12, 1.0], [196, 0.4, 3.5]].forEach(([f, h, l]) => toon('sine', f, t, h, l)); },
+    // Marimba: four short, bright taps going up
+    marimba: (t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, n) => { toon('triangle', f, t + n * 0.18, 0.9, 0.6); toon('sine', f * 4, t + n * 0.18, 0.15, 0.15); }),
+    // Loud: the same bell, as loud as possible and a bit lower (easy to hear for older people)
+    hard: (t) => [392, 493.88, 587.33].forEach((f, n) => { toon('triangle', f, t + n * 0.35, 0.95, 2.0); toon('sine', f, t + n * 0.35, 0.6, 2.0); }),
+  };
+  const gekozenGeluid = () => { try { return localStorage.getItem('dagwijzer-geluid') || 'belletje'; } catch (e) { return 'belletje'; } };
+  // soort: 'bericht', 'moment' or 'test'. naam = a test from the admin page: always heard, also at night
+  function geluid(soort, naam) {
+    if (!naam && (dagdeel(nu()).key === 'nacht' || Date.now() - laatsteGeluid < 8000)) return false;
+    laatsteGeluid = Date.now();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!geluidCtx) geluidCtx = new AC();
+      if (geluidCtx.state === 'suspended') geluidCtx.resume();
+      const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
+      speel(geluidCtx.currentTime + 0.05, soort === 'bericht');
+      return true;
+    } catch (e) { return false; /* no sound possible */ }
+  }
+  // From the admin page: play a sound or choose it
+  window.addEventListener('dw-geluid', (e) => {
+    const w = e.detail || {};
+    if (w.kies && GELUIDEN[w.naam]) { try { localStorage.setItem('dagwijzer-geluid', w.naam); } catch (x) { /* no storage */ } }
+    geluid('test', GELUIDEN[w.naam] ? w.naam : gekozenGeluid());
+  });
+  // Some browsers want a tap before sound is allowed; the kiosk app always allows it.
+  // The first tap also makes the audio context, so a later message can sound in an ordinary browser.
+  document.addEventListener('pointerdown', () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !geluidCtx) geluidCtx = new AC();
+      if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume();
+    } catch (e) { /* no sound possible */ }
+  }, { passive: true });
+
+  return { nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; },
