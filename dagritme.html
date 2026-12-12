@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dagwijzer · Dagritme</title>
+<style>
+  /* Opstartscherm: dezelfde kleur en hetzelfde logo als het opstartscherm van de kiosk-app (res/drawable/opstart.xml),
+     zodat app → pagina naadloos overgaat. Verdwijnt pas als alles op zijn plek staat: geen verspringen. */
+  html { background: #121A30; }
+  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #121A30;
+    display: flex; align-items: center; justify-content: center; transition: opacity .6s ease; }
+  #opstart svg { width: 112px; height: 112px; display: block; }
+  #opstart.weg { opacity: 0; pointer-events: none; }
+</style>
 <link rel="stylesheet" href="shared/base.css">
 <!-- GSAP 4 is nog bèta en exact vastgezet. Terug naar stabiel: vervang beide keren 4.0.0-beta.5 door 3.15.1.
      Kern en plugin moeten altijd dezelfde versie hebben. -->
@@ -79,10 +88,13 @@
   .w-druppel { position: absolute; top: 0; width: .4vmin; height: 3.4vmin; border-radius: 9px; background: rgba(40, 90, 150, .35); }
   .w-vlok { position: absolute; top: 0; width: 1.5vmin; height: 1.5vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 .5vmin rgba(0, 0, 0, .12); }
   .w-mist { position: absolute; left: -20%; width: 140%; height: 11vmin; border-radius: 99px; background: rgba(255, 255, 255, .6); filter: blur(2vmin); }
+  /* 's Nachts geen felle zon: het weer staat er heel zacht achter */
   body[data-dagdeel="nacht"] .weer { opacity: .12; }
   .weerlabel { margin-top: 2.6vmin; font-size: 3.6vmin; color: var(--ink); padding: .9vmin 2.6vmin; border-radius: 99px;
     background: var(--kaart); background: color-mix(in srgb, var(--kaart) 75%, transparent); }
-  .weerlabel[hidden], body[data-dagdeel="nacht"] .weerlabel { display: none; }
+  /* Nog geen weer? Dan blijft de ruimte gewoon gereserveerd: niets verspringt als het weer binnenkomt */
+  .weerlabel { line-height: 1.2; min-height: calc(3.6vmin * 1.2 + 1.8vmin); }
+  .weerlabel[hidden] { display: block; visibility: hidden; }
 
   /* Ruimte tussen elementen in flex-rijen met marges i.p.v. gap (gap in flex kan de tablet pas vanaf Chrome 84) */
   .tabs button + button { margin-left: 1.6vmin; }
@@ -101,7 +113,6 @@
     background: var(--kaart); color: var(--ink); border: .4vmin solid var(--zacht);
   }
   .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--op-accent, #fff); }
-  body[data-dagdeel="nacht"] .tabs { display: none; }
   .lijst {
     flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 2.6vmin .6vmin 14vmin;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin;
@@ -109,11 +120,9 @@
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 6%, #000 86%, transparent);
     mask-image: linear-gradient(to bottom, transparent 0, #000 6%, #000 86%, transparent);
   }
-  body[data-dagdeel="nacht"] .lijst { overflow: hidden; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
   .lijst h2 { font-size: 4vmin; color: var(--zacht); margin-bottom: 2vmin; }
   /* De kop ("Vandaag", "Deze week", een dag) staat vast boven de lijst */
   .lijstkop { flex: none; font-size: 4vmin; font-weight: 700; color: var(--zacht); margin: 0 0 .2vmin .6vmin; }
-  body[data-dagdeel="nacht"] .lijstkop { display: none; }
 
   /* Geen (gele) focusrand na een tik: oma tikt, ze navigeert niet met een toetsenbord */
   :focus { outline: none; }
@@ -133,7 +142,6 @@
     grid-template-columns: auto 1fr; }
   .vast .rij.heledag .tijd { color: var(--op-accent, #fff); white-space: nowrap; font-size: 3.6vmin; }
   .vast .rij.heledag > :last-child:empty { display: none; }
-  body[data-dagdeel="nacht"] .vast { display: none; }
 
   /* Nieuw bericht: volledig scherm, af te tikken als gelezen */
   .b-foto { width: 22vmin; height: 22vmin; border-radius: 50%; margin: 2vmin auto 3vmin; display: grid; place-items: center; background: var(--accent); color: var(--op-accent, #fff); font-size: 11vmin; font-weight: 700; }
@@ -210,17 +218,16 @@
   .witem { font-size: 4vmin; line-height: 1.3; }
   .witem .tijd { font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; margin-right: 1vmin; }
   .wleeg { font-size: 3.8vmin; color: var(--zacht); }
-
-  /* Nachtscherm: geen lijst, alleen rust */
-  .nacht { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 4vmin; }
-  .nacht .maan { font-size: 16vmin; line-height: 1; margin-bottom: 4vmin; opacity: .8; }
-  .nacht .groot { font-size: 9vmin; font-weight: 700; }
-  .nacht .klein { font-size: 4.6vmin; color: var(--zacht); margin-top: 2vmin; }
 </style>
 <!-- Laadt lettertype en thema (na de stijlen hierboven, zodat het thema ze kan overschrijven) -->
-<script src="shared/dagwijzer.js?v=3"></script>
+<script src="shared/dagwijzer.js?v=4"></script>
 </head>
 <body data-dagdeel="middag">
+  <div id="opstart" aria-hidden="true">
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
+      <path d="M100 100V54M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
+  </div>
   <main class="scherm">
     <aside class="zij">
       <div class="weer" id="weer" aria-hidden="true"></div>
@@ -501,6 +508,7 @@
   });
 
   function scrollNaarNu(gedrag) {
+    if (opstarten) gedrag = 'auto';
     if (weergave !== 'vandaag') { lijstEl.scrollTo({ top: 0, behavior: gedrag }); return; }
     const doel = lijstEl.querySelector('.rij.nu, .nu-lijn');
     if (!doel) return;
@@ -720,6 +728,7 @@
   m('g-sluit').onclick = sluitGeschiedenis;
 
   let eersteRender = true;
+  let opstarten = true;  // zolang het opstartscherm er nog staat
   let vorigeTijd = '';
   let vorigNu = '';
 
@@ -747,18 +756,6 @@
     const tab = weergave === 'dag' ? 'week' : weergave;
     document.querySelectorAll('.tabs button').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.w === tab)));
     const scrollVoor = lijst.scrollTop;
-
-    // 's Nachts: geen dagprogramma (anders lees je "ontbijt" als "opstaan")
-    if (s.nacht) {
-      const bed = s.huidig;
-      lijst.innerHTML = `<div class="nacht">
-        <div class="maan">${bed ? bed.icoon : '🌙'}</div>
-        <div class="groot">${bed ? bed.titel : 'Het is nacht'}</div>
-        <div class="klein">${bed ? 'Het is bijna nacht. Slaap lekker.' : 'Je kunt rustig verder slapen'}</div>
-      </div>`;
-      weergave = 'vandaag'; naarNu = true;
-      return;
-    }
 
     if (weergave === 'dag') {
       lijst.innerHTML = dagHtml(d, gekozenDag);
@@ -811,11 +808,8 @@
     const tijd = DW.digitaal(d);
     const nu = s.huidig ? s.huidig.tijd + s.huidig.titel : '';
     if (BEWEEG) {
-      if (eersteRender) {
-        G.from('.zij > :not(.weer)', { opacity: 0, y: 22, duration: 0.9, stagger: 0.08, ease: 'power3.out' });
-        G.from('.tabs button', { opacity: 0, y: -10, duration: 0.6, stagger: 0.08, ease: 'power2.out', delay: 0.2 });
-        G.from(lijstEl.querySelectorAll('.rij, h2'), { opacity: 0, y: 16, duration: 0.6, stagger: 0.04, ease: 'power2.out', delay: 0.3 });
-      } else {
+      // Geen inschuif-animatie bij het starten: het opstartscherm vervaagt en alles staat er al
+      if (!eersteRender && !opstarten) {
         if (tijd !== vorigeTijd) G.fromTo('#digi', { opacity: 0.35, y: -8 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
         if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });
       }
@@ -826,7 +820,22 @@
     vorigNu = nu;
   }
 
-  DW.start(render);
+  // ── Opstarten ──
+  // Het opstartscherm blijft staan tot het lettertype geladen is en de eerste gegevens (weer, agenda) binnen zijn,
+  // of hooguit 2,5 seconden (zonder internet). Daarna vervaagt het en staat alles al op zijn definitieve plek.
+  const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lettertype = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.race([Promise.all([DW.start(render), lettertype]), wacht(2500)])
+    .catch(() => {})
+    .then(() => { teken(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); })
+    .then(() => {
+      opstarten = false;
+      const scherm = document.getElementById('opstart');
+      // In de kiosk-app ligt het opstartscherm van de app er nog bovenop: dat vervaagt; dit kan direct weg
+      if (window.Kiosk && window.Kiosk.klaar) { window.Kiosk.klaar(); scherm.remove(); return; }
+      scherm.classList.add('weg');
+      setTimeout(() => scherm.remove(), 700);
+    });
 </script>
 </body>
 </html>

@@ -13,7 +13,7 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:networkSecurityConfig="@xml/netwerk"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        android:theme="@style/Opstart">
 
         <!-- Het enige scherm: Dagwijzer volledig scherm. Ook het "startscherm" (HOME) van de tablet. -->
         <activity

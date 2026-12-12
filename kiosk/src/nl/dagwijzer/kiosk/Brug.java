@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Brug tussen Dagwijzer (JavaScript, window.Kiosk) en de tablet.
- * Instellingen (hub-adres, token, VNC) staan in assets/config.json, gemaakt door bouw.ps1.
+ * Instellingen (hub-adres, token, VNC) staan in assets/config.json, gemaakt door bouw.py.
  */
 public class Brug {
     static final String VNC_PAKKET = "net.christianbeier.droidvnc_ng";
@@ -46,6 +46,10 @@ public class Brug {
     String hubUrl() { return config.optString("hubUrl", "").replaceAll("/$", ""); }
     String token() { return config.optString("token", ""); }
     String bundelVersie() { return config.optString("wwwVersie", "ingebouwd"); }
+
+    /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */
+    @JavascriptInterface
+    public void klaar() { app.klaar(); }
 
     @JavascriptInterface
     public void zoekUpdate() { if (app.bijwerker != null) app.bijwerker.zoek(); }

@@ -14,6 +14,8 @@ hub = cfg['hubUrl'].rstrip('/')
 jar = http.cookiejar.CookieJar()
 web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 sleutel = cfg.get('updateToken')  # publiceersleutel (zelfde als UPDATE_TOKEN op de hub)
+if not sleutel and os.environ.get('CI'):
+    sys.exit('Geen "updateToken" in config.local.json (nodig om vanuit GitHub Actions te publiceren)')
 if not sleutel:
     ww = os.environ.get('DAGWIJZER_BEHEER_WACHTWOORD') or getpass.getpass('Beheerwachtwoord van de hub: ')
     web.open(hub + '/login', urllib.parse.urlencode({'wachtwoord': ww}).encode())

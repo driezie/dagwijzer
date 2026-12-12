@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vanaf het allereerste moment (ook direct na het opstarten van de tablet) het eigen opstartscherm,
+         in plaats van een zwart of wit Android-venster. Volledig scherm, ook achter de navigatiebalk,
+         zodat het logo precies in het midden van het scherm staat (net als in de pagina). -->
+    <style name="Opstart" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/opstart</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:navigationBarColor">@color/opstart</item>
+        <item name="android:statusBarColor">@color/opstart</item>
+        <item name="android:colorBackground">@color/opstart</item>
+    </style>
+</resources>

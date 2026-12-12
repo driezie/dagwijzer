@@ -3,17 +3,30 @@
 Gebruik:  python bouw.py            (bouwt kiosk/uit/dagwijzer-kiosk.apk)
 Vereist:  config.local.json naast dit script (zie config.voorbeeld.json) en de bouwtools in
           %LOCALAPPDATA%/dagwijzer-bouw (JDK 17 + Android build-tools 34 + platform 25).
+
+Ook op Linux (GitHub Actions, zie .github/workflows/kiosk.yml). Daar komen de tools uit:
+  JAVA_HOME, ANDROID_SDK_ROOT (of ANDROID_HOME), GSAP_DIST (map met gsap.min.js en ScrollToPlugin.min.js).
+VERSIE_CODE overschrijft de versieCode uit config.local.json (de workflow nummert zelf op).
 """
 import glob, json, os, re, shutil, subprocess, sys, zipfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HIER)                           # de dagwijzer-map (de website)
-BOUW = os.path.join(os.environ['LOCALAPPDATA'], 'dagwijzer-bouw')
-JDK = glob.glob(os.path.join(BOUW, 'jdk-17*'))[0]
-SDK = os.path.join(BOUW, 'sdk')
+WINDOWS = os.name == 'nt'
+if WINDOWS and 'LOCALAPPDATA' in os.environ and not os.environ.get('ANDROID_SDK_ROOT'):
+    BOUW = os.path.join(os.environ['LOCALAPPDATA'], 'dagwijzer-bouw')
+    JDK = glob.glob(os.path.join(BOUW, 'jdk-17*'))[0]
+    SDK = os.path.join(BOUW, 'sdk')
+    GSAP = os.path.join(BOUW, 'downloads', 'gsap315', 'package', 'dist')
+else:
+    JDK = os.environ['JAVA_HOME']
+    SDK = os.environ.get('ANDROID_SDK_ROOT') or os.environ['ANDROID_HOME']
+    GSAP = os.environ['GSAP_DIST']
 BT = os.path.join(SDK, 'build-tools', '34.0.0')
 ANDROID_JAR = os.path.join(SDK, 'platforms', 'android-25', 'android.jar')
-GSAP = os.path.join(BOUW, 'downloads', 'gsap315', 'package', 'dist')
+EXE = '.exe' if WINDOWS else ''
+BAT = '.bat' if WINDOWS else ''
+IN_CI = bool(os.environ.get('CI'))
 WERK = os.path.join(HIER, 'werk')
 UIT = os.path.join(HIER, 'uit')
 SLEUTEL = os.path.join(HIER, 'sleutel', 'dagwijzer.keystore')
@@ -54,7 +67,8 @@ def main():
         sys.exit('config.local.json ontbreekt (kopieer config.voorbeeld.json)')
     cfg = json.load(open(cfg_pad, encoding='utf-8'))
     versie = cfg.get('versie', '1.0')
-    code = int(cfg.get('versieCode', 1))
+    code = int(os.environ.get('VERSIE_CODE') or cfg.get('versieCode', 1))
+    cfg['versieCode'] = code
 
     shutil.rmtree(WERK, ignore_errors=True)
     os.makedirs(WERK); os.makedirs(UIT, exist_ok=True)
@@ -78,7 +92,7 @@ def main():
     json.dump({'wwwVersie': cfg['wwwVersie'], 'versieCode': code, 'versie': versie},
               open(os.path.join(UIT, 'versie.json'), 'w', encoding='utf-8'))
 
-    exe = lambda naam: os.path.join(BT, naam)
+    exe = lambda naam: os.path.join(BT, naam.replace('.exe', EXE).replace('.bat', BAT))
     # 1. Resources compileren en de basis-APK linken (manifest + resources + assets)
     draai(exe('aapt2.exe'), 'compile', '--dir', os.path.join(HIER, 'res'), '-o', os.path.join(WERK, 'res.zip'))
     gen = os.path.join(WERK, 'gen'); os.makedirs(gen)
@@ -92,7 +106,7 @@ def main():
     bronnen = glob.glob(os.path.join(HIER, 'src', '**', '*.java'), recursive=True) + glob.glob(os.path.join(gen, '**', '*.java'), recursive=True)
     # --release 8: Java-standaardklassen van de JDK zelf; android.jar alleen voor de Android-API.
     # (Het oude platform 25 mist klassen die javac nodig heeft voor lambda's; d8 zet ze daarna om.)
-    draai(os.path.join(JDK, 'bin', 'javac.exe'), '--release', '8', '-encoding', 'UTF-8',
+    draai(os.path.join(JDK, 'bin', 'javac' + EXE), '--release', '8', '-encoding', 'UTF-8',
           '-classpath', ANDROID_JAR, '-d', klassen, *bronnen)
 
     # 3. Naar Android-bytecode (dex)
@@ -107,9 +121,12 @@ def main():
     uitgelijnd = os.path.join(WERK, 'uitgelijnd.apk')
     draai(exe('zipalign.exe'), '-f', '-p', '4', basis, uitgelijnd)
 
+    if not os.path.exists(SLEUTEL) and IN_CI:
+        # Nooit een nieuwe sleutel in de cloud: met een andere sleutel kan de tablet de app niet meer bijwerken
+        sys.exit('kiosk/sleutel/dagwijzer.keystore ontbreekt (GitHub-secret KIOSK_KEYSTORE_B64)')
     if not os.path.exists(SLEUTEL):
         os.makedirs(os.path.dirname(SLEUTEL), exist_ok=True)
-        draai(os.path.join(JDK, 'bin', 'keytool.exe'), '-genkeypair', '-keystore', SLEUTEL, '-alias', 'dagwijzer',
+        draai(os.path.join(JDK, 'bin', 'keytool' + EXE), '-genkeypair', '-keystore', SLEUTEL, '-alias', 'dagwijzer',
               '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-storepass', 'dagwijzer', '-keypass', 'dagwijzer',
               '-dname', 'CN=Dagwijzer kiosk')
     apk = os.path.join(UIT, 'dagwijzer-kiosk.apk')

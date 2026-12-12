@@ -35,6 +35,17 @@
   li:last-child { border: 0; } li b { min-width: 92px; font-variant-numeric: tabular-nums; }
   .batgrafiek { width: 100%; height: 180px; display: block; }
   .batcijfers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  /* Kleurthema: een klein voorbeeld van elk thema (linkerbalk, lijst en de regel van nu) */
+  .themas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .thema { background: #fff; color: #1E1B16; padding: 8px; border-radius: 14px; border: 2px solid #E2DBCF; text-align: left; font-weight: 600; }
+  .thema:hover { border-color: #B9AF9F; }
+  .thema[aria-pressed="true"] { border-color: #124F8C; box-shadow: 0 0 0 2px #124F8C; }
+  .thema .mini { display: grid; grid-template-columns: 40% 1fr; height: 64px; border-radius: 8px; overflow: hidden; margin-bottom: 8px; border: 1px solid rgba(0,0,0,.08); }
+  .thema .mini i { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
+  .thema .mini b { display: block; height: 6px; border-radius: 9px; }
+  .thema .mini .rechts { align-items: stretch; padding: 0 8px; }
+  .thema small { display: block; font-weight: 400; color: #6B6357; font-size: 12px; margin-top: 2px; }
+  .thema.wacht { opacity: .7; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
 </style>
 </head>
@@ -91,6 +102,12 @@
       <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
     </section>
 
+    <section class="kaart" style="grid-column: 1 / -1">
+      <h2>Kleurthema van de tablet <span class="klein" id="themaInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. De tablet past het meteen toe.</p>
+      <div class="themas" id="themas"></div>
+    </section>
+
     <section class="kaart">
       <h2>Agenda (Google) <button class="zacht" id="agendaNu">Vernieuwen</button></h2>
       <div id="googleVak" class="klein" style="margin-bottom:10px"></div>
@@ -105,8 +122,6 @@
         <button class="zacht" id="onderhoud">Vergrendeling 10 minuten open</button>
         <button class="zacht" id="opheffen">Vergrendeling definitief opheffen…</button>
         <button class="zacht" id="update">Nu zoeken naar update</button>
-        <button class="zacht" id="nachtTest">Nachtmodus testen (5 min)</button>
-        <button class="zacht" id="testStop">Test stoppen</button>
       </div>
       <p class="klein" id="updateInfo" style="margin-top:8px"></p>
     </section>
@@ -138,6 +153,40 @@
   const opdracht = (type, waarde) => api('/api/beheer/opdracht', { type, waarde });
   const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // ── Kleurthema ──
+  // Kleuren per thema (middag) uit shared/themas/*.css: linkerbalk, achtergrond, kaart, accent, tekst
+  const THEMAS = [
+    { id: 'lucht', naam: 'Lucht', uitleg: 'zacht kleurverloop', zij: '#DDEBFF', bg: '#E6F5EF', kaart: '#F6FAFF', accent: '#174B8C', ink: '#1A2233' },
+    { id: 'zacht', naam: 'Zacht', uitleg: 'warm en licht', zij: '#BFDDF7', bg: '#E6F2FD', kaart: '#FFFFFF', accent: '#0F4C8A', ink: '#0E2A45' },
+    { id: 'papier', naam: 'Papier', uitleg: 'rustig, als een krant', zij: '#F7F4EE', bg: '#F7F4EE', kaart: '#F7F4EE', accent: '#1D4A85', ink: '#1B1A17' },
+    { id: 'natuur', naam: 'Natuur', uitleg: 'linnen en salie', zij: '#DCE6D3', bg: '#F4F1E7', kaart: '#FBFAF4', accent: '#2B5734', ink: '#1F2B1C' },
+    { id: 'donker', naam: 'Donker', uitleg: 'donker en strak', zij: '#14151B', bg: '#0B0C10', kaart: '#171920', accent: '#86BBFF', ink: '#F2F1ED' },
+    { id: 'contrast', naam: 'Contrast', uitleg: 'zo helder mogelijk', zij: '#0A3A73', bg: '#FFFFFF', kaart: '#FFFFFF', accent: '#0A3A73', ink: '#000000', zijInk: '#FFFFFF' },
+  ];
+  let themaGevraagd = null;
+  $('themas').innerHTML = THEMAS.map((t) => `
+    <button class="thema" data-thema="${t.id}" aria-pressed="false">
+      <span class="mini">
+        <i style="background:${t.zij}"><b style="width:36%;background:${t.zijInk || t.ink};opacity:.8"></b><b style="width:46%;height:9px;background:${t.zijInk || t.accent}"></b></i>
+        <i class="rechts" style="background:${t.bg}"><b style="background:${t.ink};opacity:.25"></b><b style="height:14px;background:${t.accent}"></b><b style="background:${t.ink};opacity:.25"></b></i>
+      </span>
+      ${t.naam}<small>${t.uitleg}</small>
+    </button>`).join('');
+  document.querySelectorAll('[data-thema]').forEach((k) => {
+    k.onclick = async () => { themaGevraagd = k.dataset.thema; toonThema(); await opdracht('thema', themaGevraagd); };
+  });
+  let themaNu = null;
+  function toonThema(actief = themaNu) {
+    themaNu = actief;
+    if (themaGevraagd && themaGevraagd === actief) themaGevraagd = null;  // de tablet heeft het overgenomen
+    document.querySelectorAll('[data-thema]').forEach((k) => {
+      k.setAttribute('aria-pressed', String(k.dataset.thema === (themaGevraagd || actief)));
+      k.classList.toggle('wacht', k.dataset.thema === themaGevraagd);
+    });
+    const naam = (id) => (THEMAS.find((t) => t.id === id) || {}).naam || id;
+    $('themaInfo').textContent = themaGevraagd ? `${naam(themaGevraagd)} wordt toegepast…` : actief ? `Nu: ${naam(actief)}` : '';
+  }
+
   let laatsteShot = 0;
   async function ververs() {
     const s = await api('/api/beheer/status');
@@ -155,6 +204,7 @@
     }
     $('agendaInfo').textContent = s.agenda.fout ? s.agenda.fout : `${s.agenda.aantal} afspraken${s.agenda.bron ? ' uit ' + s.agenda.bron : ''} · bijgewerkt ${geleden(s.agenda.bijgewerkt)}`;
     $('log').innerHTML = s.log.map((l) => `<li><b>${tijd(l.tijd)}</b><span>${escape(l.tekst)}</span></li>`).join('');
+    toonThema(t.thema || null);
     $('vncStatus').textContent = t.vnc ? `Scherm delen op de tablet: ${t.vnc}` : '';
     const lb = s.laatsteBericht, gl = t.berichtGelezen;
     const uur = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
@@ -184,8 +234,6 @@
   $('berichtWeg').onclick = () => opdracht('bericht-weg');
   $('onderhoud').onclick = () => opdracht('onderhoud', 10);
   $('update').onclick = () => opdracht('update');
-  $('nachtTest').onclick = () => opdracht('testtijd', { tijd: '23:00', minuten: 5 });
-  $('testStop').onclick = () => opdracht('testtijd', { tijd: null });
   api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: Dagwijzer ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
   $('opheffen').onclick = () => { if (confirm('Weet je het zeker? De tablet is daarna weer een gewone tablet, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };

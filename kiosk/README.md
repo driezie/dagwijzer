@@ -5,6 +5,7 @@ Een kleine eigen app die alleen Dagwijzer toont: volledig scherm, altijd aan, st
 ## Wat de app doet
 
 - **Vergrendelmodus** (als *device owner*): geen statusbalk, geen thuis-, terug- of recente-apps-knop, geen pincode. Dagwijzer is het startscherm.
+- **Eigen opstartscherm**: vanaf het eerste moment een donkerblauw vlak met het Dagwijzer-logo (`res/drawable/opstart.xml`), geen zwart of wit Android-venster. Het blijft staan tot Dagwijzer helemaal klaarstaat (lettertype, weer, agenda; hooguit 2,5 s) en vervaagt dan, zodat er niets verspringt. Het logo van de fabrikant dat bij het aanzetten van de tablet verschijnt, zit in de firmware en kan een app niet vervangen.
 - **Scherm altijd aan** zolang de lader erin zit, helderheid instelbaar vanaf de beheerpagina.
 - **Brug naar Dagwijzer** (`window.Kiosk`): batterij, helderheid, screenshot naar de hub, scherm delen (droidVNC-NG), onderhoud, opheffen, updates.
 - **Updates zonder USB** via de hub:
@@ -26,7 +27,19 @@ Instellingen staan in `config.local.json` (niet in git; voorbeeld: `config.voorb
 
 **Bewaar `kiosk/sleutel/dagwijzer.keystore` goed** (maak een back-up). Zonder dezelfde sleutel kan de app zichzelf niet meer bijwerken.
 
-## Updaten zonder USB
+## Automatisch updaten (GitHub Actions)
+
+Elke push naar `main` die het scherm of de app raakt, bouwt alles en zet de update klaar op de hub (`.github/workflows/kiosk.yml`). De tablet werkt zichzelf daarna bij. De app zelf gaat alleen mee als `kiosk/src`, `kiosk/res` of het manifest veranderd is. De versieCode nummert de workflow zelf op. Live meekijken: tabblad **Actions** op GitHub.
+
+Eenmalig twee secrets instellen (Settings → Secrets and variables → Actions):
+
+- `KIOSK_CONFIG_JSON`: de inhoud van `config.local.json`, met `"updateToken"` (dezelfde waarde als `UPDATE_TOKEN` op de hub).
+- `KIOSK_KEYSTORE_B64`: de ondertekeningssleutel als base64:
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("kiosk\sleutel\dagwijzer.keystore")) | Set-Clipboard`
+
+Let op: bouw je daarna nog met de hand, zet dan in `config.local.json` een versieCode die hoger is dan die van de laatste automatische build (staat op de beheerpagina), anders negeert de tablet je app.
+
+## Updaten zonder USB (met de hand)
 
 ```powershell
 python bouw.py
