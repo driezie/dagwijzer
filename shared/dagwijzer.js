@@ -509,20 +509,15 @@ const DW = (() => {
     hartslag();
   }
 
-  // Elke 10 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
+  // Elke 10 seconden: "ik leef nog", en meteen de opdrachten van de beheerpagina ophalen
   async function hartslag(naRun) {
     if (!HUB) return;
-    let batterij = null, laadt = null, batterijDetails = null;
-    try {
-      if (KIOSK && KIOSK.batterij) { const b = JSON.parse(KIOSK.batterij()); batterij = b.niveau; laadt = b.laadt; batterijDetails = b; }
-      else if (navigator.getBattery) { const b = await navigator.getBattery(); batterij = Math.round(b.level * 100); laadt = b.charging; }
-    } catch (e) { /* onbekend */ }
     const s = status(nu());
     try {
       const r = await hubFetch('/api/tablet/hartslag', {
         method: 'POST',
         body: JSON.stringify({
-          versie: HUB.versie, batterij, laadt, batterijDetails, thema: document.documentElement.dataset.thema,
+          versie: HUB.versie, thema: document.documentElement.dataset.thema,
           nu: s.huidig ? s.huidig.titel.replace(/&[a-z#0-9]+;/gi, '') : s.nacht ? 'nacht' : 'vrije tijd',
           pagina: location.pathname.split('/').pop(), agenda: AGENDA.length,
           sheet: BRON.ritme ? laatsteSucces : null,
