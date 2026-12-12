@@ -162,7 +162,9 @@
   .rij { display: grid; grid-template-columns: 11vmin 7vmin 1fr; align-items: center; gap: var(--s5); padding: var(--s3) var(--s5); border-radius: 4vmin; }
   .rij .t { color: var(--grijs); font-size: 3vmin; font-variant-numeric: tabular-nums; }
   /* "hele dag" on one line: a bit smaller so it fits the time column */
-  .rij .t.heledag { white-space: nowrap; font-size: 2.4vmin; }
+  /* "hele dag" as a small white tag next to the picture, on one line */
+  .rij .t.heledag { justify-self: start; white-space: nowrap; font-size: 2.2vmin; font-weight: 600; line-height: 1;
+                    color: var(--ink); background: var(--wit); border-radius: 99px; padding: var(--s2) var(--s3); }
   .rij .ico { width: 7vmin; height: 7vmin; display: grid; place-items: center; font-size: 4.4vmin; }
   .rij .ico img { width: 100%; height: 100%; object-fit: contain; }
   .rij .titel { font-size: 3.6vmin; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
