@@ -161,6 +161,8 @@
   .kop { color: var(--grijs); font-size: 2.8vmin; margin: var(--s3) 0 var(--s1); }
   .rij { display: grid; grid-template-columns: 11vmin 7vmin 1fr; align-items: center; gap: var(--s5); padding: var(--s3) var(--s5); border-radius: 4vmin; }
   .rij .t { color: var(--grijs); font-size: 3vmin; font-variant-numeric: tabular-nums; }
+  /* "hele dag" on one line: a bit smaller so it fits the time column */
+  .rij .t.heledag { white-space: nowrap; font-size: 2.4vmin; }
   .rij .ico { width: 7vmin; height: 7vmin; display: grid; place-items: center; font-size: 4.4vmin; }
   .rij .ico img { width: 100%; height: 100%; object-fit: contain; }
   .rij .titel { font-size: 3.6vmin; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -588,7 +590,7 @@
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
       if (i.fase === 'nu' && (i.zin || i.hint)) tekst.append(el('p', 'hint', plat(i.zin || i.hint)));
-      r.append(el('span', 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
+      r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       lijst.push(r);
     }
     if (!s.items.length) lijst.push(el('p', 'kop', 'Er staat vandaag niets op de planning.'));
@@ -647,7 +649,7 @@
       const tekst = el('div'); tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
       if (i.hint) tekst.append(el('p', 'hint', plat(i.hint)));
-      r.append(el('span', 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
+      r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       return r;
     }) : [el('p', 'leeg', 'Er staat niets op de planning.')]));
     open($('velDag'));
