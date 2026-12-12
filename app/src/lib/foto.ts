@@ -1,0 +1,32 @@
+// Photos for the slideshow: picked from the camera roll or taken with the camera, made a JPEG of at most
+// 1600 px (like hub/publiek/foto-klaarmaken.js) and sent as a data URL to /api/beheer/fotos.
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+
+import { hub } from './api';
+import type { Foto } from './types';
+
+const MAX = 1600;
+
+export async function kiesFotos(bron: 'rol' | 'camera'): Promise<ImagePicker.ImagePickerAsset[]> {
+  if (bron === 'camera') {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted) throw new Error('Dagwijzer mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
+    const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+    return r.canceled ? [] : r.assets;
+  }
+  // The system photo picker needs no permission on iOS 14+ and Android 13+.
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 20, quality: 1 });
+  return r.canceled ? [] : r.assets;
+}
+
+export async function stuurFoto(asset: ImagePicker.ImagePickerAsset, van: string, tekst = ''): Promise<Foto> {
+  const ctx = ImageManipulator.manipulate(asset.uri);
+  const groot = Math.max(asset.width, asset.height);
+  if (groot > MAX) ctx.resize(asset.width >= asset.height ? { width: MAX } : { height: MAX });
+  const beeld = await ctx.renderAsync();
+  const uit = await beeld.saveAsync({ format: SaveFormat.JPEG, compress: 0.82, base64: true });
+  if (!uit.base64) throw new Error('De foto kon niet klaargemaakt worden.');
+  const j = await hub<{ foto: Foto }>('/api/beheer/fotos', { data: `data:image/jpeg;base64,${uit.base64}`, tekst, van });
+  return j.foto;
+}

@@ -1,0 +1,172 @@
+// Building blocks for every screen: calm, flat, high contrast, 44 px minimum hit targets, 4 px grid.
+import * as Haptics from 'expo-haptics';
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
+
+export function T({ v = 'body', kleur = C.ink, style, ...p }: TextProps & { v?: TypeVariant; kleur?: string }) {
+  return <Text {...p} style={[Type[v] as TextStyle, { color: kleur }, style]} />;
+}
+
+/** Scrollable screen with a large title in the content (like Pootpad) and pull to refresh. */
+export function Scherm({ titel, intro, children, vernieuw, bezig = false, kop = true }: {
+  titel?: string; intro?: string; children: ReactNode; vernieuw?: () => void; bezig?: boolean; kop?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: C.background }}
+      contentContainerStyle={[s.scherm, { paddingTop: (kop ? insets.top : 0) + Space.lg, paddingBottom: insets.bottom + Space.xxl }]}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      refreshControl={vernieuw ? <RefreshControl refreshing={bezig} onRefresh={vernieuw} tintColor={C.primary} /> : undefined}
+    >
+      <View style={s.binnen}>
+        {titel ? <T v="largeTitle" accessibilityRole="header" style={{ marginBottom: intro ? Space.xs : Space.lg }}>{titel}</T> : null}
+        {intro ? <T v="subhead" kleur={C.muted} style={{ marginBottom: Space.lg }}>{intro}</T> : null}
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+export function Kaart({ children, style, titel, rechts }: { children: ReactNode; style?: StyleProp<ViewStyle>; titel?: string; rechts?: ReactNode }) {
+  return (
+    <View style={[s.kaart, style]}>
+      {titel ? (
+        <View style={s.kaartKop}>
+          <T v="headline" accessibilityRole="header" style={{ flexShrink: 1 }}>{titel}</T>
+          {rechts}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+type KnopSoort = 'hoofd' | 'zacht' | 'gevaar';
+export function Knop({ label, onPress, soort = 'hoofd', bezig = false, uit = false, style, hint }: {
+  label: string; onPress: () => void; soort?: KnopSoort; bezig?: boolean; uit?: boolean; style?: StyleProp<ViewStyle>; hint?: string;
+}) {
+  const kleuren = { hoofd: [C.primary, C.onPrimary], zacht: [C.soft, C.ink], gevaar: [C.badBg, C.badInk] }[soort];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: uit || bezig, busy: bezig }}
+      disabled={uit || bezig}
+      onPress={() => { void Haptics.selectionAsync().catch(() => {}); onPress(); }}
+      style={({ pressed }) => [s.knop, { backgroundColor: kleuren[0], opacity: uit ? 0.5 : pressed ? 0.8 : 1 }, style]}
+    >
+      {bezig ? <ActivityIndicator color={kleuren[1]} /> : <T v="headline" kleur={kleuren[1]} style={{ textAlign: 'center' }}>{label}</T>}
+    </Pressable>
+  );
+}
+
+export function Knoppen({ children }: { children: ReactNode }) {
+  return <View style={s.knoppen}>{children}</View>;
+}
+
+export type PilSoort = 'ok' | 'mis' | 'let' | 'neutraal';
+export function Pil({ tekst, soort = 'neutraal' }: { tekst: string; soort?: PilSoort }) {
+  const [bg, ink] = { ok: [C.okBg, C.okInk], mis: [C.badBg, C.badInk], let: [C.warnBg, C.warnInk], neutraal: [C.soft, C.ink] }[soort];
+  return (
+    <View style={[s.pil, { backgroundColor: bg }]}>
+      <T v="subhead" kleur={ink} style={{ fontWeight: '600' }}>{tekst}</T>
+    </View>
+  );
+}
+
+/** A list row that opens something. */
+export function Rij({ titel, sub, onPress, rechts, laatste }: { titel: string; sub?: string; onPress?: () => void; rechts?: ReactNode; laatste?: boolean }) {
+  const inhoud = (
+    <>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T v="body">{titel}</T>
+        {sub ? <T v="footnote" kleur={C.muted}>{sub}</T> : null}
+      </View>
+      {rechts ?? (onPress ? <T v="title" kleur={C.muted} importantForAccessibility="no">›</T> : null)}
+    </>
+  );
+  const stijl = [s.rij, !laatste && s.rijLijn];
+  if (!onPress) return <View style={stijl}>{inhoud}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${titel}, ${sub}` : titel} onPress={onPress}
+      style={({ pressed }) => [...stijl, pressed && { opacity: 0.6 }]}>
+      {inhoud}
+    </Pressable>
+  );
+}
+
+export function Veld({ label, uitleg, style, ...p }: TextInputProps & { label: string; uitleg?: string }) {
+  return (
+    <View style={{ gap: Space.xs, marginBottom: Space.md }}>
+      <T v="subhead" style={{ fontWeight: '600' }}>{label}</T>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={C.muted}
+        {...p}
+        style={[s.veld, p.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: Space.md }, style]}
+      />
+      {uitleg ? <T v="footnote" kleur={C.muted}>{uitleg}</T> : null}
+    </View>
+  );
+}
+
+/** Inline feedback after an action: green for done, red for an error. Read out by screen readers. */
+export function Melding({ tekst, fout }: { tekst?: string | null; fout?: boolean }) {
+  if (!tekst) return null;
+  return (
+    <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[s.melding, { backgroundColor: fout ? C.badBg : C.okBg }]}>
+      <T v="subhead" kleur={fout ? C.badInk : C.okInk}>{tekst}</T>
+    </View>
+  );
+}
+
+export function Laden() {
+  return <View style={{ padding: Space.xxl, alignItems: 'center' }}><ActivityIndicator color={C.primary} /></View>;
+}
+
+/** Segmented choice, for a few options (e.g. day parts or volume steps). */
+export function Keuze<W extends string | number>({ opties, waarde, kies, label }: {
+  opties: { waarde: W; label: string }[]; waarde: W; kies: (w: W) => void; label: string;
+}) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={s.keuze}>
+      {opties.map((o) => {
+        const aan = o.waarde === waarde;
+        return (
+          <Pressable key={String(o.waarde)} accessibilityRole="radio" accessibilityState={{ checked: aan }} accessibilityLabel={o.label}
+            onPress={() => kies(o.waarde)} style={[s.keuzeOptie, aan && { backgroundColor: C.primary }]}>
+            <T v="subhead" kleur={aan ? C.onPrimary : C.ink} style={{ fontWeight: '600' }}>{o.label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export const s = StyleSheet.create({
+  scherm: { paddingHorizontal: Space.lg },
+  binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
+  kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, marginBottom: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  kaartKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },
+  knop: { minHeight: Size.button, borderRadius: Radius.lg, paddingHorizontal: Space.lg, paddingVertical: Space.md, alignItems: 'center', justifyContent: 'center' },
+  knoppen: { gap: Space.sm, marginTop: Space.md },
+  pil: { paddingHorizontal: Space.md, paddingVertical: Space.xs, borderRadius: Radius.pill, alignSelf: 'flex-start' },
+  rij: { minHeight: Size.tap + Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm },
+  rijLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  veld: {
+    minHeight: Size.tap + Space.xs, borderWidth: 2, borderColor: C.border, borderRadius: Radius.md, backgroundColor: C.surface,
+    paddingHorizontal: Space.md, paddingVertical: Platform.OS === 'ios' ? Space.md : Space.sm, fontSize: 17, color: C.ink,
+  },
+  melding: { padding: Space.md, borderRadius: Radius.md, marginTop: Space.md },
+  keuze: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  keuzeOptie: { minHeight: Size.tap, minWidth: Size.tap, paddingHorizontal: Space.md, borderRadius: Radius.md, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+});

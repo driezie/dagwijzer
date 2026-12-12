@@ -1,0 +1,85 @@
+// Talking to the hub. Every call sends the phone's key as a Bearer token (docs/API.md).
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { getSessie, wisSessie } from './session';
+
+export class HubFout extends Error {
+  constructor(message: string, public status = 0) { super(message); }
+}
+
+export async function hub<T = unknown>(pad: string, body?: unknown, opties: { methode?: string } = {}): Promise<T> {
+  const s = getSessie();
+  if (!s) throw new HubFout('Niet gekoppeld', 401);
+  let r: Response;
+  try {
+    r = await fetch(s.hub + pad, {
+      method: opties.methode ?? (body === undefined ? 'GET' : 'POST'),
+      headers: { Authorization: `Bearer ${s.sleutel}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new HubFout('Geen verbinding met de server. Controleer je internet.');
+  }
+  if (r.status === 401) {
+    await wisSessie();
+    throw new HubFout('Deze telefoon is niet meer gekoppeld.', 401);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HubFout((j as { fout?: string }).fout || `Er ging iets mis (${r.status})`, r.status);
+  return j as T;
+}
+
+/** Public calls without a key (pairing). */
+export async function hubOpenbaar<T = unknown>(basis: string, pad: string, body: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(basis + pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new HubFout('Geen verbinding met de server. Controleer je internet en het adres.');
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HubFout((j as { fout?: string }).fout || `Er ging iets mis (${r.status})`, r.status);
+  return j as T;
+}
+
+/** Headers for images that need the key (expo-image `source.headers`). */
+export function beeldBron(pad: string) {
+  const s = getSessie();
+  return s ? { uri: s.hub + pad, headers: { Authorization: `Bearer ${s.sleutel}` } } : undefined;
+}
+
+/**
+ * Loads data from the hub, again every `elke` ms while the app is in front, and on demand (`vernieuw`).
+ * Keeps the last good data when a refresh fails.
+ */
+export function useHub<T>(pad: string, elke = 0) {
+  const [data, setData] = useState<T | null>(null);
+  const [fout, setFout] = useState<string | null>(null);
+  const [bezig, setBezig] = useState(true);
+  const levend = useRef(true);
+
+  // Results are only applied in promise callbacks, never synchronously in the effect.
+  const haal = useCallback(() => hub<T>(pad).then(
+    (d) => { if (levend.current) { setData(d); setFout(null); } },
+    (e: Error) => { if (levend.current) setFout(e.message); },
+  ).finally(() => { if (levend.current) setBezig(false); }), [pad]);
+
+  const vernieuw = useCallback(async () => { setBezig(true); await haal(); }, [haal]);
+
+  // Load when the screen comes into view (also after a sheet closes), then every `elke` ms while in front.
+  useFocusEffect(useCallback(() => { void haal(); }, [haal]));
+  useEffect(() => {
+    levend.current = true;
+    if (!elke) return () => { levend.current = false; };
+    const t = setInterval(() => { if (AppState.currentState === 'active') void haal(); }, elke);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void haal(); });
+    return () => { levend.current = false; clearInterval(t); sub.remove(); };
+  }, [haal, elke]);
+
+  return { data, fout, bezig, vernieuw, setData };
+}
+
+/** Command for the tablet (existing route /api/beheer/opdracht). */
+export const opdracht = (type: string, waarde?: unknown) => hub('/api/beheer/opdracht', { type, waarde: waarde ?? null });

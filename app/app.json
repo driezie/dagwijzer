@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Dagwijzer",
+    "slug": "dagwijzer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "dagwijzer",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "studio.driezie.dagwijzer",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "nl",
+        "CFBundleLocalizations": ["nl"]
+      }
+    },
+    "android": {
+      "package": "studio.driezie.dagwijzer",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F1EA",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "output": "single", "favicon": "./assets/favicon.png", "lang": "nl" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        { "backgroundColor": "#F4F1EA", "image": "./assets/splash-icon.png", "imageWidth": 120 }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dagwijzer gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
+          "cameraPermission": "Dagwijzer gebruikt de camera als je een foto maakt voor de fotolijst.",
+          "microphonePermission": false
+        }
+      ],
+      ["expo-notifications", { "color": "#124F8C" }],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true },
+    "owner": "driezie",
+    "description": "Beheer op afstand het rustige scherm van iemand met dementie: berichten, foto's en dagritme.",
+    "runtimeVersion": { "policy": "appVersion" }
+  }
+}
