@@ -83,6 +83,8 @@
   .familie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .familie input { flex: 1; min-width: 220px; font-size: 13px; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
+  details.oud { margin-top: 24px; }
+  details.oud > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: #5b5f66; }
 </style>
 </head>
 <body>
@@ -116,20 +118,6 @@
       <p class="melding" id="lijstMelding"></p>
     </section>
 
-    <section class="kaart">
-      <h2>Tablet van oma: wat staat er op het scherm <span class="klein" id="shotTijd"></span></h2>
-      <div class="scherm" id="schermVak">Nog geen screenshot</div>
-      <div id="vnc"></div>
-      <div class="knoppen">
-        <button id="shot">Nieuwe screenshot</button>
-        <button id="live">Scherm live overnemen</button>
-        <button class="zacht" id="liveStop" hidden>Stoppen</button>
-        <button class="zacht" id="herladen">Pagina herladen</button>
-      </div>
-      <div class="melding" id="liveMelding"></div>
-      <p class="klein" id="vncStatus"></p>
-      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op de tablet)</button></div>
-    </section>
 
     <section class="kaart">
       <h2>Bericht voor oma</h2>
@@ -160,11 +148,6 @@
       <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
     </section>
 
-    <section class="kaart" style="grid-column: 1 / -1">
-      <h2>Kleurthema van de tablet <span class="klein" id="themaInfo"></span></h2>
-      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. De tablet past het meteen toe.</p>
-      <div class="themas" id="themas"></div>
-    </section>
 
     <section class="kaart" style="grid-column: 1 / -1">
       <h2>Foto's voor de fotolijst <span class="klein" id="fotoInfo"></span></h2>
@@ -223,12 +206,36 @@
     </section>
   </div>
 
+  <details class="oud">
+    <summary>Oude tablet (niet meer in gebruik)</summary>
+    <div class="grid" style="margin-top:18px">
+    <section class="kaart">
+      <h2>Tablet van oma: wat staat er op het scherm <span class="klein" id="shotTijd"></span></h2>
+      <div class="scherm" id="schermVak">Nog geen screenshot</div>
+      <div id="vnc"></div>
+      <div class="knoppen">
+        <button id="shot">Nieuwe screenshot</button>
+        <button id="live">Scherm live overnemen</button>
+        <button class="zacht" id="liveStop" hidden>Stoppen</button>
+        <button class="zacht" id="herladen">Pagina herladen</button>
+      </div>
+      <div class="melding" id="liveMelding"></div>
+      <p class="klein" id="vncStatus"></p>
+      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op de tablet)</button></div>
+    </section>
+    <section class="kaart" >
+      <h2>Kleurthema van de tablet <span class="klein" id="themaInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. De tablet past het meteen toe.</p>
+      <div class="themas" id="themas"></div>
+    </section>
+    </div>
   <section class="kaart" style="margin-top:18px">
     <h2>Batterij (afgelopen 2 dagen) <span class="klein" id="batInfo"></span></h2>
     <svg class="batgrafiek" id="batGrafiek" viewBox="0 0 1000 180" preserveAspectRatio="none"></svg>
     <div class="batcijfers" id="batCijfers"></div>
     <p class="klein" style="margin-top:8px">Groene vlakken = aan de lader. Een dalende lijn in een groen vlak betekent: de lader is te zwak voor wat de tablet verbruikt.</p>
   </section>
+  </details>
 </div>
 
 <script type="module">
@@ -484,11 +491,12 @@
     const s = await api('/api/beheer/status');
     const t = s.tablet || {};
     toonLijst(s.lijst);
+    // The header shows the photo frame: that is oma's screen now (the old tablet sits at the bottom, folded away)
+    const l = s.lijst || {};
     $('status').innerHTML = `
-      <span class="pil ${s.online ? 'online' : 'offline'}">${s.online ? 'Online' : 'Offline'} · ${geleden(s.laatsteHartslag)}</span>
-      ${t.batterij != null ? `<span class="pil">🔋 ${t.batterij}%${t.laadt ? ' · laadt' : ''}</span>` : ''}
-      ${t.nu ? `<span class="pil">Nu: ${escape(t.nu)}</span>` : ''}
-      ${t.versie ? `<span class="pil">versie ${escape(t.versie)}</span>` : ''}
+      <span class="pil ${l.online ? 'online' : 'offline'}">Fotolijst ${l.online ? 'online' : 'offline'} · ${geleden(l.laatst)}</span>
+      ${l.nu ? `<span class="pil">Nu: ${escape(l.nu)}</span>` : ''}
+      ${l.versie ? `<span class="pil">versie ${escape(l.versie)}</span>` : ''}
       ${s.email ? '' : '<span class="pil offline">e-mail niet ingesteld</span>'}`;
     if (s.screenshotTijd && s.screenshotTijd !== laatsteShot) {
       laatsteShot = s.screenshotTijd;

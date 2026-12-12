@@ -143,18 +143,17 @@ function storingsmail(onderwerp, tekst) {
 }
 const klok = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: CFG.tijdzone, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
-// ── Waakhond: is de tablet nog in leven? ───────────────────────────────
+// ── Watchdog: is the photo frame still alive? (the old tablet is retired, it no longer sends mails) ──
 setInterval(() => {
-  if (!staat.laatsteHartslag) return;
-  const stil = Date.now() - staat.laatsteHartslag;
-  if (stil > CFG.offlineMinuten * 60e3 && !staat.offlineGemeld) {
-    staat.offlineGemeld = true; bewaar();
-    log('Tablet offline');
-    storingsmail('Dagwijzer: de tablet is offline',
-      `De tablet heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
-      `Mogelijke oorzaken: wifi of internet weg, stekker eruit en batterij leeg, of de tablet staat uit.\n` +
-      `Dagwijzer blijft op de tablet zelf gewoon werken met de laatst bekende gegevens.\n\n` +
-      `Laatst bekende batterij: ${staat.tablet.batterij ?? '?'}%${staat.tablet.laadt ? ' (aan het laden)' : ''}.`);
+  const l = staat.lijst;
+  if (!l || !l.laatst) return;
+  if (Date.now() - l.laatst > CFG.offlineMinuten * 60e3 && !l.offlineGemeld) {
+    l.offlineGemeld = true; bewaar();
+    log('Fotolijst offline');
+    storingsmail('Dagwijzer: de fotolijst is offline',
+      `De fotolijst heeft zich sinds ${klok(l.laatst)} niet meer gemeld.\n\n` +
+      `Mogelijke oorzaken: wifi of internet weg, stekker eruit, of de fotolijst staat uit.\n` +
+      `Dagwijzer blijft op de fotolijst zelf gewoon werken met de laatst bekende gegevens.`);
   }
 }, 60e3);
 
@@ -533,7 +532,12 @@ const server = http.createServer(async (req, res) => {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') {
           // Status for the admin page (online, version), and the few commands the frame accepts
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
-          staat.lijst = { ...staat.lijst, laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
+          const lijstWasOffline = !!(staat.lijst && staat.lijst.offlineGemeld);
+          staat.lijst = { ...staat.lijst, laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60), offlineGemeld: false };
+          if (lijstWasOffline) {
+            log('Fotolijst weer online');
+            storingsmail('Dagwijzer: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${klok(Date.now())}.`);
+          }
           noteerAntwoord(info.antwoord);
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
@@ -568,18 +572,7 @@ const server = http.createServer(async (req, res) => {
         staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
         noteerBatterij(info);
         noteerAntwoord(info.antwoord);
-        if (wasOffline) {
-          staat.offlineGemeld = false;
-          log('Tablet weer online');
-          storingsmail('Dagwijzer: de tablet is weer online', `De tablet meldt zich weer sinds ${klok(Date.now())}. Batterij: ${info.batterij ?? '?'}%.`);
-        }
-        if (typeof info.batterij === 'number') {
-          if (info.batterij <= 15 && !info.laadt && !staat.batterijGemeld) {
-            staat.batterijGemeld = true;
-            storingsmail('Dagwijzer: batterij bijna leeg', `De batterij van de tablet staat op ${info.batterij}% en hij laadt niet. Zit de stekker er nog in?`);
-          }
-          if (info.laadt || info.batterij > 30) staat.batterijGemeld = false;
-        }
+        if (wasOffline) { staat.offlineGemeld = false; log('Tablet weer online'); }
         const opdrachten = staat.opdrachten; staat.opdrachten = [];
         bewaar();
         return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
