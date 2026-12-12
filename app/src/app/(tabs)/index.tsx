@@ -49,7 +49,6 @@ export default function Vandaag() {
   const gelezen = lb && t.berichtGelezen?.id === lb.id ? t.berichtGelezen : null;
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme);
-  const batterijLaag = typeof t.batterij === 'number' && t.batterij <= 20 && !t.laadt;
   const allesGoed = s ? s.online && s.lijst.online : null;
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
@@ -80,27 +79,14 @@ export default function Vandaag() {
       }>
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
-      {/* The two screens at a glance; a warning card above them when something needs attention */}
-      {batterijLaag ? (
-        <Card toon="warnBg" label={`Batterij van de tablet ${t.batterij}%, laadt niet`}>
-          <View style={st.rij}>
-            <IconTile icon="batteryLow" kleur="warnInk" bg="surface" />
-            <View style={st.tekst}>
-              <T v="headline">Batterij bijna leeg</T>
-              <T v="subhead">De tablet staat op {t.batterij}% en laadt niet. Zit de stekker er nog in?</T>
-            </View>
-          </View>
-        </Card>
-      ) : null}
-
       <Section titel="Schermen" actie={allesGoed === null ? null : <Chip soort={allesGoed ? 'ok' : 'mis'} label={allesGoed ? 'Alles werkt' : 'Let op'} />}>
         <Group>
           <Row
-            icon="tablet" tegel={{ bg: 'tegelBlauw' }}
-            titel="Tablet"
-            sub={s ? (s.online ? `Online${t.batterij != null ? `, batterij ${t.batterij}%${t.laadt ? ' en laadt' : ''}` : ''}` : `Offline, gezien ${geleden(s.laatsteHartslag)}`) : 'Laden…'}
+            icon="scherm" tegel={{ bg: 'tegelBlauw' }}
+            titel="Scherm"
+            sub={s ? (s.online ? `Online${t.nu ? `, toont ${t.nu}` : ''}` : `Offline, gezien ${geleden(s.laatsteHartslag)}`) : 'Laden…'}
             onPress={() => router.push('/onderhoud')}
-            hint="Opent onderhoud van de tablet"
+            hint="Opent onderhoud van het scherm"
           />
           <Row
             icon="frame" tegel={{ bg: 'tegelGroen' }}

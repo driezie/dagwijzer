@@ -9,7 +9,7 @@ import { C, Space } from '@/constants/theme';
 import { kiesProfielfoto } from '@/lib/foto';
 import { bewaarProfiel, laadProfiel, useProfiel } from '@/lib/profiel';
 
-// Oma's name and photo on the screens (tablet and photo frame). A new photo is saved at once; the
+// Oma's name and photo on the screens (the screen and the photo frame). A new photo is saved at once; the
 // screens show it within a few minutes.
 export default function ProfielScherm() {
   const profiel = useProfiel();
@@ -51,7 +51,7 @@ export default function ProfielScherm() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Scherm titel="Profiel" kop={false} intro="De naam en foto die de tablet en de fotolijst laten zien.">
+      <Scherm titel="Profiel" kop={false} intro="De naam en foto die het scherm en de fotolijst laten zien.">
         <View style={st.foto}>
           <Avatar profiel={profiel} size={144} />
           <T v="footnote" kleur={C.muted}>{profiel.foto ? 'Eigen foto' : 'Standaardfoto'}</T>

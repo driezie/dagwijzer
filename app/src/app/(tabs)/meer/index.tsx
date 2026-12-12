@@ -32,7 +32,7 @@ export default function Instellingen() {
         { titel: profiel.naam, sub: 'Naam en foto aanpassen', icon: 'person', tegel: 'tegelBlauw', onPress: () => router.push('/profiel') },
       ] },
       { titel: 'Schermen bij oma', rijen: [
-        { titel: 'Kleurthema', sub: 'De kleuren van de tablet', icon: 'palette', tegel: 'tegelPaars', onPress: () => router.push('/thema') },
+        { titel: 'Kleurthema', sub: 'De kleuren van het scherm', icon: 'palette', tegel: 'tegelPaars', onPress: () => router.push('/thema') },
         { titel: 'Onderhoud', sub: 'Geluid, helderheid, herladen', icon: 'wrench', tegel: 'tegelGrijs', onPress: () => router.push('/onderhoud') },
         { titel: 'Live meekijken', sub: 'De fotolijst bekijken en bedienen', icon: 'live', tegel: 'tegelGroen', onPress: () => router.push('/live') },
       ] },

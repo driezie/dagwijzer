@@ -15,7 +15,7 @@ const GELUIDEN = [
   { waarde: 'marimba', label: 'Marimba' }, { waarde: 'hard', label: 'Hard' },
 ];
 
-// Maintenance of the tablet: sound, brightness, reload, screenshot, unlock for 10 minutes, look for an update.
+// Maintenance of the screen: sound, brightness, reload, screenshot, unlock for 10 minutes, look for an update.
 // Removing the kiosk lock for good stays on the admin page on purpose.
 export default function Onderhoud() {
   const { data: s, vernieuw } = useHub<Status>('/api/beheer/status', 10000);
@@ -32,24 +32,24 @@ export default function Onderhoud() {
   }
   async function shot() {
     setWachtShot(true);
-    await doe('screenshot', null, 'De tablet maakt binnen een minuut een nieuwe schermafbeelding.');
+    await doe('screenshot', null, 'Het scherm maakt binnen een minuut een nieuwe schermafbeelding.');
     setTimeout(() => { setWachtShot(false); void vernieuw(); }, 70000);
   }
 
   return (
     <Scherm titel="Onderhoud" kop={false} vernieuw={vernieuw}>
-      <Kaart titel="Op de tablet">
+      <Kaart titel="Op het scherm">
         {s?.screenshotTijd ? (
           <View style={{ gap: Space.xs }}>
             <Image source={beeldBron(`/api/beheer/screenshot?t=${s.screenshotTijd}`)} contentFit="contain" transition={0}
               style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: Radius.md, backgroundColor: C.black }}
-              accessibilityLabel="Schermafbeelding van de tablet" />
+              accessibilityLabel="Schermafbeelding van het scherm" />
             <T v="footnote" kleur={C.muted}>Gemaakt {geleden(s.screenshotTijd)}</T>
           </View>
         ) : <T v="body" kleur={C.muted}>Nog geen schermafbeelding.</T>}
         <Knoppen>
-          <Knop label={wachtShot ? 'Wacht op de tablet…' : 'Nieuwe schermafbeelding'} onPress={() => void shot()} uit={wachtShot} />
-          <Knop label="Pagina herladen" soort="zacht" onPress={() => void doe('herladen', null, 'De tablet laadt Dagwijzer opnieuw.')} />
+          <Knop label={wachtShot ? 'Wacht op het scherm…' : 'Nieuwe schermafbeelding'} onPress={() => void shot()} uit={wachtShot} />
+          <Knop label="Pagina herladen" soort="zacht" onPress={() => void doe('herladen', null, 'Het scherm laadt Dagwijzer opnieuw.')} />
         </Knoppen>
       </Kaart>
 
@@ -59,8 +59,8 @@ export default function Onderhoud() {
         <T v="subhead" style={{ fontWeight: '600', marginTop: Space.lg, marginBottom: Space.xs }}>Soort geluid</T>
         <Keuze label="Soort geluid" opties={GELUIDEN} waarde={geluid} kies={setGeluid} />
         <Knoppen>
-          <Knop label="Laat horen op de tablet" soort="zacht" onPress={() => void doe('geluid', { naam: geluid }, 'De tablet speelt het geluid af.')} />
-          <Knop label="Dit geluid gebruiken" onPress={() => void doe('geluid', { naam: geluid, kies: true }, 'De tablet gebruikt voortaan dit geluid.')} />
+          <Knop label="Laat horen op het scherm" soort="zacht" onPress={() => void doe('geluid', { naam: geluid }, 'Het scherm speelt het geluid af.')} />
+          <Knop label="Dit geluid gebruiken" onPress={() => void doe('geluid', { naam: geluid, kies: true }, 'Het scherm gebruikt voortaan dit geluid.')} />
         </Knoppen>
       </Kaart>
 
@@ -70,10 +70,10 @@ export default function Onderhoud() {
       </Kaart>
 
       <Kaart titel="Vergrendeling en updates">
-        <T v="body" kleur={C.muted}>De tablet zit op slot, zodat oma alleen Dagwijzer ziet. Moet je er even bij, bijvoorbeeld voor de wifi?</T>
+        <T v="body" kleur={C.muted}>Het scherm zit op slot, zodat oma alleen Dagwijzer ziet. Moet je er even bij, bijvoorbeeld voor de wifi?</T>
         <Knoppen>
           <Knop label="10 minuten openzetten" soort="zacht" onPress={() => void doe('onderhoud', 10, 'De vergrendeling staat 10 minuten open.')} />
-          <Knop label="Nu zoeken naar een update" soort="zacht" onPress={() => void doe('update', null, 'De tablet zoekt binnen een minuut naar een update.')} />
+          <Knop label="Nu zoeken naar een update" soort="zacht" onPress={() => void doe('update', null, 'Het scherm zoekt binnen een minuut naar een update.')} />
         </Knoppen>
       </Kaart>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />

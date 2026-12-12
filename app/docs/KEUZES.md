@@ -8,7 +8,7 @@
 | Naam | **Dagwijzer** |
 | Ontwerp | Stijl van de beheerpagina: warme lichte achtergrond `#F4F1EA`, witte kaarten, inkt `#1E1B16`, accent donkerblauw `#124F8C`, systeemletter. Opbouw en regels zoals Pootpad: 4px-raster, knoppen minimaal 44px, Dynamic Type, lichte modus |
 | Inloggen | **Koppelcode + Google**. Koppelcode (8 tekens, 10 min, eenmalig) maak je op de beheerpagina of in de app. Google voor wie in `TOEGESTANE_EMAILS` staat. Geen sleutels in de app-bundle; elke telefoon is op de beheerpagina in te trekken |
-| Pushmeldingen v1 | Oma antwoordt, scherm offline en weer online (tablet en fotolijst), batterij bijna leeg, nieuwe foto via de familielink. Per telefoon aan en uit te zetten |
+| Pushmeldingen v1 | Oma antwoordt, scherm offline en weer online (scherm en fotolijst), nieuwe foto via de familielink. Per telefoon aan en uit te zetten |
 | Functies v1 | Status en bericht sturen; foto's uit de fotorol of camera; dagritme bewerken; live meekijken met de fotolijst |
 | Extra's v1 | Kleurthema, logboek, agenda bekijken, onderhoud (herladen, volume, helderheid, screenshot) |
 | Werkwijze | Hub-uitbreiding in een **aparte sessie** (alleen `hub/`), de app in deze sessie (alleen `app/`). Contract: `app/docs/API.md` |
@@ -27,7 +27,7 @@
 | Tab / scherm | Inhoud |
 |---|---|
 | Koppelen | Welkom, code invullen (`XXXX-XXXX`), naam, of Inloggen met Google; ander hub-adres onder "Meer opties" |
-| **Vandaag** | Status tablet en fotolijst (online, batterij, versie), laatste bericht met antwoord van oma, knop Bericht sturen, knop Live meekijken |
+| **Vandaag** | Status scherm en fotolijst (online, wat er op staat), laatste bericht met antwoord van oma, knop Bericht sturen, knop Live meekijken |
 | **Foto's** | Raster van de diavoorstelling, Foto's toevoegen (fotorol of camera), weghalen, familielink delen of vernieuwen |
 | **Dagritme** | Lijst momenten, bewerken in een blad (tijd, duur, naam, icoon, hint, dagen), dagdelen, terug naar standaard |
 | **Meer** | Kleurthema, Agenda, Logboek, Onderhoud, Telefoons (koppelcode maken, ontkoppelen), Meldingen, Uitloggen |

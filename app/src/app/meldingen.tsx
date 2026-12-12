@@ -10,8 +10,7 @@ import type { Meldingen } from '@/lib/types';
 
 const SOORTEN: { key: keyof Meldingen; titel: string; sub: string }[] = [
   { key: 'antwoord', titel: 'Oma antwoordt', sub: 'Als oma op een antwoordknop tikt' },
-  { key: 'storing', titel: 'Scherm offline', sub: 'Tablet of fotolijst offline, en weer online' },
-  { key: 'batterij', titel: 'Batterij bijna leeg', sub: 'De tablet staat onder 15% en laadt niet' },
+  { key: 'storing', titel: 'Scherm offline', sub: 'Scherm of fotolijst offline, en weer online' },
   { key: 'foto', titel: 'Nieuwe foto', sub: 'Iemand stuurde een foto via de familielink' },
 ];
 

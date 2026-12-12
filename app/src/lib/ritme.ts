@@ -1,5 +1,5 @@
 // The daily routine, shared by the Dagritme tab and the edit sheet. Every change is saved at once
-// (POST /api/beheer/ritme with the whole list); the tablet takes it over immediately, the frame within 5 minutes.
+// (POST /api/beheer/ritme with the whole list); the screen takes it over immediately, the frame within 5 minutes.
 import { useSyncExternalStore } from 'react';
 
 import { hub } from './api';

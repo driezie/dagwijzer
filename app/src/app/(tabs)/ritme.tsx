@@ -10,7 +10,7 @@ import { bewaarDagdelen, laadRitme, standaardRitme, useRitme } from '@/lib/ritme
 const OCHTEND = [6, 7, 8, 9, 10].map((u) => ({ waarde: u, label: `${u}:00` }));
 const NACHT = [20, 21, 22, 23].map((u) => ({ waarde: u, label: `${u}:00` }));
 
-// The fixed moments of the day, next to the Google Agenda appointments. Applies to tablet and photo frame.
+// The fixed moments of the day, next to the Google Agenda appointments. Applies to the screen and the photo frame.
 export default function RitmeScherm() {
   const { ritme: r, fout, bezig } = useRitme();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
@@ -33,7 +33,7 @@ export default function RitmeScherm() {
   }
 
   return (
-    <Scherm titel="Dagritme" intro="Vaste momenten van de dag, naast de afspraken uit de agenda. Geldt voor de tablet en de fotolijst."
+    <Scherm titel="Dagritme" intro="Vaste momenten van de dag, naast de afspraken uit de agenda. Geldt voor het scherm en de fotolijst."
       vernieuw={() => void laadRitme()} bezig={bezig && !!r}>
       {!r && bezig ? <Laden /> : null}
       {fout && !r ? <Melding tekst={fout} fout /> : null}

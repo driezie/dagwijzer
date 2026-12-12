@@ -1,6 +1,6 @@
 # Dagwijzer-app (iOS en Android)
 
-Voor familie en mantelzorgers: op afstand het scherm van oma beheren (tablet en fotolijst).
+Voor familie en mantelzorgers: op afstand het scherm van oma beheren (het scherm en de fotolijst).
 Keuzes en plan: `docs/KEUZES.md`. Afspraken met de hub: `docs/API.md`.
 
 Expo SDK 58, Expo Router (`src/app`), opgezet zoals Pootpad. Geen sleutels in de app: elke telefoon koppelt
@@ -9,7 +9,7 @@ met een koppelcode of Google en krijgt dan een eigen sleutel van de hub, bewaard
 ## Schermen
 
 - **Koppelen**: naam en koppelcode, of inloggen met Google. Ander serveradres onder "Ander adres".
-- **Vandaag**: tablet en fotolijst (online, batterij, wat er op het scherm staat), bericht en antwoord van oma, live meekijken.
+- **Vandaag**: scherm en fotolijst (online, wat er op staat), bericht en antwoord van oma, live meekijken.
 - **Foto's**: diavoorstelling, foto's kiezen of maken (verkleind tot 1600 px), weghalen, familielink delen of vernieuwen.
 - **Dagritme**: momenten bewerken in een blad, ochtend en nacht, terug naar standaard.
 - **Meer**: kleurthema, onderhoud, agenda, logboek, meldingen, telefoons (koppelcode maken, ontkoppelen), uitloggen.

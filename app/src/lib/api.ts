@@ -89,5 +89,5 @@ export function useHub<T>(pad: string, elke = 0) {
   return { data, fout, bezig, vernieuw, setData };
 }
 
-/** Command for the tablet (existing route /api/beheer/opdracht). */
+/** Command for the screen (existing route /api/beheer/opdracht). */
 export const opdracht = (type: string, waarde?: unknown) => hub('/api/beheer/opdracht', { type, waarde: waarde ?? null });
