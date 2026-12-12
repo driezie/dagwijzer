@@ -38,7 +38,7 @@ public class Hoofd extends Activity {
     static String pagina = "dagritme.html";
 
     WebView web;
-    View opstart;   // eigen opstartscherm boven de WebView, tot Dagwijzer helemaal klaarstaat
+    Laadklok opstart;   // animated start screen above the WebView, until Dagwijzer is fully ready
     Brug brug;
     private DevicePolicyManager dpm;
     private ComponentName beheerder;
@@ -102,8 +102,7 @@ public class Hoofd extends Activity {
 
         // Opstartscherm (zelfde tekening als het startvenster uit het thema) bovenop de WebView.
         // Pas als Dagwijzer laat weten dat alles op zijn plek staat (Kiosk.klaar()), vervaagt het: geen verspringen.
-        opstart = new View(this);
-        opstart.setBackgroundResource(R.drawable.opstart);
+        opstart = new Laadklok(this);   // starts exactly like the still start window, then the clock comes alive
         opstart.setClickable(true);  // tikken tijdens het opstarten doet niets
         FrameLayout doos = new FrameLayout(this);
         doos.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -137,6 +136,7 @@ public class Hoofd extends Activity {
         opstart.animate().cancel();
         opstart.setAlpha(1f);
         opstart.setVisibility(View.VISIBLE);
+        opstart.opnieuw();
         hand.postDelayed(verbergOpstart, 10000);
     }
 

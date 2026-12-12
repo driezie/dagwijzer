@@ -21,6 +21,13 @@
     display: flex; align-items: center; justify-content: center; transition: opacity .5s ease; }
   #opstart svg { width: 112px; height: 112px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
+  /* The clock comes alive: the minute hand sweeps round every 2.4 s, the hour hand moves along (an hour per turn).
+     Same timing as kiosk/src/.../Laadklok.java; it starts from the still logo, so nothing jumps. */
+  #opstart .min, #opstart .uur { transform-origin: 100px 100px; }
+  #opstart .min { animation: dw-draai 2.4s ease-in-out infinite; }
+  #opstart .uur { animation: dw-draai 28.8s linear infinite; }
+  @keyframes dw-draai { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #opstart .min, #opstart .uur { animation: none; } }
 </style>
 <style>
   /* Layout of oma's tablet (day and time left, the whole day right, Vandaag and Week),
@@ -270,7 +277,8 @@
 <body>
   <div id="opstart" aria-hidden="true">
     <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
-      <path d="M100 100V54M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
+      <path class="uur" d="M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
+      <path class="min" d="M100 100V54" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
       <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
   </div>
   <section class="links">
@@ -337,6 +345,13 @@
           <div class="keuzes" id="keuzeTekst">
             <button class="knop" data-waarde="normaal">Normaal</button>
             <button class="knop" data-waarde="groot">Groter</button>
+          </div>
+        </div>
+        <div class="instelling" id="instellingNacht">
+          <p class="label">Scherm 's nachts uit</p>
+          <div class="keuzes" id="keuzeNacht">
+            <button class="knop" data-waarde="nee">Nee, blijft aan</button>
+            <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
           </div>
         </div>
         <div class="instelling" id="instellingLicht">
@@ -530,7 +545,8 @@
   addEventListener('pointerdown', wakker, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wakker(); });
   function slaap(dd) {
-    if (dd.key !== 'nacht' || !(window.Kiosk && Kiosk.schermUit)) return;
+    // Only when switched on in the profile (off by default: never while you are working on the frame)
+    if (dd.key !== 'nacht' || !inst.nachtUit || !(window.Kiosk && Kiosk.schermUit)) return;
     if (Date.now() - wakkerSinds < 30000 || Date.now() - laatsteSlaap < 30000) return;
     laatsteSlaap = Date.now();
     const wek = new Date();   // the real clock, not a test time
@@ -823,6 +839,7 @@
     for (const k of $('keuzeKleur').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.kleur || 'zee')));
     document.documentElement.classList.toggle('groot', inst.tekst === 'groot');
     for (const k of $('keuzeTekst').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.tekst || 'normaal')));
+    for (const k of $('keuzeNacht').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.nachtUit ? 'ja' : 'nee')));
     for (const k of $('keuzeLicht').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === String(inst.licht || '')));
   }
   $('keuzeTekst').addEventListener('click', (e) => {
@@ -834,7 +851,12 @@
     inst.licht = Number(k.dataset.waarde); bewaar(); pasToe();
     if (window.Kiosk && Kiosk.helderheid) Kiosk.helderheid(inst.licht);
   });
+  $('keuzeNacht').addEventListener('click', (e) => {
+    const k = e.target.closest('.knop'); if (!k) return;
+    inst.nachtUit = k.dataset.waarde === 'ja'; bewaar(); pasToe();
+  });
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
+  if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
 
   $('knopProfiel').addEventListener('click', () => {

@@ -12,6 +12,13 @@
     display: flex; align-items: center; justify-content: center; transition: opacity .6s ease; }
   #opstart svg { width: 112px; height: 112px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
+  /* The clock comes alive: the minute hand sweeps round every 2.4 s, the hour hand moves along (an hour per turn).
+     Same timing as kiosk/src/.../Laadklok.java; it starts from the still logo, so nothing jumps. */
+  #opstart .min, #opstart .uur { transform-origin: 100px 100px; }
+  #opstart .min { animation: dw-draai 2.4s ease-in-out infinite; }
+  #opstart .uur { animation: dw-draai 28.8s linear infinite; }
+  @keyframes dw-draai { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #opstart .min, #opstart .uur { animation: none; } }
 </style>
 <link rel="stylesheet" href="shared/base.css">
 <!-- GSAP 4 is nog bèta en exact vastgezet. Terug naar stabiel: vervang beide keren 4.0.0-beta.5 door 3.15.1.
@@ -250,7 +257,8 @@
 <body data-dagdeel="middag">
   <div id="opstart" aria-hidden="true">
     <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
-      <path d="M100 100V54M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
+      <path class="uur" d="M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
+      <path class="min" d="M100 100V54" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
       <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
   </div>
   <main class="scherm">
