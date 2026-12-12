@@ -405,6 +405,7 @@ function lijstWacht(res) {
 function lijstBeeld(res, jpg) {
   lijstGezien();
   live.beeld = jpg; live.beeldTijd = Date.now(); live.beelden++;
+  if (staat.lijst.fout) { staat.lijst.fout = null; bewaar(); }
   for (const ws of live.kijkers) if (ws.readyState === ws.OPEN && ws.bufferedAmount < 2e6) ws.send(jpg);  // a slow viewer skips frames
   const invoer = live.invoer.splice(0);
   stuur(res, 200, { doorgaan: live.kijkers.size > 0, invoer });
@@ -514,12 +515,19 @@ const server = http.createServer(async (req, res) => {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') {
           // Status for the admin page (online, version), and the few commands the frame accepts
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
-          staat.lijst = { laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60), web: tekstVeld(info.web, 60) };
+          staat.lijst = { ...staat.lijst, laatst: Date.now(), versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
           return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
         }
         if (p === '/api/tablet/live/wacht' && req.method === 'GET') return lijstWacht(res);
+        // The frame reports what went wrong with live viewing, so it shows on the admin page and in the log
+        if (p === '/api/tablet/live/fout' && req.method === 'POST') {
+          const fout = tekstVeld((await leesBody(req, 4000)).toString(), 200);
+          if (fout !== staat.lijst.fout) log(`Fotolijst live: ${fout}`);
+          staat.lijst.fout = fout; staat.lijst.foutTijd = Date.now(); bewaar();
+          return stuur(res, 200, { ok: true });
+        }
         if (p === '/api/tablet/live/beeld' && req.method === 'POST') return lijstBeeld(res, await leesBody(req, 2 * 1024 * 1024));
         if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, updateInfo('lijst'));
         // The photo frame shows the same Google Agenda (read only)
@@ -673,7 +681,8 @@ const server = http.createServer(async (req, res) => {
 
     const publiceert = CFG.updateToken.length >= 24 &&
       gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.updateToken) &&
-      (p.startsWith('/api/beheer/update') || p === '/api/beheer/status' || p === '/api/beheer/batterij');
+      (p.startsWith('/api/beheer/update') || p === '/api/beheer/status' || p === '/api/beheer/batterij' ||
+       (p === '/api/beheer/fotos' && req.method === 'POST'));  // add photos (e.g. test photos), never read or remove
     if (!sessieGeldig(req) && !publiceert) {
       if (p.startsWith('/api/')) return stuur(res, 401, { fout: 'niet ingelogd' });
       return statisch(res, PUBLIEK, 'login.html');
@@ -795,6 +804,7 @@ const server = http.createServer(async (req, res) => {
 
 server.on('upgrade', (req, sock, head) => {
   const pad = new URL(req.url, 'http://x').pathname;
+  if (pad === '/live' && !sessieGeldig(req)) log('Fotolijst live: verbinding geweigerd (niet ingelogd)');
   if (!sessieGeldig(req) || (pad !== '/vnc' && pad !== '/live')) { sock.destroy(); return; }
   const doel = pad === '/live' ? liveWss : wss;
   doel.handleUpgrade(req, sock, head, (ws) => doel.emit('connection', ws, req));

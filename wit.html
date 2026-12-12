@@ -380,6 +380,7 @@
             <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
             <button class="knop" data-waarde="nee">Nee</button>
           </div>
+          <div class="keuzes" style="margin-top: var(--s3)"><button class="knop" id="fotosNu">Nu bekijken</button></div>
         </div>
         <div class="instelling" id="instellingLicht">
           <p class="label">Helderheid van het scherm</p>
@@ -951,6 +952,7 @@
   setInterval(laadFotos, 10 * 60000);
 
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
+  let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched
   let diaAan = false, diaKlok = null, diaRij = [], diaLaag = 0, diaVorige = null, diaRonde = 0, diaBezig = false;
   const lagen = $('dia').querySelectorAll('img');
   function diaTijd(d, dd) {
@@ -1009,13 +1011,18 @@
   }
   function stopDia() {
     if (!diaAan) return;
-    diaAan = false; diaRonde++; clearInterval(diaKlok);
+    diaAan = false; diaHand = false; diaRonde++; clearInterval(diaKlok);
     $('dia').classList.remove('aan'); $('dia').setAttribute('aria-hidden', 'true');
     setTimeout(() => {
       if (diaAan) return;
       for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
     }, 900);
   }
+  $('fotosNu').addEventListener('click', async () => {
+    if (!fotos.length) await laadFotos();
+    if (!fotos.length) { $('fotosNu').textContent = "Nog geen foto's"; setTimeout(() => { $('fotosNu').textContent = 'Nu bekijken'; }, 3000); return; }
+    sluit(); diaHand = true; startDia();
+  });
   $('dia').addEventListener('click', () => {
     laatsteAanraking = Date.now();
     stopDia();
@@ -1023,7 +1030,7 @@
   });
   setInterval(() => {
     if (!diaAan && magDia()) startDia();
-    else if (diaAan && (bericht || !$('volbericht').hidden || DW.dagdeel(DW.nu()).key === 'nacht')) stopDia();  // a new message or the night goes first
+    else if (diaAan && (bericht || !$('volbericht').hidden || (!diaHand && DW.dagdeel(DW.nu()).key === 'nacht'))) stopDia();  // a new message or the night goes first
   }, Math.min(10000, DIA_NA_MS / 2));
 
   // ── Start ──

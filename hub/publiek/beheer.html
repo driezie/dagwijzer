@@ -251,7 +251,10 @@
     st.textContent = l.online ? 'online' : l.laatst ? `offline, laatst ${geleden(l.laatst)}` : 'nog nooit gezien';
     st.className = 'pil ' + (l.online ? 'online' : 'offline');
     $('lijstVersie').textContent = [l.versie, l.nu ? `nu: ${l.nu}` : ''].filter(Boolean).join(' · ');
+    lijstFout = l.fout ? `De fotolijst meldt: ${l.fout} (${geleden(l.foutTijd)})` : '';
+    if (liveWs && lijstFout && $('liveBeeld').hidden) $('liveUitleg').textContent = lijstFout;
   }
+  let lijstFout = '';
   const zetLiveKnoppen = (aan) => {
     $('liveStart').hidden = aan; $('liveUit').hidden = !aan;
     document.querySelectorAll('[data-toets]').forEach((k) => { k.disabled = !aan; });
@@ -266,7 +269,9 @@
     liveWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
     liveWs.binaryType = 'blob';
     // The frame checks for viewers about every 25 seconds at most; say so if it takes long
+    liveWs.onopen = () => { $('liveUitleg').textContent = 'Verbonden met de hub. Wachten op het eerste beeld van de fotolijst (tot een halve minuut)…'; };
     liveWachtKlok = setTimeout(() => {
+      if (lijstFout) { $('liveUitleg').textContent = lijstFout; return; }
       $('liveUitleg').textContent = 'De fotolijst reageert nog niet. Staat hij aan en heeft hij internet? Hij heeft ook de nieuwste app nodig (versie met live meekijken).';
     }, 35000);
     liveWs.onmessage = (e) => {
@@ -278,7 +283,13 @@
       const nu = Date.now(); liveTeller.push(nu); liveTeller = liveTeller.filter((t) => nu - t < 5000);
       $('liveInfo').textContent = `Live · ${(liveTeller.length / 5).toFixed(1).replace('.', ',')} beelden per seconde`;
     };
-    liveWs.onclose = () => { if (liveWs) { liveWs = null; liveStop(); lijstMelding('De verbinding is verbroken.', true); } };
+    let geopend = false;
+    liveWs.addEventListener('open', () => { geopend = true; });
+    liveWs.onclose = (e) => {
+      if (!liveWs) return;
+      liveWs = null; liveStop();
+      lijstMelding(geopend ? 'De verbinding is verbroken.' : `Kon geen verbinding maken met de hub (code ${e.code}). Ververs de pagina of log opnieuw in.`, true);
+    };
   }
   function liveStop() {
     clearTimeout(liveWachtKlok);
@@ -290,7 +301,7 @@
     if (liveUrl) { URL.revokeObjectURL(liveUrl); liveUrl = null; }
   }
   const stuurInvoer = (o) => { if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify(o)); };
-  $('liveStart').onclick = liveStart;
+  $('liveStart').onclick = () => { liveStart(); const k = setInterval(() => (liveWs ? ververs() : clearInterval(k)), 5000); };
   $('liveUit').onclick = liveStop;
   addEventListener('pagehide', liveStop);
   document.querySelectorAll('[data-toets]').forEach((k) => { k.onclick = () => stuurInvoer({ soort: 'toets', code: Number(k.dataset.toets) }); });

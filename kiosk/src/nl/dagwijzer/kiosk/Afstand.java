@@ -63,7 +63,10 @@ final class Afstand {
             try {
                 JSONObject j = new JSONObject(new String(http("GET", "/api/tablet/live/wacht", null, 35000), StandardCharsets.UTF_8));
                 wacht = 5000;
-                if (j.optBoolean("live")) kijken();
+                if (j.optBoolean("live")) {
+                    try { kijken(); }
+                    catch (Exception e) { meld(e); throw e; }
+                }
             } catch (Exception e) {
                 // No internet or the hub restarts: try again later, a little slower each time (max. 1 minute)
                 Log.w(Hoofd.TAG, "Afstand: " + e.getMessage());
@@ -115,7 +118,9 @@ final class Afstand {
     /** Captures the screen as raw pixels with root (screencap), then makes a small JPEG of it. */
     private byte[] vang() throws Exception {
         String pad = ruw.getAbsolutePath();
+        ruw.delete();
         shell("screencap " + pad + " && chmod 644 " + pad);
+        if (!ruw.exists() || ruw.length() < 16) throw new IllegalStateException("screencap maakte geen bestand (root geweigerd?)");
         try (RandomAccessFile f = new RandomAccessFile(ruw, "r"); FileChannel kanaal = f.getChannel()) {
             ByteBuffer kop = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN);
             kanaal.read(kop, 0);
@@ -187,6 +192,12 @@ final class Afstand {
         } finally {
             c.disconnect();
         }
+    }
+
+    /** Tells the hub what went wrong, so it shows on the admin page (best effort). */
+    private void meld(Exception e) {
+        String t = e.getClass().getSimpleName() + ": " + e.getMessage();
+        try { http("POST", "/api/tablet/live/fout", t.getBytes(StandardCharsets.UTF_8), 10000); } catch (Exception ignored) { }
     }
 
     private static void slaap(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
