@@ -104,6 +104,10 @@ public class Hoofd extends Activity {
         setContentView(doos);
         laadPagina();
 
+        // Own boot animation instead of the manufacturer's (needs root; does nothing without it).
+        // Later, so it never slows down the start itself.
+        hand.postDelayed(() -> Opstartanimatie.bijwerken(getApplicationContext()), 30000);
+
         // Updates via de hub: kort na het starten en daarna elk half uur
         bijwerker = new Bijwerker(this, brug.hubUrl(), brug.token());
         hand.postDelayed(new Runnable() {
