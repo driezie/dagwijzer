@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dagwijzer-logo: een klok met twee wijzers. Zelfde tekening als de SVG in dagritme.html (#opstart). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="112dp" android:height="112dp"
+    android:viewportWidth="200" android:viewportHeight="200">
+    <path android:strokeColor="@color/logo" android:strokeWidth="14"
+        android:pathData="M100,20 A80,80 0 1,1 99.99,20 Z" />
+    <path android:strokeColor="@color/logo" android:strokeWidth="14" android:strokeLineCap="round"
+        android:pathData="M100,100 L100,54 M100,100 L136,118" />
+    <path android:fillColor="@color/logo"
+        android:pathData="M100,89 A11,11 0 1,1 99.99,89 Z" />
+</vector>

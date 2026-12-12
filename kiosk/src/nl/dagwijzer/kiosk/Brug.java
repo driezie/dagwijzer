@@ -47,6 +47,10 @@ public class Brug {
     String token() { return config.optString("token", ""); }
     String bundelVersie() { return config.optString("wwwVersie", "ingebouwd"); }
 
+    /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */
+    @JavascriptInterface
+    public void klaar() { app.klaar(); }
+
     @JavascriptInterface
     public void zoekUpdate() { if (app.bijwerker != null) app.bijwerker.zoek(); }
 

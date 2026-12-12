@@ -20,4 +20,4 @@ Het dagritme en het familiebericht kan de familie beheren in een Google Sheet: z
 
 ## Thema's en lettertype
 
-Dagritme heeft zes thema's (zacht, papier, lucht, natuur, donker, contrast). Vergelijk ze op `themas.html` en kies er een met `thema` bovenin `shared/dagwijzer.js`, of probeer er een met `?thema=papier` achter het adres. De thema's staan in `shared/themas/`; in elk thema is het contrast per dagdeel gemeten op minstens 7:1. Lettertypes vergelijken: `lettertypes.html`.
+Dagritme heeft zes thema's (zacht, papier, lucht, natuur, donker, contrast). Vergelijk ze op `themas.html` en kies er een op de beheerpagina van de hub (*Kleurthema van de tablet*): de tablet onthoudt die keuze. `thema` bovenin `shared/dagwijzer.js` is het standaardthema; `?thema=papier` achter het adres probeert er een uit. De thema's staan in `shared/themas/`; in elk thema is het contrast per dagdeel gemeten op minstens 7:1. Lettertypes vergelijken: `lettertypes.html`.

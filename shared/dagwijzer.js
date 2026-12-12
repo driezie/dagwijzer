@@ -9,7 +9,8 @@ const INSTELLINGEN = {
   verversMinuten: 5,
   // Lettertype van Google Fonts (Medium 500 en Bold 700). Vergelijk ze op lettertypes.html
   lettertype: 'Figtree',
-  // Ontwerp van Dagritme (staat vast): zacht, papier, donker, natuur, contrast of lucht
+  // Standaardontwerp van Dagritme: zacht, papier, donker, natuur, contrast of lucht.
+  // Op de beheerpagina kun je een ander thema kiezen; die keuze onthoudt de tablet zelf.
   thema: 'lucht',
   // Weer via Open-Meteo (gratis, geen account). Vul oma's woonplaats in; null = geen weer.
   // Coördinaten vind je door de plaats op te zoeken op https://open-meteo.com
@@ -31,11 +32,14 @@ const INSTELLINGEN = {
   document.documentElement.style.setProperty('--font', `'${naam}', system-ui, sans-serif`);
 })();
 
-// Thema laden: shared/themas/<naam>.css. ?thema=papier in de URL overschrijft de instelling.
-// "zacht" is het standaardontwerp en heeft geen extra bestand nodig. Vergelijk ze op themas.html
+// Thema laden: shared/themas/<naam>.css. Volgorde: ?thema=papier in de URL, dan de keuze van de beheerpagina,
+// dan INSTELLINGEN.thema. "zacht" heeft geen extra bestand nodig. Vergelijk ze op themas.html
+const THEMAS = ['zacht', 'papier', 'lucht', 'natuur', 'donker', 'contrast'];
 (() => {
-  try { localStorage.removeItem('dagwijzer-thema'); } catch (e) { /* oude keuze opruimen: het thema staat vast */ }
-  const naam = new URLSearchParams(location.search).get('thema') || INSTELLINGEN.thema;
+  let gekozen = null;
+  try { gekozen = localStorage.getItem('dagwijzer-thema'); } catch (e) { /* geen opslag */ }
+  if (THEMAS.indexOf(gekozen) < 0) gekozen = null;
+  const naam = new URLSearchParams(location.search).get('thema') || gekozen || INSTELLINGEN.thema;
   document.documentElement.dataset.thema = naam || 'zacht';
   if (!naam || naam === 'zacht' || !/^[a-z-]+$/.test(naam)) return;
   const href = `shared/themas/${naam}.css`;
@@ -257,7 +261,7 @@ const DW = (() => {
   }
 
   function nu() {
-    // Test vanaf de beheerpagina (bv. nachtmodus): een paar minuten doen alsof het een andere tijd is
+    // Test vanaf de beheerpagina: een paar minuten doen alsof het een andere tijd is
     try {
       const t = JSON.parse(localStorage.getItem('dagwijzer-testtijd'));
       if (t && Date.now() < t.tot) return new Date(Date.now() + t.verschil);
@@ -414,6 +418,10 @@ const DW = (() => {
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
     else if (o.type === 'instellingen' && KIOSK && KIOSK.instellingen) KIOSK.instellingen(String(o.waarde || 'toegankelijkheid'));
+    else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0) {
+      try { localStorage.setItem('dagwijzer-thema', o.waarde); } catch (e) { /* geen opslag */ }
+      if (document.documentElement.dataset.thema !== o.waarde) herlaad();
+    }
     else if (o.type === 'geluid') window.dispatchEvent(new CustomEvent('dw-geluid', { detail: o.waarde || {} }));
     else if (o.type === 'testtijd') {
       const w = o.waarde || {};
@@ -521,17 +529,20 @@ const DW = (() => {
   }
 
   // ── Elke 10 seconden verversen + demo-schuif ───────────────────────
+  // Geeft een belofte terug die klaar is als de eerste gegevens (sheet, weer, agenda) binnen zijn:
+  // zo kan het opstartscherm blijven staan tot alles op zijn plek staat.
   function start(render) {
     const run = () => { render(nu()); stip(); };
+    const eerste = [];
     if (BRON.ritme || BRON.bericht) {
       laadCache();
-      laad().then(run);
+      eerste.push(laad().then(run));
       setInterval(() => laad().then(run), INSTELLINGEN.verversMinuten * 60000);
     }
-    laadWeer().then(run);
+    eerste.push(laadWeer().then(run));
     setInterval(() => laadWeer().then(run), 15 * 60000);
     if (HUB) {
-      laadAgenda().then(run);
+      eerste.push(laadAgenda().then(run));
       setInterval(() => laadAgenda().then(run), 5 * 60000);
       hartslag(run);
       // Elke 10 seconden: een nieuw bericht staat zo vrijwel direct op het scherm
@@ -540,6 +551,7 @@ const DW = (() => {
     run();
     setInterval(run, 10000);
     if (isDemo) demoBalk(run);
+    return Promise.all(eerste);
   }
 
   function demoBalk(run) {

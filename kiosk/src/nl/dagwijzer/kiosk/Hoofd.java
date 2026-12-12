@@ -19,6 +19,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -36,6 +37,7 @@ public class Hoofd extends Activity {
     static final String START = "file:///android_asset/www/dagritme.html";
 
     WebView web;
+    View opstart;   // eigen opstartscherm boven de WebView, tot Dagwijzer helemaal klaarstaat
     Brug brug;
     private DevicePolicyManager dpm;
     private ComponentName beheerder;
@@ -87,7 +89,19 @@ public class Hoofd extends Activity {
         });
 
         web.addJavascriptInterface(brug, "Kiosk");
-        setContentView(web);
+        // Zelfde kleur als het opstartscherm: nooit een witte flits terwijl de pagina laadt
+        web.setBackgroundColor(getResources().getColor(R.color.opstart, getTheme()));
+
+        // Opstartscherm (zelfde tekening als het startvenster uit het thema) bovenop de WebView.
+        // Pas als Dagwijzer laat weten dat alles op zijn plek staat (Kiosk.klaar()), vervaagt het: geen verspringen.
+        opstart = new View(this);
+        opstart.setBackgroundResource(R.drawable.opstart);
+        opstart.setClickable(true);  // tikken tijdens het opstarten doet niets
+        FrameLayout doos = new FrameLayout(this);
+        doos.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        doos.addView(opstart, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        verbergBalken();  // vóór de eerste weergave: alles meteen volledig scherm, het logo verschuift niet
+        setContentView(doos);
         laadPagina();
 
         // Updates via de hub: kort na het starten en daarna elk half uur
@@ -99,7 +113,28 @@ public class Hoofd extends Activity {
 
     Bijwerker bijwerker;
 
-    void laadPagina() { web.loadUrl(Bijwerker.startUrl(this)); }
+    void laadPagina() {
+        toonOpstart();
+        web.loadUrl(Bijwerker.startUrl(this));
+    }
+
+    /** Opstartscherm tonen; gaat weg via klaar() of, als de pagina niets laat weten, na 10 seconden. */
+    void toonOpstart() {
+        hand.removeCallbacks(verbergOpstart);
+        opstart.animate().cancel();
+        opstart.setAlpha(1f);
+        opstart.setVisibility(View.VISIBLE);
+        hand.postDelayed(verbergOpstart, 10000);
+    }
+
+    /** Dagwijzer staat klaar (aangeroepen vanuit de pagina): opstartscherm rustig laten vervagen. */
+    void klaar() { hand.post(verbergOpstart); }
+
+    private final Runnable verbergOpstart = () -> {
+        hand.removeCallbacks(this.verbergOpstart);
+        if (opstart.getVisibility() != View.VISIBLE) return;
+        opstart.animate().alpha(0f).setDuration(600).withEndAction(() -> opstart.setVisibility(View.GONE)).start();
+    };
 
     String bundelVersie() { return brug.bundelVersie(); }
 
