@@ -242,6 +242,46 @@ function controleerDagdelen(d) {
   const ochtend = uur(d.ochtend, 4, 11), nacht = uur(d.nacht, 19, 23);
   return { ochtend, middag: 12, avond: 18, nacht };
 }
+// ── Photos for the slideshow on the photo frame. Sent from the admin page or by family through their own link.
+// The browser makes each photo a JPEG of at most 1600 px before sending, so the hub needs no image library.
+const FOTOS = path.join(CFG.data, 'fotos');
+fs.mkdirSync(FOTOS, { recursive: true });
+const MAX_FOTOS = 500;
+if (!Array.isArray(staat.fotos)) staat.fotos = [];
+// The family link's key lives in the saved state; "nieuwe link" on the admin page replaces it (the old link stops working)
+if (!staat.familieToken) { staat.familieToken = crypto.randomBytes(24).toString('base64url'); bewaar(); }
+const familieMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), staat.familieToken);
+const fotoPad = (id) => path.join(FOTOS, `${id}.jpg`);
+function bewaarFoto(body, door) {
+  const { data, tekst, van } = JSON.parse(body.toString() || '{}');
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
+  const jpg = m && Buffer.from(m[1], 'base64');
+  if (!jpg || jpg.length < 1000 || jpg[0] !== 0xFF || jpg[1] !== 0xD8 || jpg[2] !== 0xFF) throw new Error('geen geldige foto');
+  if (staat.fotos.length >= MAX_FOTOS) throw new Error(`er staan al ${MAX_FOTOS} foto's; haal er eerst een paar weg`);
+  const id = `${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
+  fs.writeFileSync(fotoPad(id), jpg);
+  const foto = { id, tekst: tekstVeld(tekst, 80), van: tekstVeld(van, 40), tijd: Date.now(), door };
+  staat.fotos.unshift(foto);
+  bewaar();
+  log(`Foto ontvangen${foto.van ? ` van ${foto.van}` : ''}${door === 'familie' ? ' (familielink)' : ''}`);
+  return foto;
+}
+function stuurFoto(res, id) {
+  if (!/^[a-z0-9]{8,40}$/.test(id) || !staat.fotos.some((f) => f.id === id) || !fs.existsSync(fotoPad(id))) return stuur(res, 404, { fout: 'geen foto' });
+  // A photo never changes (a new one gets a new id), so the frame may keep it as long as it likes
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': fs.statSync(fotoPad(id)).size, 'Cache-Control': 'private, max-age=31536000, immutable' });
+  fs.createReadStream(fotoPad(id)).pipe(res);
+}
+// Family link: at most 40 photos per hour per address, so a leaked link cannot fill the disk
+const familieTeller = new Map();
+function familieTeVeel(ip) {
+  const nu = Date.now(), t = familieTeller.get(ip) || { n: 0, sinds: nu };
+  if (nu - t.sinds > 3600e3) { t.n = 0; t.sinds = nu; }
+  t.n += 1; familieTeller.set(ip, t);
+  return t.n > 40;
+}
+const fotoLijst = () => staat.fotos.map(({ id, tekst, van, tijd }) => ({ id, tekst, van, tijd }));
+
 // What the tablet and the frame get: the agenda plus the routine (null fields = built-in)
 const agendaVoorScherm = () => ({ ...agenda, ritme: staat.ritme || null, dagdelen: staat.dagdelen || null });
 const tweeCijfers = (n) => String(n).padStart(2, '0');
@@ -418,6 +458,12 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      // Photos for the slideshow: the photo frame and the tablet may both read them
+      if ((p === '/api/tablet/fotos' || p.startsWith('/api/tablet/foto/')) && req.method === 'GET') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (p === '/api/tablet/fotos') return stuur(res, 200, { fotos: fotoLijst() });
+        return stuurFoto(res, path.basename(p, '.jpg'));
+      }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
         const lijst = KANALEN.lijst;
@@ -502,6 +548,18 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(303, { Location: '/', 'Set-Cookie': `dw_sessie=${maakSessie()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 3600}${veilig}` });
       return res.end();
     }
+    // Family: a page to send photos with their own link (/stuur#<key>), without the admin login
+    if (p === '/stuur' || p === '/stuur.html') return statisch(res, PUBLIEK, 'stuur.html');
+    if (p === '/foto-klaarmaken.js') return statisch(res, PUBLIEK, 'foto-klaarmaken.js');
+    if (p === '/api/familie/foto' && req.method === 'POST') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      if (!familieMag(req)) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze link werkt niet meer. Vraag een nieuwe link.' }); }
+      if (familieTeVeel(ip)) return stuur(res, 429, { fout: 'Even genoeg foto\'s voor nu. Probeer het over een uur opnieuw.' });
+      try { return stuur(res, 200, { ok: true, foto: bewaarFoto(await leesBody(req, 4 * 1024 * 1024), 'familie') }); }
+      catch (e) { return stuur(res, 400, { fout: e.message }); }
+    }
+    if (p === '/api/familie/check' && req.method === 'GET') return stuur(res, familieMag(req) ? 200 : 401, { ok: familieMag(req) });
+
     // Openbare privacyverklaring (nodig voor Google-inlog)
     if (p === '/privacy' || p === '/privacy.html') return statisch(res, PUBLIEK, 'privacy.html');
 
@@ -597,6 +655,26 @@ const server = http.createServer(async (req, res) => {
       const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
       log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
       return stuur(res, 200, { ok: true });
+    }
+    if (p === '/api/beheer/fotos' && req.method === 'GET') return stuur(res, 200, { fotos: fotoLijst(), familieToken: staat.familieToken, max: MAX_FOTOS });
+    if (p === '/api/beheer/fotos' && req.method === 'POST') {
+      try { return stuur(res, 200, { ok: true, foto: bewaarFoto(await leesBody(req, 4 * 1024 * 1024), 'beheer') }); }
+      catch (e) { return stuur(res, 400, { fout: e.message }); }
+    }
+    if (p.startsWith('/api/beheer/foto/') && req.method === 'GET') return stuurFoto(res, path.basename(p, '.jpg'));
+    if (p === '/api/beheer/fotos/weg' && req.method === 'POST') {
+      const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      const voor = staat.fotos.length;
+      staat.fotos = staat.fotos.filter((f) => f.id !== id);
+      if (staat.fotos.length === voor) return stuur(res, 404, { fout: 'geen foto' });
+      fs.rm(fotoPad(id), { force: true }, () => {});
+      bewaar(); log('Foto weggehaald');
+      return stuur(res, 200, { ok: true });
+    }
+    if (p === '/api/beheer/familielink/nieuw' && req.method === 'POST') {
+      staat.familieToken = crypto.randomBytes(24).toString('base64url');
+      bewaar(); log('Nieuwe familielink gemaakt (de oude werkt niet meer)');
+      return stuur(res, 200, { familieToken: staat.familieToken });
     }
     if (p === '/api/beheer/ritme' && req.method === 'GET') {
       return stuur(res, 200, { ritme: staat.ritme || STANDAARD_RITME, dagdelen: staat.dagdelen || STANDAARD_DAGDELEN, standaard: !staat.ritme });

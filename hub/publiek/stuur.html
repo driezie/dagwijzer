@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Dagwijzer · Foto's sturen</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; min-height: 100vh; padding: 24px 16px 48px; }
+  main { background: #fff; border-radius: 20px; padding: 28px 24px; width: 100%; max-width: 560px; margin: 0 auto; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  h1 { font-size: 26px; text-wrap: balance; } h1 span { color: #124F8C; }
+  .uitleg { color: #5B5448; margin: 8px 0 24px; line-height: 1.5; text-wrap: pretty; }
+  label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+  input[type=text] { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border: 2px solid #D8D0C2; border-radius: 12px; min-height: 48px; }
+  input[type=text]:focus { outline: none; border-color: #124F8C; }
+  .kies { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; margin: 20px 0 4px; border: 2px dashed #A89F90;
+          border-radius: 14px; font-weight: 700; font-size: 17px; color: #124F8C; cursor: pointer; }
+  .kies:focus-within { border-color: #124F8C; }
+  .kies input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .fotos { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+  .foto { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
+  .foto img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #EFEAE0; display: block; }
+  .foto .status { font-size: 14px; color: #5B5448; margin-top: 6px; }
+  .foto .status.goed { color: #135A2B; font-weight: 600; } .foto .status.fout { color: #7E240A; font-weight: 600; }
+  .foto .weg { margin-top: 8px; background: none; border: 0; color: #7E240A; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; min-height: 44px; }
+  button.stuur { width: 100%; font: inherit; font-weight: 700; font-size: 17px; min-height: 52px; margin-top: 24px; border: 0; border-radius: 12px; background: #124F8C; color: #fff; cursor: pointer; }
+  button.stuur:disabled { opacity: .5; cursor: default; }
+  .melding { padding: 12px 14px; border-radius: 12px; margin-top: 16px; font-size: 15px; line-height: 1.4; }
+  .melding.goed { background: #DDF2E3; color: #135A2B; } .melding.fout { background: #FBE3DC; color: #7E240A; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Foto's voor de <span>fotolijst</span></h1>
+    <p class="uitleg">Stuur foto's die oma graag ziet, van vroeger en van nu. Ze komen in de diavoorstelling op de fotolijst. Een korte zin erbij helpt om de foto te herkennen.</p>
+    <div id="formulier">
+      <label for="naam">Je naam</label>
+      <input type="text" id="naam" maxlength="40" autocomplete="given-name" placeholder="Bijv. Sanne">
+      <label class="kies"><input type="file" id="kies" accept="image/*" multiple>Foto's kiezen</label>
+      <div class="fotos" id="fotos"></div>
+      <button class="stuur" id="stuur" hidden>Versturen</button>
+    </div>
+    <p class="melding" id="melding" hidden role="status"></p>
+  </main>
+  <script src="/foto-klaarmaken.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const sleutel = location.hash.slice(1);
+    const melding = (tekst, goed) => { const m = $('melding'); m.textContent = tekst; m.className = 'melding ' + (goed ? 'goed' : 'fout'); m.hidden = false; };
+    const api = (pad, opties = {}) => fetch(pad, { ...opties, headers: { Authorization: 'Bearer ' + sleutel, 'Content-Type': 'application/json' } });
+    try { $('naam').value = localStorage.getItem('dagwijzer-naam') || ''; } catch (e) { /* no storage */ }
+
+    // The link must still be valid; otherwise say so right away instead of after choosing photos
+    if (!sleutel) { $('formulier').hidden = true; melding('Deze link is niet compleet. Vraag de link opnieuw.'); }
+    else api('/api/familie/check').then((r) => { if (!r.ok) { $('formulier').hidden = true; melding('Deze link werkt niet meer. Vraag een nieuwe link.'); } });
+
+    const gekozen = [];
+    $('kies').addEventListener('change', () => {
+      for (const bestand of $('kies').files) {
+        const rij = document.createElement('div');
+        rij.className = 'foto';
+        rij.innerHTML = `<img alt=""><div><label>Wat staat erop? (mag leeg)</label>
+          <input type="text" maxlength="80" placeholder="Bijv. Oma met Sanne, 1985">
+          <p class="status"></p><button class="weg" type="button">Niet sturen</button></div>`;
+        const item = { bestand, rij, klaar: false };
+        rij.querySelector('img').src = URL.createObjectURL(bestand);
+        const id = 'f' + Math.random().toString(36).slice(2);
+        rij.querySelector('input').id = id; rij.querySelector('label').htmlFor = id;
+        rij.querySelector('.weg').onclick = () => { rij.remove(); gekozen.splice(gekozen.indexOf(item), 1); $('stuur').hidden = !gekozen.some((g) => !g.klaar); };
+        gekozen.push(item);
+        $('fotos').append(rij);
+      }
+      $('kies').value = '';
+      $('stuur').hidden = !gekozen.length;
+      $('melding').hidden = true;
+    });
+
+    $('stuur').addEventListener('click', async () => {
+      const van = $('naam').value.trim();
+      try { localStorage.setItem('dagwijzer-naam', van); } catch (e) { /* no storage */ }
+      $('stuur').disabled = true;
+      let goed = 0, fout = 0;
+      for (const item of gekozen.filter((g) => !g.klaar)) {
+        const status = item.rij.querySelector('.status');
+        status.className = 'status'; status.textContent = 'Bezig met versturen';
+        try {
+          const data = await fotoKlaarmaken(item.bestand);
+          const r = await api('/api/familie/foto', { method: 'POST', body: JSON.stringify({ data, tekst: item.rij.querySelector('input').value, van }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.fout || 'Versturen lukte niet');
+          item.klaar = true; goed++;
+          status.className = 'status goed'; status.textContent = 'Verstuurd';
+          item.rij.querySelector('.weg').hidden = true;
+          item.rij.querySelector('input').disabled = true;
+        } catch (e) { fout++; status.className = 'status fout'; status.textContent = e.message; }
+      }
+      $('stuur').disabled = false;
+      $('stuur').hidden = !fout;
+      if (goed) melding(`${goed === 1 ? 'De foto staat' : `${goed} foto's staan`} klaar. De fotolijst laat ze binnen een kwartier zien.${fout ? ' Een paar lukten niet; probeer die nog eens.' : ''}`, true);
+      else melding('Er is niets verstuurd. Probeer het nog eens.');
+    });
+  </script>
+</body>
+</html>

@@ -57,6 +57,18 @@
   .ritme-tijden { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
   .ritme-tijden label { margin-top: 0; } .ritme-tijden select { width: 150px; }
   @media (max-width: 860px) { .ritme-rij { grid-template-columns: 1fr 1fr; } .ritme-kop { display: none; } }
+  /* Photos */
+  .foto-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .foto-kaart { background: #F7F4EE; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .foto-kaart img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #E2DBCF; }
+  .foto-kaart .info { padding: 8px 10px; font-size: 13px; flex: 1; }
+  .foto-kaart .info .klein { display: block; margin-top: 2px; }
+  .foto-kaart .weg { margin: 0 10px 10px; background: #FBE3DC; color: #7E240A; min-height: 36px; }
+  .uploadknop { position: relative; overflow: hidden; display: inline-flex; align-items: center; padding: 9px 14px; border-radius: 10px; background: #124F8C; color: #fff; font-weight: 600; cursor: pointer; }
+  .uploadknop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .uploadknop:focus-within { outline: 3px solid #F2B84B; outline-offset: 2px; }
+  .familie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .familie input { flex: 1; min-width: 220px; font-size: 13px; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
 </style>
 </head>
@@ -120,6 +132,22 @@
     </section>
 
     <section class="kaart" style="grid-column: 1 / -1">
+      <h2>Foto's voor de fotolijst <span class="klein" id="fotoInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">Na drie minuten zonder aanraken laat de fotolijst deze foto's zien, met de tijd en de dag erbij. Aanraken brengt het dagoverzicht terug. Niet 's nachts, en niet als er een nieuw bericht is of een moment bezig is.</p>
+      <div class="knoppen" style="margin-top:0">
+        <label class="uploadknop"><input type="file" id="fotoKies" accept="image/*" multiple>Foto's toevoegen</label>
+      </div>
+      <label for="familieLink">Link voor familie (zij kunnen hiermee foto's sturen, zonder in te loggen)</label>
+      <div class="familie">
+        <input id="familieLink" readonly>
+        <button class="zacht" id="familieKopieer">Kopiëren</button>
+        <button class="zacht" id="familieNieuw">Nieuwe link maken</button>
+      </div>
+      <p class="melding" id="fotoMelding"></p>
+      <div class="foto-raster" id="fotoRaster"></div>
+    </section>
+
+    <section class="kaart" style="grid-column: 1 / -1">
       <h2>Dagritme <span class="klein" id="ritmeInfo"></span></h2>
       <p class="klein" style="margin-bottom:12px">De vaste momenten van de dag, naast de afspraken uit Google Agenda. Geldt voor de tablet en de fotolijst. Kies je geen dag, dan geldt het moment elke dag.</p>
       <div class="ritme-tijden">
@@ -180,6 +208,56 @@
   };
   const opdracht = (type, waarde) => api('/api/beheer/opdracht', { type, waarde });
   const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ── Foto's ──
+  const fotoMelding = (tekst, fout) => { const m = $('fotoMelding'); m.textContent = tekst; m.style.display = 'block'; m.style.background = fout ? '#FBE3DC' : '#DDF2E3'; };
+  const datumKort = (t) => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  async function laadFotos() {
+    const j = await api('/api/beheer/fotos');
+    $('familieLink').value = `${location.origin}/stuur#${j.familieToken}`;
+    $('fotoInfo').textContent = j.fotos.length ? `${j.fotos.length} foto${j.fotos.length === 1 ? '' : "'s"}` : 'nog geen foto\'s';
+    $('fotoRaster').replaceChildren(...j.fotos.map((f) => {
+      const k = document.createElement('div');
+      k.className = 'foto-kaart';
+      k.innerHTML = `<img loading="lazy" alt="${escape(f.tekst || 'Foto')}" src="/api/beheer/foto/${f.id}.jpg">
+        <div class="info">${f.tekst ? escape(f.tekst) : '<span class="klein">Geen tekst</span>'}
+        <span class="klein">${f.van ? 'Van ' + escape(f.van) + ', ' : ''}${datumKort(f.tijd)}</span></div>
+        <button class="weg">Weghalen</button>`;
+      k.querySelector('.weg').onclick = async () => {
+        if (!confirm('Deze foto weghalen van de fotolijst?')) return;
+        await api('/api/beheer/fotos/weg', { id: f.id });
+        laadFotos();
+      };
+      return k;
+    }));
+  }
+  $('fotoKies').addEventListener('change', async () => {
+    const bestanden = [...$('fotoKies').files];
+    $('fotoKies').value = '';
+    let goed = 0;
+    for (const [i, b] of bestanden.entries()) {
+      fotoMelding(`Bezig met foto ${i + 1} van ${bestanden.length}`);
+      try {
+        const tekst = bestanden.length === 1 ? (prompt('Wat staat er op de foto? (mag leeg, bijv. "Oma met Sanne, 1985")') || '') : '';
+        const j = await api('/api/beheer/fotos', { data: await fotoKlaarmaken(b), tekst });
+        if (j.fout) throw new Error(j.fout);
+        goed++;
+      } catch (e) { fotoMelding(`Foto ${i + 1} lukte niet: ${e.message}`, true); }
+    }
+    if (goed) fotoMelding(`${goed} foto${goed === 1 ? '' : "'s"} toegevoegd. De fotolijst laat ze binnen een kwartier zien.`);
+    laadFotos();
+  });
+  $('familieKopieer').onclick = async () => {
+    try { await navigator.clipboard.writeText($('familieLink').value); fotoMelding('Link gekopieerd. Stuur hem naar familie, bijvoorbeeld via WhatsApp.'); }
+    catch (e) { $('familieLink').select(); }
+  };
+  $('familieNieuw').onclick = async () => {
+    if (!confirm('Een nieuwe link maken? De oude link werkt dan niet meer.')) return;
+    await api('/api/beheer/familielink/nieuw', {});
+    fotoMelding('Nieuwe link gemaakt. De oude werkt niet meer.');
+    laadFotos();
+  };
+  laadFotos();
 
   // ── Dagritme ──
   const DAGKORT = [['ma', 1], ['di', 2], ['wo', 3], ['do', 4], ['vr', 5], ['za', 6], ['zo', 0]];
@@ -414,5 +492,6 @@
   setInterval(ververs, 10000);
   setInterval(agenda, 5 * 60000);
 </script>
+<script src="/foto-klaarmaken.js"></script>
 </body>
 </html>

@@ -274,6 +274,22 @@
   .kleur .staal i { display: block; }
   .kleur[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .kleur[aria-pressed="true"] .naam::before { content: '✓ '; }
+  /* ── Slideshow: family photos when nobody has touched the screen for a while ──
+     The time, day and part of the day stay big in the corner, so it still tells you what time it is.
+     Only opacity changes (cheap on the frame): no blur, no moving photos. */
+  .dia { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s; }
+  .dia.aan { opacity: 1; visibility: visible; transition: opacity .8s ease; }
+  .dia img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
+  .dia img.zicht { opacity: 1; }
+  .dia img:not([src]) { visibility: hidden; }
+  .dia .vak { position: absolute; bottom: var(--rand); background: rgba(0, 0, 0, .62); color: #fff; border-radius: 3vmin; padding: var(--s4) var(--s5); }
+  .dia .wanneer { left: var(--rand); }
+  .dia .wanneer .t { font-size: 9vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .dia .wanneer .d { font-size: 3.4vmin; margin-top: var(--s2); }
+  .dia .bijschrift { right: var(--rand); max-width: 52vw; text-align: right; }
+  .dia .bijschrift .tekst { font-size: 3.6vmin; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+  .dia .bijschrift .van { font-size: 2.6vmin; margin-top: var(--s1); color: #E6E6E6; }
+  .dia .bijschrift:empty { display: none; }
   html.groot .lijst, html.groot .vel .items, html.groot .vel .dagitems { zoom: 1.18; }
 
 </style>
@@ -358,6 +374,13 @@
             <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
           </div>
         </div>
+        <div class="instelling" id="instellingFotos">
+          <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
+          <div class="keuzes" id="keuzeFotos">
+            <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
+            <button class="knop" data-waarde="nee">Nee</button>
+          </div>
+        </div>
         <div class="instelling" id="instellingLicht">
           <p class="label">Helderheid van het scherm</p>
           <div class="keuzes" id="keuzeLicht">
@@ -395,6 +418,12 @@
       <button class="knop zacht" id="feestVorige">Vorige verjaardag</button>
       <button class="knop zacht" id="feestVolgende">Volgende verjaardag</button>
     </div>
+  </section>
+
+  <section class="dia" id="dia" aria-label="Foto's. Raak het scherm aan om terug te gaan." aria-hidden="true">
+    <img alt=""><img alt="">
+    <div class="vak wanneer"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
+    <div class="vak bijschrift" id="diaTekst"></div>
   </section>
 
   <section class="vel" id="velDag" hidden>
@@ -670,6 +699,7 @@
     $('knopBerichten').classList.toggle('nieuw', !!bericht);
 
     links(d, dd);
+    diaTijd(d, dd);
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
       tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);
@@ -843,6 +873,7 @@
     document.documentElement.classList.toggle('groot', inst.tekst === 'groot');
     for (const k of $('keuzeTekst').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.tekst || 'normaal')));
     for (const k of $('keuzeNacht').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.nachtUit ? 'ja' : 'nee')));
+    for (const k of $('keuzeFotos').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.fotos === false ? 'nee' : 'ja')));
     for (const k of $('keuzeLicht').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === String(inst.licht || '')));
   }
   $('keuzeTekst').addEventListener('click', (e) => {
@@ -858,6 +889,11 @@
     const k = e.target.closest('.knop'); if (!k) return;
     inst.nachtUit = k.dataset.waarde === 'ja'; bewaar(); pasToe();
   });
+  $('keuzeFotos').addEventListener('click', (e) => {
+    const k = e.target.closest('.knop'); if (!k) return;
+    inst.fotos = k.dataset.waarde === 'ja'; bewaar(); pasToe();
+  });
+  if (!DW.HUB) $('instellingFotos').hidden = true;
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
   if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
@@ -892,6 +928,103 @@
     lampjeNu = naam;
     Kiosk.lampje(JSON.stringify(LAMPJE[naam] || {}));
   }
+
+  // ── Slideshow of family photos (sent on the admin page or through the family link) ──
+  // Starts after 3 minutes without touch; not at night, not with an unread message, an open sheet or a moment that is on now.
+  // Touch: back to the day overview. ?dia=10 in the URL starts it after 10 seconds (for testing).
+  const DIA_NA_MS = (Number(new URLSearchParams(location.search).get('dia')) || 180) * 1000;
+  const DIA_WISSEL_MS = 12000;
+  const FOTOCACHE = 'dagwijzer-fotos';
+  let fotos = [];
+  try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
+  const kop = () => ({ Authorization: 'Bearer ' + DW.HUB.token });
+  async function laadFotos() {
+    if (!DW.HUB) return;
+    try {
+      const r = await fetch(DW.HUB.url + '/api/tablet/fotos', { headers: kop() });
+      if (!r.ok) return;
+      fotos = (await r.json()).fotos || [];
+      localStorage.setItem(FOTOCACHE, JSON.stringify(fotos));
+    } catch (e) { /* no internet: keep the last known list */ }
+  }
+  laadFotos();
+  setInterval(laadFotos, 10 * 60000);
+
+  // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
+  let diaAan = false, diaKlok = null, diaRij = [], diaLaag = 0, diaVorige = null, diaRonde = 0, diaBezig = false;
+  const lagen = $('dia').querySelectorAll('img');
+  function diaTijd(d, dd) {
+    $('diaTijd').textContent = DW.digitaal(d);
+    $('diaDag').textContent = `${DW.cap(DW.dagNaam(d))} ${dd.naam}`;
+  }
+  function magDia() {
+    const d = DW.nu();
+    return inst.fotos !== false && fotos.length > 0 && Date.now() - laatsteAanraking >= DIA_NA_MS
+      && DW.dagdeel(d).key !== 'nacht' && !bericht && $('volbericht').hidden
+      && ![...document.querySelectorAll('.vel')].some((v) => !v.hidden) && !DW.status(d).huidig;
+  }
+  // Photos come with the hub key, so fetch them as a blob (the WebView keeps them in its cache: they never change)
+  async function laadBeeld(f, img) {
+    const r = await fetch(`${DW.HUB.url}/api/tablet/foto/${f.id}.jpg`, { headers: kop() });
+    if (!r.ok) throw new Error('foto ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    const vorige = img.dataset.url;
+    img.src = url; img.dataset.url = url;
+    if (vorige) URL.revokeObjectURL(vorige);  // this layer is hidden now, so its old photo can go
+    if (img.decode) await img.decode(); else await new Promise((ok, fout) => { img.onload = ok; img.onerror = fout; });
+  }
+  async function volgendeFoto() {
+    if (diaBezig) return;
+    diaBezig = true;
+    try { await wisselFoto(diaRonde); } finally { diaBezig = false; }
+  }
+  async function wisselFoto(ronde) {
+    for (let poging = 0; poging < 3 && diaAan && ronde === diaRonde; poging++) {
+      if (!diaRij.length) {
+        // A new random order each round, mixing old and new photos; never the same photo twice in a row
+        diaRij = fotos.slice();
+        for (let i = diaRij.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [diaRij[i], diaRij[j]] = [diaRij[j], diaRij[i]]; }
+        if (diaRij.length > 1 && diaVorige && diaRij[0].id === diaVorige.id) diaRij.push(diaRij.shift());
+      }
+      const f = diaRij.shift();
+      const nieuw = lagen[1 - diaLaag], oud = lagen[diaLaag];
+      try {
+        await laadBeeld(f, nieuw);
+        if (!diaAan || ronde !== diaRonde) return;
+        nieuw.classList.add('zicht'); oud.classList.remove('zicht');
+        diaLaag = 1 - diaLaag; diaVorige = f;
+        const tekst = $('diaTekst');
+        tekst.replaceChildren(...(f.tekst ? [el('p', 'tekst', f.tekst)] : []), ...(f.van ? [el('p', 'van', `Van ${f.van}`)] : []));
+        return;
+      } catch (e) { /* skip a photo that does not load */ }
+    }
+    if (diaAan && ronde === diaRonde && !lagen[diaLaag].classList.contains('zicht')) stopDia();  // nothing loads (no internet): back to the day
+  }
+  function startDia() {
+    diaAan = true;
+    const d = DW.nu(); diaTijd(d, DW.dagdeel(d));
+    $('dia').classList.add('aan'); $('dia').setAttribute('aria-hidden', 'false');
+    volgendeFoto();
+    diaKlok = setInterval(volgendeFoto, DIA_WISSEL_MS);
+  }
+  function stopDia() {
+    if (!diaAan) return;
+    diaAan = false; diaRonde++; clearInterval(diaKlok);
+    $('dia').classList.remove('aan'); $('dia').setAttribute('aria-hidden', 'true');
+    setTimeout(() => {
+      if (diaAan) return;
+      for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
+    }, 900);
+  }
+  $('dia').addEventListener('click', () => {
+    laatsteAanraking = Date.now();
+    stopDia();
+    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+  });
+  setInterval(() => {
+    if (!diaAan && magDia()) startDia();
+    else if (diaAan && (bericht || !$('volbericht').hidden || DW.dagdeel(DW.nu()).key === 'nacht')) stopDia();  // a new message or the night goes first
+  }, Math.min(10000, DIA_NA_MS / 2));
 
   // ── Start ──
   // The start screen stays until the font is loaded, the first data (weather, agenda) is in and the pictures
