@@ -6,7 +6,7 @@ Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
                                         → de fotolijst (uit uit-frameo/, kanaal "lijst" op de hub)
 Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
 """
-import getpass, http.cookiejar, json, os, re, sys, urllib.parse, urllib.request
+import getpass, http.cookiejar, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
@@ -31,8 +31,21 @@ if not sleutel:
 def stuur(pad, bestand, kop):
     if sleutel:
         kop = dict(kop, Authorization='Bearer ' + sleutel)
-    req = urllib.request.Request(hub + pad + KANAAL, data=open(bestand, 'rb').read(), method='POST', headers=kop)
-    print(pad, '->', json.loads(web.open(req).read()))
+    data = open(bestand, 'rb').read()
+    # A push to main also redeploys the hub (Coolify), so it can be restarting right now: try again for ~3 minutes
+    for poging in range(1, 10):
+        try:
+            req = urllib.request.Request(hub + pad + KANAAL, data=data, method='POST', headers=kop)
+            print(pad, '->', json.loads(web.open(req, timeout=60).read()))
+            return
+        except urllib.error.HTTPError as e:
+            if e.code < 500: raise
+            fout = e
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            fout = e
+        print(f'{pad}: hub niet bereikbaar ({fout}), poging {poging}; over 20 seconden opnieuw')
+        time.sleep(20)
+    sys.exit(f'{pad}: hub bleef onbereikbaar')
 
 stuur('/api/beheer/update/www', os.path.join(UIT, 'www.zip'), {'X-Versie': versie['wwwVersie']})
 if '--app' in sys.argv:
