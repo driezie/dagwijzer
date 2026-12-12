@@ -112,6 +112,46 @@ try {
     ik.json.apparaat.door === 'koppelcode' && ik.json.apparaat.push === false && ik.json.apparaat.meldingen.foto === true && !('hash' in ik.json.apparaat), JSON.stringify(ik.json));
   check('/api/app/ik zonder sleutel geeft 401', (await vraag('/api/app/ik')).status === 401);
 
+  console.log('Profiel van oma');
+  const LIJST = 'Bearer test-lijst-token-1234567890', TABLET = 'Bearer test-tablet-token-1234567890';
+  const pr0 = await vraag('/api/beheer/profiel', { cookie });
+  check('zonder profiel: Oma, geen foto, versie 0', pr0.status === 200 && pr0.json.naam === 'Oma' && pr0.json.foto === false && pr0.json.versie === 0, JSON.stringify(pr0.json));
+  check('profiel lezen met app-sleutel', (await vraag('/api/beheer/profiel', { sleutel })).status === 200);
+  check('profiel lezen zonder inlog geeft 401', (await vraag('/api/beheer/profiel')).status === 401);
+  check('profielfoto zonder eigen foto geeft 404', (await vraag('/api/beheer/profiel.jpg', { cookie })).status === 404);
+  check('lege naam geeft 400', (await vraag('/api/beheer/profiel', { body: { naam: '  ' }, sleutel })).status === 400);
+  const pr1 = await vraag('/api/beheer/profiel', { body: { naam: 'Oma Truus die een hele lange naam heeft van meer dan veertig tekens' }, sleutel });
+  check('naam aanpassen (max 40 tekens)', pr1.status === 200 && pr1.json.naam.length === 40 && pr1.json.naam.startsWith('Oma Truus') && pr1.json.versie > 0, JSON.stringify(pr1.json));
+  const naam = pr1.json.naam;
+  const jpgProfiel = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(500, 7)]);
+  await wacht(5);
+  const pr2 = await vraag('/api/beheer/profiel', { body: { foto: 'data:image/jpeg;base64,' + jpgProfiel.toString('base64') }, sleutel });
+  check('foto instellen (JPEG)', pr2.status === 200 && pr2.json.foto === true && pr2.json.naam === naam && pr2.json.versie > pr1.json.versie, JSON.stringify(pr2.json));
+  const pf = await fetch(BASIS + '/api/beheer/profiel.jpg', { headers: { Authorization: `Bearer ${sleutel}` } });
+  check('profielfoto ophalen met app-sleutel', pf.status === 200 && pf.headers.get('content-type') === 'image/jpeg' && Buffer.from(await pf.arrayBuffer()).equals(jpgProfiel));
+  check('ongeldige foto geeft 400', (await vraag('/api/beheer/profiel', { body: { foto: 'data:image/gif;base64,R0lGODlh' }, cookie })).status === 400);
+  check('nep-JPEG geeft 400', (await vraag('/api/beheer/profiel', { body: { foto: 'data:image/jpeg;base64,' + Buffer.alloc(500).toString('base64') }, cookie })).status === 400);
+  const groot = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(3 * 1024 * 1024 + 10)]);
+  check('foto groter dan 3 MB geeft 400', (await vraag('/api/beheer/profiel', { body: { foto: 'data:image/jpeg;base64,' + groot.toString('base64') }, cookie })).status === 400);
+  check('profielfoto nog dezelfde na geweigerde foto', (await vraag('/api/beheer/profiel', { cookie })).json.versie === pr2.json.versie);
+  const pngProfiel = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(500, 1)]);
+  const pr3 = await vraag('/api/beheer/profiel', { body: { foto: 'data:image/png;base64,' + pngProfiel.toString('base64') }, cookie });
+  check('foto instellen (PNG)', pr3.status === 200 && pr3.json.foto === true);
+  const st2 = await vraag('/api/beheer/status', { sleutel });
+  check('status bevat profiel', st2.json.profiel && st2.json.profiel.naam === naam && st2.json.profiel.versie === pr3.json.versie, JSON.stringify(st2.json.profiel));
+  check('logboek meldt de nieuwe profielfoto', st2.json.log.some((l) => l.tekst === 'Profielfoto van oma aangepast'));
+  const tp = await fetch(BASIS + '/api/tablet/profiel', { headers: { Authorization: LIJST } });
+  check('fotolijst leest het profiel', tp.status === 200 && (await tp.json()).naam === naam);
+  check('tablet leest het profiel', (await fetch(BASIS + '/api/tablet/profiel', { headers: { Authorization: TABLET } })).status === 200);
+  const tf = await fetch(BASIS + '/api/tablet/profiel.jpg', { headers: { Authorization: LIJST } });
+  check('fotolijst haalt de profielfoto', tf.status === 200 && tf.headers.get('content-type') === 'image/png');
+  check('profiel voor schermen zonder sleutel geeft 401', (await fetch(BASIS + '/api/tablet/profiel')).status === 401);
+  check('app-sleutel mag niet bij de schermroute', (await fetch(BASIS + '/api/tablet/profiel', { headers: { Authorization: `Bearer ${sleutel}` } })).status === 401);
+  const pr4 = await vraag('/api/beheer/profiel', { body: { foto: null }, cookie });
+  check('terug naar de standaardfoto', pr4.status === 200 && pr4.json.foto === false && pr4.json.naam === naam);
+  check('daarna geeft profiel.jpg 404', (await vraag('/api/beheer/profiel.jpg', { cookie })).status === 404 &&
+    (await fetch(BASIS + '/api/tablet/profiel.jpg', { headers: { Authorization: LIJST } })).status === 404);
+
   // A second phone (made with the first phone's key), to unpair later
   const kc2 = await vraag('/api/beheer/koppelcode', { body: {}, sleutel });
   check('koppelcode maken met app-sleutel', kc2.status === 200);

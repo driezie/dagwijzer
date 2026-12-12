@@ -449,16 +449,22 @@
   const el = (tag, cls, tekst) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; };
   let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '';
 
-  // Who this Dagwijzer belongs to (design: fixed for now, later from the hub)
+  // Who this Dagwijzer belongs to. Built-in default; the hub may set another name and picture (see laadProfiel below)
   const PROFIEL = { naam: 'Oma', foto: 'img/profiel/oma.jpg' };
-  $('knopProfiel').textContent = $('profielLetter').textContent = PROFIEL.naam.charAt(0).toUpperCase();
-  // Profile picture; the initial stays underneath in case the picture does not load
-  if (PROFIEL.foto) {
-    const f = new Image();
-    f.onload = () => { for (const a of [$('knopProfiel'), $('profielLetter')]) { a.style.backgroundImage = `url(${PROFIEL.foto})`; a.classList.add('foto'); } };
-    f.src = PROFIEL.foto;
+  const PROFIELCACHE = 'dagwijzer-profiel';
+  function toonNaam(naam) {
+    $('knopProfiel').textContent = $('profielLetter').textContent = naam.charAt(0).toUpperCase();
+    $('profielNaam').textContent = naam;
   }
-  $('profielNaam').textContent = PROFIEL.naam;
+  // Profile picture; the initial stays underneath in case the picture does not load
+  function toonFoto(url) {
+    const f = new Image();
+    f.onload = () => { for (const a of [$('knopProfiel'), $('profielLetter')]) { a.style.backgroundImage = `url("${url}")`; a.classList.add('foto'); } };
+    f.src = url;
+  }
+  try { const c = JSON.parse(localStorage.getItem(PROFIELCACHE)); if (c && c.naam) PROFIEL.naam = String(c.naam); } catch (e) { /* no cache yet */ }
+  toonNaam(PROFIEL.naam);
+  if (PROFIEL.foto) toonFoto(PROFIEL.foto);
 
   // Illustration per kind of moment, matched on words in the title (files in img/ill/); otherwise the emoji
   const ILLUSTRATIES = [
@@ -950,6 +956,31 @@
   }
   laadFotos();
   setInterval(laadFotos, 10 * 60000);
+
+  // Name and picture from the hub (set by family in the app or on the admin page). Without internet the last
+  // known name stays and the built-in picture, so the screen never ends up empty.
+  let profielVersie = null, profielUrl = null;
+  async function laadProfiel() {
+    if (!DW.HUB) return;
+    try {
+      const r = await fetch(DW.HUB.url + '/api/tablet/profiel', { headers: kop() });
+      if (!r.ok) return;
+      const p = await r.json();
+      if (p.versie === profielVersie) return;
+      if (p.naam) { toonNaam(String(p.naam)); localStorage.setItem(PROFIELCACHE, JSON.stringify({ naam: p.naam })); }
+      if (p.foto) {
+        const b = await fetch(`${DW.HUB.url}/api/tablet/profiel.jpg?v=${p.versie}`, { headers: kop() });
+        if (!b.ok) return;
+        const url = URL.createObjectURL(await b.blob());
+        toonFoto(url);
+        if (profielUrl) setTimeout(URL.revokeObjectURL, 5000, profielUrl);
+        profielUrl = url;
+      } else if (PROFIEL.foto) toonFoto(PROFIEL.foto);
+      profielVersie = p.versie;
+    } catch (e) { /* hub not reachable: keep what is shown */ }
+  }
+  laadProfiel();
+  setInterval(laadProfiel, 2 * 60000);
 
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
   let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched

@@ -11,6 +11,7 @@ Kleine server (Node, draait op Coolify) tussen de tablet en jou:
 - **Fotolijst**: met `LIJST_TOKEN` haalt de Frameo-lijst zijn eigen updates op (kanaal `lijst`, map `updates/lijst`). Die sleutel mag verder niets: geen opdrachten, berichten of antwoorden van oma.
 
 - **App voor familie** (iOS en Android, contract in `app/docs/API.md`): elke telefoon krijgt een eigen sleutel (`dwa_...`), de hub bewaart alleen de sha256 ervan. Koppelen met een koppelcode (beheerpagina, kaart "Telefoons met de app", 10 minuten, eenmalig) of met Google (`/auth/google?doel=app`, PKCE). De sleutel mag alles onder `/api/beheer/*` behalve het VNC-wachtwoord en updates klaarzetten, en live meekijken via `/live`. Elke telefoon is op de beheerpagina te ontkoppelen.
+- **Profiel van oma**: naam en foto voor de fotolijst, aan te passen in de app of op de beheerpagina (`/api/beheer/profiel`, foto in `/data/profiel.img`). De fotolijst haalt het op via `/api/tablet/profiel` en valt zonder profiel of zonder hub terug op "Oma" en `img/profiel/oma.jpg`.
 - **Pushmeldingen** via Expo, naast de mails: antwoord van oma, tablet offline en weer online, batterij bijna leeg, nieuwe foto via de familielink, en (alleen push) fotolijst offline en weer online. Per telefoon aan en uit te zetten in de app.
 
 ## Instellingen (omgevingsvariabelen in Coolify)

@@ -82,6 +82,11 @@
   .uploadknop:focus-within { outline: 3px solid #F2B84B; outline-offset: 2px; }
   .familie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .familie input { flex: 1; min-width: 220px; font-size: 13px; }
+  /* Oma's profile */
+  .profielrij { display: flex; gap: 16px; align-items: flex-end; margin-top: 12px; }
+  .profielfoto { width: 80px; height: 80px; border-radius: 50%; background: #EFEAE0 center / cover no-repeat; display: grid; place-items: center;
+                 font-size: 32px; font-weight: 700; color: #124F8C; flex: none; }
+  .uploadknop { min-height: 44px; margin: 0; font-size: 16px; }
   /* Phones with the app */
   .koppelcode { margin-top: 12px; padding: 16px; border-radius: 12px; background: #F7F4EE; text-align: center; }
   .koppelcode .code { display: block; font-size: 36px; font-weight: 700; letter-spacing: 4px; font-variant-numeric: tabular-nums; color: #124F8C; }
@@ -234,6 +239,24 @@
         <span class="klein" id="telCodeTijd"></span>
       </div>
       <ul id="telLijst" style="margin-top:12px"></ul>
+    </section>
+
+    <section class="kaart">
+      <h2>Profiel van oma <span class="klein" id="profielInfo"></span></h2>
+      <p class="klein">De naam en foto die de fotolijst bovenaan laat zien. Een wijziging staat er binnen een paar minuten.</p>
+      <div class="profielrij">
+        <div class="profielfoto" id="profielFoto" aria-hidden="true"></div>
+        <div style="flex:1">
+          <label for="profielNaam" style="margin-top:0">Naam</label>
+          <input id="profielNaam" maxlength="40" placeholder="Oma">
+        </div>
+      </div>
+      <div class="knoppen">
+        <button id="profielBewaar">Naam bewaren</button>
+        <label class="uploadknop"><input type="file" id="profielKies" accept="image/*">Andere foto kiezen</label>
+        <button class="zacht" id="profielStandaard">Standaardfoto</button>
+      </div>
+      <p class="melding" id="profielMelding"></p>
     </section>
 
     <section class="kaart">
@@ -647,6 +670,33 @@
       ${l.helder != null ? `<span class="pil">Helderheid ${l.helder}%</span>` : ''}`;
     $('batInfo').textContent = `${pts.length} metingen`;
   }
+
+  // ── Profiel van oma ──
+  const profielMelding = (tekst, fout) => { const m = $('profielMelding'); m.textContent = tekst; m.style.display = tekst ? 'block' : 'none'; m.style.background = fout ? '#FBE3DC' : '#DDF2E3'; };
+  function toonProfiel(p) {
+    $('profielNaam').value = p.naam;
+    const vak = $('profielFoto');
+    vak.style.backgroundImage = p.foto ? `url("/api/beheer/profiel.jpg?v=${p.versie}")` : '';
+    vak.textContent = p.foto ? '' : p.naam.charAt(0).toUpperCase();
+    $('profielInfo').textContent = p.foto ? 'eigen foto' : 'standaardfoto';
+    $('profielStandaard').disabled = !p.foto;
+  }
+  async function bewaarProfiel(data, gelukt) {
+    const j = await api('/api/beheer/profiel', data);
+    if (j.fout) return profielMelding(`Niet bewaard: ${j.fout}`, true);
+    toonProfiel(j); profielMelding(gelukt);
+  }
+  api('/api/beheer/profiel').then(toonProfiel);
+  $('profielBewaar').onclick = () => bewaarProfiel({ naam: $('profielNaam').value }, 'Naam bewaard. De fotolijst neemt hem binnen een paar minuten over.');
+  $('profielKies').addEventListener('change', async () => {
+    const b = $('profielKies').files[0];
+    $('profielKies').value = '';
+    if (!b) return;
+    profielMelding('Foto klaarmaken');
+    try { await bewaarProfiel({ foto: await fotoKlaarmaken(b, 800) }, 'Foto bewaard. De fotolijst laat hem binnen een paar minuten zien.'); }
+    catch (e) { profielMelding(`De foto lukte niet: ${e.message}`, true); }
+  });
+  $('profielStandaard').onclick = () => bewaarProfiel({ foto: null }, 'De fotolijst gaat terug naar de standaardfoto.');
 
   // ── Telefoons met de app ──
   const PLATFORM = { ios: 'iPhone', android: 'Android', web: 'browser' };

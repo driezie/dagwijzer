@@ -393,6 +393,47 @@ setInterval(() => {
     for (const [ip, t] of teller) if (nu - t.sinds > duur) teller.delete(ip);
   }
 }, 10 * 60e3);
+// ── Oma's profile (name and picture) for the photo frame; without one the screens keep 'Oma' and their own picture ──
+const PROFIELFOTO = path.join(CFG.data, 'profiel.img');
+const profielNu = () => ({ naam: (staat.profiel && staat.profiel.naam) || 'Oma', foto: !!(staat.profiel && staat.profiel.foto && fs.existsSync(PROFIELFOTO)),
+  versie: (staat.profiel && staat.profiel.versie) || 0 });
+function bewaarProfiel(body) {
+  const invoer = JSON.parse(body.toString() || '{}');
+  const p = { naam: 'Oma', foto: null, versie: 0, ...(staat.profiel || {}) };
+  const wat = [];
+  if ('naam' in invoer) {
+    const naam = tekstVeld(invoer.naam, 40);
+    if (!naam) throw new Error('de naam mag niet leeg zijn');
+    if (naam !== p.naam) wat.push('naam');
+    p.naam = naam;
+  }
+  if ('foto' in invoer) {
+    if (invoer.foto === null) { fs.rmSync(PROFIELFOTO, { force: true }); p.foto = null; wat.push('fotoweg'); }
+    else {
+      const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(invoer.foto || ''));
+      const beeld = m && Buffer.from(m[2], 'base64');
+      const jpeg = beeld && beeld[0] === 0xFF && beeld[1] === 0xD8 && beeld[2] === 0xFF;
+      const png = beeld && beeld.subarray(0, 4).toString('latin1') === '\x89PNG';
+      if (!beeld || beeld.length < 100 || !(jpeg || png)) throw new Error('geen geldige foto (JPEG of PNG)');
+      if (beeld.length > 3 * 1024 * 1024) throw new Error('de foto is te groot (max. 3 MB)');
+      fs.writeFileSync(PROFIELFOTO, beeld);
+      p.foto = jpeg ? 'image/jpeg' : 'image/png';
+      wat.push('foto');
+    }
+  }
+  p.versie = Date.now();
+  staat.profiel = p;
+  bewaar();
+  if (wat.includes('naam')) log(`Naam van oma aangepast: ${p.naam}`);
+  if (wat.includes('foto')) log('Profielfoto van oma aangepast');
+  if (wat.includes('fotoweg')) log('Profielfoto van oma terug naar de standaardfoto');
+  return profielNu();
+}
+function stuurProfielFoto(res) {
+  if (!profielNu().foto) return stuur(res, 404, { fout: 'geen eigen profielfoto' });
+  res.writeHead(200, { 'Content-Type': staat.profiel.foto, 'Content-Length': fs.statSync(PROFIELFOTO).size, 'Cache-Control': 'no-cache' });
+  fs.createReadStream(PROFIELFOTO).pipe(res);
+}
 const fotoLijst = () => staat.fotos.map(({ id, tekst, van, tijd }) => ({ id, tekst, van, tijd }));
 
 // What the tablet and the frame get: the agenda plus the routine (null fields = built-in)
@@ -632,6 +673,11 @@ const server = http.createServer(async (req, res) => {
         if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (p === '/api/tablet/fotos') return stuur(res, 200, { fotos: fotoLijst() });
         return stuurFoto(res, path.basename(p, '.jpg'));
+      }
+      // Oma's profile: the photo frame and the tablet may both read it
+      if ((p === '/api/tablet/profiel' || p === '/api/tablet/profiel.jpg') && req.method === 'GET') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        return p.endsWith('.jpg') ? stuurProfielFoto(res) : stuur(res, 200, profielNu());
       }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
@@ -908,11 +954,19 @@ const server = http.createServer(async (req, res) => {
           beeldTijd: live.beeldTijd, wachtend: staat.lijstOpdrachten.length },
         agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
         email: !!(CFG.resendKey && CFG.meldingAan),
+        profiel: { naam: profielNu().naam, versie: profielNu().versie },
         laatsteBericht: staat.laatsteBericht || null,
         antwoord: staat.antwoord || null,
         log: staat.log.slice(0, 30),
       });
     }
+    // Oma's profile (name and picture)
+    if (p === '/api/beheer/profiel' && req.method === 'GET') return stuur(res, 200, profielNu());
+    if (p === '/api/beheer/profiel' && req.method === 'POST') {
+      try { return stuur(res, 200, bewaarProfiel(await leesBody(req, 5 * 1024 * 1024))); }
+      catch (e) { return stuur(res, 400, { fout: e.message === 'te groot' ? 'de foto is te groot (max. 3 MB)' : e.message }); }
+    }
+    if (p === '/api/beheer/profiel.jpg' && req.method === 'GET') return stuurProfielFoto(res);
     // Phones with the app: pairing codes, list, unpair
     if (p === '/api/beheer/koppelcode' && req.method === 'POST') {
       const { naam } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
