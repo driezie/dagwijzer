@@ -30,7 +30,7 @@ export default function Thema() {
   }
 
   return (
-    <Scherm titel="Kleuren" kop={false} intro="Tik op een kleur. De fotolijst neemt hem binnen een minuut over. Alle kleuren zijn goed leesbaar.">
+    <Scherm titel="Kleuren" kop={false} intro="Tik op een kleur voor de fotolijst.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;

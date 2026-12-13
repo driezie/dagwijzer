@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 
-import { Kaart, Knop, Laden, Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { Kaart, Knop, Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { SkeletRijen } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, Size, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
@@ -47,11 +48,9 @@ export default function Telefoons() {
   return (
     <Scherm titel="Familie toevoegen" kop={false} vernieuw={vernieuw} bezig={bezig && !!data}>
       <Kaart titel="Nog iemand toevoegen">
-        <T v="body" kleur={C.muted} style={{ marginBottom: Space.md }}>
-          Maak een code en stuur die naar een familielid. Die installeert de Dagwijzer-app en typt de code in. De code werkt 10 minuten.
-        </T>
+        <T v="body" kleur={C.muted}>Stuur een code naar een familielid. Die typt hem in de app. De code werkt 10 minuten.</T>
         {code && !verlopen ? (
-          <View style={{ alignItems: 'center', gap: Space.sm, paddingVertical: Space.md }} accessible accessibilityLabel={`Code ${code.code.split('').join(' ')}, nog ${min} minuten geldig`}>
+          <View style={{ alignItems: 'center', gap: Space.sm }} accessible accessibilityLabel={`Code ${code.code.split('').join(' ')}, nog ${min} minuten geldig`}>
             <T v="largeTitle" selectable style={{ fontSize: 40, lineHeight: 48, letterSpacing: 4, fontVariant: ['tabular-nums'] }}>{code.code}</T>
             <T v="subhead" kleur={C.muted}>Nog {min}:{String(sec).padStart(2, '0')} geldig</T>
             <Knop label="Code versturen" soort="zacht" style={{ alignSelf: 'stretch' }}
@@ -60,15 +59,17 @@ export default function Telefoons() {
         ) : (
           <>
             <Veld label="Voor wie (mag leeg)" value={voor} onChangeText={setVoor} maxLength={40} placeholder="Bijvoorbeeld Pieter" />
-            {verlopen ? <T v="subhead" kleur={C.muted} style={{ marginBottom: Space.sm }}>De vorige code is verlopen.</T> : null}
+            {verlopen ? <T v="subhead" kleur={C.muted}>De vorige code is verlopen.</T> : null}
             <Knop label="Code maken" onPress={() => void maakCode()} />
           </>
         )}
       </Kaart>
 
       <Kaart titel="Wie gebruikt de app">
-        {!data && bezig ? <Laden /> : null}
+        {!data && bezig ? <SkeletRijen aantal={2} /> : null}
         {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog niemand.</T> : null}
+        {data?.apparaten.length ? (
+        <View>
         <Lijst>
         {data?.apparaten.map((a, i) => (
           <Beweeg key={a.id}>
@@ -84,6 +85,8 @@ export default function Telefoons() {
           </Beweeg>
         ))}
         </Lijst>
+        </View>
+        ) : null}
       </Kaart>
       <Melding tekst={melding?.tekst ?? (!data ? fout : null)} fout={melding ? melding.fout : true} />
     </Scherm>

@@ -106,9 +106,9 @@ export default function Koppelen() {
           </View>
         </Animated.View>
 
-        <Animated.View entering={stap(1)}>
+        <Animated.View entering={stap(1)} style={{ gap: Space.sm }}>
           <T v="largeTitle" accessibilityRole="header" style={{ textAlign: 'center' }}>Welkom bij Dagwijzer</T>
-          <T v="body" kleur={C.muted} style={{ textAlign: 'center', marginTop: Space.sm, marginBottom: Space.xl }}>
+          <T v="body" kleur={C.muted} style={{ textAlign: 'center' }}>
             Stuur berichten en foto&apos;s naar het scherm van oma en houd het dagritme bij, waar je ook bent.
           </T>
         </Animated.View>
@@ -125,7 +125,7 @@ export default function Koppelen() {
           </View>
         </Animated.View>
 
-        <Animated.View entering={stap(3)} style={{ gap: Space.sm, marginTop: Space.xl }}>
+        <Animated.View entering={stap(3)} style={{ gap: Space.sm }}>
           <Button label="QR-code scannen" icon="qr" onPress={() => void openScanner()} uit={!!bezig} bezig={bezig === 'code' && !metHand} />
           {!metHand ? (
             <Button label="Code typen" icon="keyboard" stijl="tinted" onPress={() => setMetHand(true)} uit={!!bezig} />
@@ -133,10 +133,10 @@ export default function Koppelen() {
         </Animated.View>
 
         {metHand ? (
-          <Animated.View entering={stap(0)} style={[st.stappen, { marginTop: Space.lg }]}>
+          <Animated.View entering={stap(0)} style={[st.stappen, { gap: Space.lg }]}>
             <Veld label="Koppelcode" value={code} onChangeText={toonCode} placeholder="XXXX-XXXX" autoCapitalize="characters" autoFocus
               autoCorrect={false} autoComplete="off" maxLength={9} returnKeyType="go" onSubmitEditing={() => void doe('code')}
-              uitleg="De code staat onder de QR-code op het scherm. Iemand die al gekoppeld is, kan er ook een maken onder Meer en dan Telefoons."
+              uitleg="De code staat onder de QR-code op het scherm."
               style={{ fontSize: 24, letterSpacing: 4, fontVariant: ['tabular-nums'] }} />
             <Button label="Koppelen" onPress={() => void doe('code')} bezig={bezig === 'code'} uit={!!bezig} />
           </Animated.View>
@@ -189,13 +189,13 @@ function QrScan() {
 const stap = (i: number) => FadeInDown.duration(420).delay(80 + i * 90).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
 
 const st = StyleSheet.create({
-  held: { alignItems: 'center', marginTop: Space.xl, marginBottom: Space.xl },
+  held: { alignItems: 'center', marginTop: Space.xl },
   lijst: { width: 220, aspectRatio: 1.6, padding: 10, borderRadius: 20, backgroundColor: C.ink },
   scherm: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: C.surface },
   streep: { height: 8, borderRadius: 4, backgroundColor: C.border },
   qrVak: { width: 64, height: 64, borderRadius: 10, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   scanlijn: { position: 'absolute', top: 0, left: 6, right: 6, height: 2, borderRadius: 1, backgroundColor: C.primary },
-  stappen: { backgroundColor: C.surface, borderRadius: Radius.lg, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  stappen: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   stapRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginVertical: Space.md, marginLeft: Size.iconTile + Space.md },
   scanner: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },

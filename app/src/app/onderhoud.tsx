@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Kaart, Knop, Knoppen, Melding, Scherm, T } from '@/components/ui';
+import { SkeletKaart } from '@/components/ui/skelet';
 import { C, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
@@ -28,10 +29,10 @@ export default function Hulp() {
 
   return (
     <Scherm titel="Hulp bij de fotolijst" kop={false} vernieuw={vernieuw}>
-      <Kaart titel={aan === null ? 'Even kijken…' : aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
+      {aan === null ? <SkeletKaart /> : (
+      <Kaart titel={aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
         <T v="body" kleur={C.muted}>
-          {aan === null ? 'Laden…'
-            : aan ? 'Alles werkt. Gaat er toch iets mis op het scherm, laad de fotolijst dan opnieuw.'
+          {aan ? 'Gaat er iets mis op het scherm, laad hem dan opnieuw.'
             : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Berichten en foto's komen aan zodra hij weer online is.`}
         </T>
         {aan ? (
@@ -41,6 +42,7 @@ export default function Hulp() {
           </Knoppen>
         ) : null}
       </Kaart>
+      )}
 
       {aan === false ? (
         <Kaart titel="Wat kun je doen?">
@@ -57,7 +59,7 @@ export default function Hulp() {
 
       {aan ? (
         <Kaart titel="Nieuwe versie">
-          <T v="body" kleur={C.muted}>De fotolijst haalt zelf nieuwe versies op. Wil je niet wachten, dan kan het nu.</T>
+          <T v="body" kleur={C.muted}>De fotolijst werkt zichzelf bij. Niet wachten kan ook.</T>
           <Knoppen>
             <Knop label="Nu bijwerken" soort="zacht" onPress={() => void lijst('update', 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.')} />
           </Knoppen>

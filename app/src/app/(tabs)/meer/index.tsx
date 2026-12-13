@@ -28,19 +28,19 @@ export default function Instellingen() {
         { titel: profiel.naam, sub: 'Naam en foto aanpassen', icon: 'person', tegel: 'tegelBlauw', onPress: () => router.push('/profiel') },
       ] },
       { titel: 'Fotolijst', rijen: [
-        { titel: 'Kleuren', sub: 'Kies de kleuren van de fotolijst', icon: 'palette', tegel: 'tegelPaars', onPress: () => router.push('/thema') },
-        { titel: 'Afspraken', sub: 'Verjaardagen en afspraken uit de agenda', icon: 'calendar', tegel: 'tegelRood', onPress: () => router.push('/agenda') },
-        { titel: 'Hulp bij de fotolijst', sub: 'Als er iets niet werkt', icon: 'wrench', tegel: 'tegelGrijs', onPress: () => router.push('/onderhoud') },
+        { titel: 'Kleuren', icon: 'palette', tegel: 'tegelPaars', onPress: () => router.push('/thema') },
+        { titel: 'Afspraken', icon: 'calendar', tegel: 'tegelRood', onPress: () => router.push('/agenda') },
+        { titel: 'Hulp bij de fotolijst', icon: 'wrench', tegel: 'tegelGrijs', onPress: () => router.push('/onderhoud') },
       ] },
       { titel: 'Jij', rijen: [
-        { titel: 'Meldingen', sub: 'Wanneer je telefoon je waarschuwt', icon: 'bell', tegel: 'tegelRood', onPress: () => router.push('/meldingen') },
-        { titel: 'Familie toevoegen', sub: 'Nog iemand de app laten gebruiken', icon: 'phone', tegel: 'tegelBlauw', onPress: () => router.push('/telefoons') },
+        { titel: 'Meldingen', icon: 'bell', tegel: 'tegelRood', onPress: () => router.push('/meldingen') },
+        { titel: 'Familie toevoegen', icon: 'phone', tegel: 'tegelBlauw', onPress: () => router.push('/telefoons') },
       ] },
       { titel: 'Over Dagwijzer', rijen: [
         { titel: 'Versie', icon: 'info', tegel: 'tegelGrijs', waarde: Constants.expoConfig?.version ?? '' },
       ] },
       { rijen: [{ titel: 'Uitloggen', icon: 'logout', tegel: 'tegelRood', gevaar: true, onPress: vraagUitloggen }],
-        voet: sessie?.naam ? `Je bent ingelogd als ${sessie.naam}. Uitloggen haalt alleen deze telefoon weg, de fotolijst blijft gewoon werken.` : 'Uitloggen haalt alleen deze telefoon weg, de fotolijst blijft gewoon werken.' },
+        voet: sessie?.naam ? `Ingelogd als ${sessie.naam}. De fotolijst blijft gewoon werken.` : 'De fotolijst blijft gewoon werken.' },
     ]} />
   );
 }

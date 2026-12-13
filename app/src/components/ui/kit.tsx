@@ -186,7 +186,7 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.sm,
   },
   knopTekst: { fontWeight: '600', textAlign: 'center' },
-  knopRij: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  knopRij: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm, alignSelf: 'stretch' },
   link: { minHeight: Size.tap, justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, paddingHorizontal: Space.sm, minHeight: 24, borderRadius: Radius.pill, alignSelf: 'flex-start' },
   tile: { alignItems: 'center', justifyContent: 'center' },

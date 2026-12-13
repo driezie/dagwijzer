@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import { Melding, Scherm, T, Veld } from '@/components/ui';
+import { Knop, Knoppen, Melding, Scherm, Veld } from '@/components/ui';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, ButtonRij } from '@/components/ui/kit';
-import { C, Space } from '@/constants/theme';
+import { Space } from '@/constants/theme';
 import { kiesProfielfoto } from '@/lib/foto';
 import { bewaarProfiel, laadProfiel, useProfiel } from '@/lib/profiel';
 
@@ -51,30 +51,26 @@ export default function ProfielScherm() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Scherm titel="Profiel" kop={false} intro="De naam en foto die het scherm en de fotolijst laten zien.">
+      <Scherm titel="Profiel" blad intro="Zo staat oma op de fotolijst.">
         <View style={st.foto}>
-          <Avatar profiel={profiel} size={144} />
-          <T v="footnote" kleur={C.muted}>{profiel.foto ? 'Eigen foto' : 'Standaardfoto'}</T>
+          <Avatar profiel={profiel} size={128} />
+          <ButtonRij>
+            <Button label="Foto kiezen" stijl="tinted" icon="photo" bezig={bezig === 'foto'} onPress={() => void foto('rol')} />
+            <Button label="Foto maken" stijl="tinted" icon="camera" uit={bezig === 'foto'} onPress={() => void foto('camera')} />
+          </ButtonRij>
+          {profiel.foto ? <Button label="Standaardfoto terugzetten" stijl="plain" onPress={standaard} /> : null}
         </View>
-        <ButtonRij>
-          <Button label="Foto kiezen" stijl="tinted" icon="photo" bezig={bezig === 'foto'} onPress={() => void foto('rol')} />
-          <Button label="Foto maken" stijl="tinted" icon="camera" uit={bezig === 'foto'} onPress={() => void foto('camera')} />
-        </ButtonRij>
-        {profiel.foto ? <View style={st.los}><Button label="Standaardfoto terugzetten" stijl="plain" onPress={standaard} /></View> : null}
 
-        <View style={st.naam}>
-          <Veld label="Naam" value={naam} onChangeText={setNaam} maxLength={40} placeholder="Oma" autoCapitalize="words"
-            uitleg="Zo heet oma op het scherm, bijvoorbeeld Oma of haar voornaam." />
-          <Button label="Naam bewaren" bezig={bezig === 'naam'} uit={naam.trim() === profiel.naam} onPress={() => void bewaarNaam()} />
-        </View>
+        <Veld label="Naam" value={naam} onChangeText={setNaam} maxLength={40} placeholder="Oma" autoCapitalize="words" />
         <Melding tekst={melding?.tekst} fout={melding?.fout} />
+        <Knoppen>
+          <Knop label="Naam bewaren" bezig={bezig === 'naam'} uit={naam.trim() === profiel.naam} onPress={() => void bewaarNaam()} />
+        </Knoppen>
       </Scherm>
     </KeyboardAvoidingView>
   );
 }
 
 const st = StyleSheet.create({
-  foto: { alignItems: 'center', gap: Space.sm, marginBottom: Space.xl },
-  los: { marginTop: Space.sm },
-  naam: { marginTop: Space.xl },
+  foto: { alignItems: 'center', gap: Space.lg },
 });

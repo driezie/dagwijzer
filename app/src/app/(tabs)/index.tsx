@@ -6,7 +6,8 @@ import { Melding, T } from '@/components/ui';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { Button, ButtonRij, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
+import { Button, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
+import { SkeletKaart } from '@/components/ui/skelet';
 import { HeaderButton, HeroScreen } from '@/components/ui/screen';
 import { C, Radius, Space } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
@@ -82,17 +83,19 @@ export default function Vandaag() {
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
       <Beweeg key={aan === null ? 'laden' : aan ? 'aan' : 'uit'}>
+        {aan === null ? <SkeletKaart /> : (
         <Card toon={aan === false ? 'warnBg' : 'surface'} onPress={() => router.push(aan === false ? '/onderhoud' : '/live')}
           label={statusTekst} hint={aan === false ? 'Opent hulp bij problemen' : 'Kijk mee op de fotolijst'}>
           <View style={st.rij}>
-            <IconTile icon={aan === false ? 'wifiOff' : 'frame'} kleur={aan === false ? 'warnInk' : 'okInk'} bg={aan === false ? 'warnBg' : 'okBg'} />
+            <IconTile icon={aan ? 'frame' : 'wifiOff'} kleur={aan ? 'okInk' : 'warnInk'} bg={aan ? 'okBg' : 'warnBg'} />
             <View style={st.tekst}>
-              <T v="headline">{aan === null ? 'Even kijken…' : aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}</T>
-              <T v="subhead" kleur={C.muted}>{aan === null ? 'Laden…' : aan ? 'Tik om mee te kijken' : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
+              <T v="headline">{aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}</T>
+              <T v="subhead" kleur={C.muted}>{aan ? 'Tik om mee te kijken' : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
             </View>
             <Icon name="chevron" size={14} kleur="muted" />
           </View>
         </Card>
+        )}
       </Beweeg>
 
       <View style={st.acties}>
@@ -102,10 +105,10 @@ export default function Vandaag() {
         <Actie icon="clock" titel="Dagritme" onPress={() => router.push('/ritme')} />
       </View>
 
-      <Section titel="Bericht voor oma" actie={<LinkButton label="Nieuw" onPress={() => router.push('/bericht')} />}>
+      <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/bericht')} /> : undefined}>
         <Lijst>
-        <Beweeg key={lb?.id ?? 'geen-bericht'}>
-        {lb ? (
+        <Beweeg key={!s ? 'laden' : lb?.id ?? 'geen-bericht'}>
+        {!s ? <SkeletKaart /> : lb ? (
           <Card>
             <View style={st.rij}>
               <IconTile icon="chat" />
@@ -119,10 +122,7 @@ export default function Vandaag() {
                 : gelezen ? <Chip soort="ok" label={`Gelezen om ${uur(gelezen.tijd)}`} />
                 : <Chip soort="neutraal" label="Nog niet gelezen" />}
             </Beweeg>
-            <ButtonRij>
-              <Button label="Nieuw bericht" stijl="tinted" onPress={() => router.push('/bericht')} />
-              <Button label="Weghalen" stijl="bordered" onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
-            </ButtonRij>
+            <Button label="Weghalen" stijl="bordered" klein onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
           </Card>
         ) : (
           <Card onPress={() => router.push('/bericht')} label="Er staat geen bericht op de fotolijst. Bericht sturen" hint="Opent een nieuw bericht">
@@ -130,7 +130,7 @@ export default function Vandaag() {
               <IconTile icon="chat" />
               <View style={st.tekst}>
                 <T v="headline">Geen bericht op de fotolijst</T>
-                <T v="subhead" kleur={C.muted}>Stuur oma een groet of een vraag met antwoordknoppen.</T>
+                <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T>
               </View>
               <Icon name="chevron" size={14} kleur="muted" />
             </View>
@@ -174,14 +174,10 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
 }
 
 const st = StyleSheet.create({
-  acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm, marginTop: Space.md, marginBottom: Space.lg },
-  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: Space.lg, gap: Space.sm, borderRadius: Radius.lg,
-    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, justifyContent: 'space-between' },
+  acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: Space.lg, gap: Space.sm, borderRadius: Radius.xl,
+    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },
-  strip: { flexDirection: 'row', gap: Space.sm },
-  vak: { flex: 1, aspectRatio: 1, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: C.soft },
-  beeld: { width: '100%', height: '100%' },
-  leeg: { backgroundColor: C.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, borderStyle: 'dashed' },
 });

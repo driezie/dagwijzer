@@ -3,8 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Keuze, Knop, Melding, s, Scherm, T, Veld } from '@/components/ui';
-import { C, Space } from '@/constants/theme';
+import { Keuze, Knop, Knoppen, Melding, s, Scherm, T, Veld, Veldgroep } from '@/components/ui';
+import { C } from '@/constants/theme';
 import { DAGEN } from '@/lib/format';
 import { bewaarMoment, getRitme, haalMomentWeg } from '@/lib/ritme';
 import type { Moment } from '@/lib/types';
@@ -47,11 +47,10 @@ export default function MomentScherm() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Scherm titel={bestaand ? 'Moment bewerken' : 'Nieuw moment'} kop={false}>
+      <Scherm titel={bestaand ? 'Moment bewerken' : 'Nieuw moment'} blad>
         <Veld label="Naam" value={m.titel} onChangeText={(titel) => zet({ titel })} maxLength={60} placeholder="Bijvoorbeeld Lunch" />
 
-        <View style={{ gap: Space.xs, marginBottom: Space.md }}>
-          <T v="subhead" style={{ fontWeight: '600' }}>Tijd</T>
+        <Veldgroep label="Tijd">
           {Platform.OS === 'android' ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`Tijd ${m.tijd}, tik om te wijzigen`} onPress={() => setKlokOpen(true)} style={[s.veld, { justifyContent: 'center' }]}>
               <T v="title">{m.tijd}</T>
@@ -64,22 +63,19 @@ export default function MomentScherm() {
               minuteInterval={5} accentColor={C.primary} style={{ alignSelf: 'flex-start' }}
               onChange={(e, d) => { if (Platform.OS === 'android') setKlokOpen(false); if (e.type === 'set' && d) zet({ tijd: naarTijd(d) }); }} />
           ) : null}
-        </View>
+        </Veldgroep>
 
-        <View style={{ gap: Space.xs, marginBottom: Space.md }}>
-          <T v="subhead" style={{ fontWeight: '600' }}>Hoe lang</T>
+        <Veldgroep label="Hoe lang">
           <Keuze label="Hoe lang" opties={DUUR} waarde={DUUR.some((d) => d.waarde === m.duur) ? m.duur : -1} kies={(duur) => zet({ duur })} />
-        </View>
+        </Veldgroep>
 
-        <View style={{ gap: Space.xs, marginBottom: Space.md }}>
-          <T v="subhead" style={{ fontWeight: '600' }}>Plaatje</T>
+        <Veldgroep label="Plaatje">
           <Keuze label="Plaatje" opties={[{ waarde: '', label: 'Geen' }, ...ICONEN.map((x) => ({ waarde: x, label: x }))]} waarde={m.icoon} kies={(icoon) => zet({ icoon })} />
-        </View>
+        </Veldgroep>
 
         <Veld label="Uitleg op het scherm (mag leeg)" value={m.hint} onChangeText={(hint) => zet({ hint })} maxLength={120} placeholder="Bijvoorbeeld Een boterham met kaas" />
 
-        <View style={{ gap: Space.xs, marginBottom: Space.lg }}>
-          <T v="subhead" style={{ fontWeight: '600' }}>Welke dagen</T>
+        <Veldgroep label="Welke dagen">
           <View style={s.keuze}>
             {[{ n: -1, kort: 'Elke dag', lang: 'Elke dag' }, ...DAGEN.map(([kort, lang, n]) => ({ n, kort, lang }))].map((d) => {
               const aan = d.n === -1 ? elkeDag : m.dagen.includes(d.n);
@@ -91,13 +87,14 @@ export default function MomentScherm() {
               );
             })}
           </View>
-          <T v="footnote" kleur={C.muted}>{elkeDag ? 'Kies dagen als het moment niet elke dag is.' : `Gekozen: ${DAGEN.filter(([, , n]) => m.dagen.includes(n)).map(([, lang]) => lang).join(', ')}`}</T>
-        </View>
+        </Veldgroep>
 
-        <Knop label="Opslaan" onPress={() => void bewaar()} bezig={bezig} />
-        {bestaand ? <Knop label="Moment weghalen" soort="gevaar" onPress={weg} style={{ marginTop: Space.sm }} /> : null}
-        <Knop label="Annuleren" soort="zacht" onPress={() => router.back()} style={{ marginTop: Space.sm }} />
         <Melding tekst={fout} fout />
+        <Knoppen>
+          <Knop label="Opslaan" onPress={() => void bewaar()} bezig={bezig} />
+          {bestaand ? <Knop label="Moment weghalen" soort="gevaar" onPress={weg} /> : null}
+          <Knop label="Annuleren" soort="zacht" onPress={() => router.back()} />
+        </Knoppen>
       </Scherm>
     </KeyboardAvoidingView>
   );

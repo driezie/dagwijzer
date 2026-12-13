@@ -8,11 +8,11 @@ import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
 import type { Meldingen } from '@/lib/types';
 
-const SOORTEN: { key: keyof Meldingen; titel: string; sub: string }[] = [
-  { key: 'antwoord', titel: 'Oma antwoordt', sub: 'Als oma op een antwoordknop tikt' },
-  { key: 'gelezen', titel: 'Oma heeft gelezen', sub: 'Als oma je bericht op de fotolijst gelezen heeft' },
-  { key: 'storing', titel: 'Fotolijst offline', sub: 'Als de fotolijst niet bereikbaar is, en als hij weer werkt' },
-  { key: 'foto', titel: 'Nieuwe foto', sub: 'Iemand stuurde een foto via de familielink' },
+const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
+  { key: 'antwoord', titel: 'Oma antwoordt' },
+  { key: 'gelezen', titel: 'Oma heeft gelezen' },
+  { key: 'storing', titel: 'Fotolijst offline' },
+  { key: 'foto', titel: 'Nieuwe foto' },
 ];
 
 // Push notifications for this phone. The hub keeps the choice per phone (docs/API.md §6).
@@ -54,7 +54,7 @@ export default function MeldingenScherm() {
           <FieldGroup.SectionFooter>
             <Text>{toestand === 'geweigerd'
               ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
-              : 'Je telefoon waarschuwt je als er iets is. De e-mails van de server blijven gewoon komen.'}</Text>
+              : 'Je telefoon waarschuwt je als er iets is.'}</Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
         {toestand === 'geweigerd' ? (
@@ -68,9 +68,6 @@ export default function MeldingenScherm() {
               <Switch key={s.key} label={s.titel} value={soorten[s.key] ?? true} disabled={bezig || !aan}
                 onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
             ))}
-            <FieldGroup.SectionFooter>
-              <Text>{SOORTEN.map((s) => `${s.titel}: ${s.sub.charAt(0).toLowerCase()}${s.sub.slice(1)}.`).join(' ')}</Text>
-            </FieldGroup.SectionFooter>
           </FieldGroup.Section>
         ) : null}
         {melding ? (
