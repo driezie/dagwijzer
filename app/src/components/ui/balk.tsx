@@ -65,7 +65,7 @@ export function ZwevendeActie({ label, icon = 'plus', onPress, bezig, uit, onder
   const druk = useIndruk(0.97);
   return (
     <View style={[st.zweef, { paddingBottom: Space.md + onder }]} pointerEvents="box-none">
-      <LinearGradient colors={['rgba(244,241,234,0)', C.background]} locations={[0, 0.45]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <LinearGradient colors={[C.backgroundNul, C.background]} locations={[0, 0.45]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <Animated.View style={[st.zweefBinnen, druk.stijl]}>
         <Pressable onPress={() => { knopTik(); speel(); onPress(); }} onPressIn={druk.in} onPressOut={druk.uit} disabled={uit || bezig}
           accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!(uit || bezig), busy: !!bezig }}

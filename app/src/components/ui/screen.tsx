@@ -80,7 +80,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
         {foto ? (
           <Image source={foto} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="center" transition={200} cachePolicy="memory-disk" accessible={false} />
         ) : (
-          <LinearGradient colors={[C.primary, '#3E77B3']} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[C.primary, '#1E4C68']} style={StyleSheet.absoluteFill} />
         )}
       </Animated.View>
       {/* Dark under the bar for the white title; stays put while the photo moves */}
@@ -95,18 +95,18 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
         contentContainerStyle={{ flexGrow: 1, minHeight: schermHoogte + beeld - bar }}>
         {/* A clear window onto the photo, fading into the page at the bottom, with the overlay in the fade */}
         <View style={{ height: beeld }}>
-          <LinearGradient colors={['rgba(244,241,234,0)', C.background]} locations={[0, 0.85]} style={s.onder} pointerEvents="none" />
+          <LinearGradient colors={[C.backgroundNul, C.background]} locations={[0, 0.85]} style={s.onder} pointerEvents="none" />
           {overlay ? <View style={s.overlay} pointerEvents="box-none"><View style={s.binnen}>{overlay}</View></View> : null}
         </View>
         <View style={s.vlak}>
           <View style={[s.pagina, { paddingTop: Space.lg, paddingBottom: Space.xxl + Space.lg }]}>{children}</View>
         </View>
       </Animated.ScrollView>
-      <LinearGradient colors={['rgba(244,241,234,0)', C.background]} style={s.fadeOnder} pointerEvents="none" />
+      <LinearGradient colors={[C.backgroundNul, C.background]} style={s.fadeOnder} pointerEvents="none" />
 
       {/* The soft fade under the bar, as on the other tabs (Pagina) */}
       <Animated.View style={[s.fadeBar, { top: bar }, witStijl]} pointerEvents="none">
-        <LinearGradient colors={[C.background, 'rgba(244,241,234,0)']} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[C.background, C.backgroundNul]} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <View style={[s.bar, { height: bar }]} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, s.barVol, witStijl]} pointerEvents="none" />

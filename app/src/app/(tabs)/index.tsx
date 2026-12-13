@@ -151,7 +151,7 @@ export default function Vandaag() {
         <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Dagritme" onPress={() => router.push('/ritme')} />}>
           <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent het dagritme">
             <View style={st.rij}>
-              <IconTile icon="clock" />
+              <IconTile icon="clock" bg="zongeel" />
               <View style={st.tekst}>
                 <T v="headline">{volgende.titel}</T>
                 <T v="subhead" kleur={C.muted}>Om {volgende.tijd}{volgende.hint ? `, ${volgende.hint}` : ''}</T>
@@ -169,17 +169,17 @@ export default function Vandaag() {
 }
 
 /**
- * A big, plain button with an icon: the four main things to do. Same icon tile (size, outline icons, colour)
- * as the cards on this page, so the icons sit in proportion with the text. The icon plays a little move
- * when tapped.
+ * A big, plain button with an icon: the four main things to do. Navy with white text and a light blue icon
+ * tile, like the dark side of the screen at home. Same tile size and outline icons as the cards on this page,
+ * so the icons sit in proportion with the text. The icon plays a little move when tapped.
  */
 function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
   const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera2' ? 'kantel' : 'sprong');
   return (
     <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
       style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} /></Animated.View>
-      <T v="headline">{titel}</T>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} bg="lichtblauw" /></Animated.View>
+      <T v="headline" kleur={C.onPrimary}>{titel}</T>
     </Pressable>
   );
 }
@@ -187,7 +187,7 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
 const st = StyleSheet.create({
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
-    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
+    backgroundColor: C.primary, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },

@@ -87,10 +87,10 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
           </View>
         </ScrollView>
         <Animated.View style={[st.fadeBoven, vervaag]} pointerEvents="none">
-          <LinearGradient colors={[C.background, 'rgba(244,241,234,0)']} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[C.background, C.backgroundNul]} style={StyleSheet.absoluteFill} />
         </Animated.View>
         {actie ? <ZwevendeActie {...actie} onder={onder} /> : (
-          <LinearGradient colors={['rgba(244,241,234,0)', C.background]} style={[st.fadeOnder, { height: FADE + onder, bottom: 0 }]} pointerEvents="none" />
+          <LinearGradient colors={[C.backgroundNul, C.background]} style={[st.fadeOnder, { height: FADE + onder, bottom: 0 }]} pointerEvents="none" />
         )}
       </View>
     </View>
