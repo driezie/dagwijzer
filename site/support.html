@@ -20,23 +20,27 @@
   <div class="wrap nav-in">
     <a class="merk" href="/#top" aria-label="nu en zo, naar boven">
       <svg class="merk-teken" viewBox="-30 -30 560 560" aria-hidden="true" focusable="false">
-        <g stroke="#F5C451" stroke-width="28" stroke-linecap="round"><line x1="250" y1="86" x2="250" y2="24"/><line x1="366" y1="134" x2="409.8" y2="90.2"/><line x1="414" y1="250" x2="476" y2="250"/><line x1="366" y1="366" x2="409.8" y2="409.8"/><line x1="134" y1="366" x2="90.2" y2="409.8"/><line x1="86" y1="250" x2="24" y2="250"/><line x1="134" y1="134" x2="90.2" y2="90.2"/></g>
-        <g fill="none" stroke="#133248" stroke-linecap="round" stroke-linejoin="round"><circle cx="250" cy="250" r="111" stroke-width="18"/><path class="logo-hand" d="M250 188V250L291.6 274" stroke-width="15"/></g>
+        <g class="logo-stralen" stroke="#F5C451" stroke-width="28" stroke-linecap="round"><line x1="250" y1="86" x2="250" y2="24"/><line x1="366" y1="134" x2="409.8" y2="90.2"/><line x1="414" y1="250" x2="476" y2="250"/><line x1="366" y1="366" x2="409.8" y2="409.8"/><line x1="134" y1="366" x2="90.2" y2="409.8"/><line x1="86" y1="250" x2="24" y2="250"/><line x1="134" y1="134" x2="90.2" y2="90.2"/></g>
+        <g fill="none" stroke="#133248" stroke-linecap="round" stroke-linejoin="round"><circle cx="250" cy="250" r="111" stroke-width="18"/><path class="logo-uur" d="M250 250L291.6 274" stroke-width="15"/><path class="logo-min" d="M250 188V250" stroke-width="15"/></g>
       </svg>
       <span class="merk-woord">nu en zo</span>
     </a>
     <nav class="nav-links" id="menu" aria-label="Hoofdmenu">
-      <a href="/#scherm">Het scherm</a>
-      <a href="/#zo-werkt-het">Zo werkt het</a>
-      <a href="/#familie">Voor familie</a>
-      <a href="/#vragen">Vragen</a>
-      <a class="knop knop-navy nav-cta" href="/#contact">Neem contact op</a>
+      <div class="nav-groep">
+        <span class="nav-blob" aria-hidden="true"></span>
+        <a href="/#zo-werkt-het" data-spy="zo-werkt-het">Zo werkt het</a>
+        <a href="/#scherm" data-spy="scherm">Het scherm</a>
+        <a href="/#familie" data-spy="familie">Voor familie</a>
+        <a href="/#vragen" data-spy="vragen">Vragen</a>
+      </div>
+      <a class="knop knop-navy nav-cta" href="/#contact">Neem contact op<span class="pijl" aria-hidden="true"></span></a>
     </nav>
     <button class="menu-knop" id="menuKnop" type="button" aria-expanded="false" aria-controls="menu">
       <span class="menu-streep" aria-hidden="true"></span>
       <span class="menu-tekst">Menu</span>
     </button>
   </div>
+  <span class="nav-voortgang" aria-hidden="true"></span>
 </header>
 
 <!-- Content by the App Store session (branch claude/hungry-chebyshev-b32894): matches the App Privacy answers and what hub/server.js stores. Restyle freely, keep the words. -->
@@ -80,10 +84,10 @@
       <img class="merk-teken" src="/img/nuenzo-symbool-navy.svg" width="44" height="44" alt="">
       <span class="merk-woord">nu en zo</span>
     </a>
-    <p class="voet-zin">Een rustige fotolijst voor mensen met dementie, met een app voor de familie.</p>
+    <p class="voet-zin">Een rustige fotolijst voor in de woonkamer, voor mensen met dementie, met een app voor de familie.</p>
     <nav class="voet-links" aria-label="Onderaan">
-      <a href="/#scherm">Het scherm</a>
       <a href="/#zo-werkt-het">Zo werkt het</a>
+      <a href="/#scherm">Het scherm</a>
       <a href="/#familie">Voor familie</a>
       <a href="/#vragen">Vragen</a>
       <a href="/support">Hulp en contact</a>
