@@ -479,7 +479,7 @@ const DW = (() => {
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
     else if (o.type === 'instellingen' && KIOSK && KIOSK.instellingen) KIOSK.instellingen(String(o.waarde || 'toegankelijkheid'));
-    else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0) {
+    else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0 && !window.DW_GEEN_THEMA) {  // pages with their own colours handle it themselves (dw-opdracht)
       zetThema(o.waarde);
     }
     else if (o.type === 'geluid') window.dispatchEvent(new CustomEvent('dw-geluid', { detail: o.waarde || {} }));

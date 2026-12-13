@@ -314,7 +314,7 @@
   .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
   .groteknop small:empty { display: none; }
   .groteknop[hidden], .instelling[hidden] { display: none; }
-  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; padding: var(--s5) var(--s6);
+  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; flex: 1 1 0; padding: var(--s5) var(--s6);
                       background: var(--blauw); color: var(--wit); isolation: isolate; }
   .groteknop.widget .achter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 600ms ease; }
   .groteknop.widget .achter.zicht { opacity: 1; }
@@ -447,7 +447,7 @@
           <img class="achter" alt="">
           <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
         </button>
-        <div class="instelling">
+        <div class="instelling" hidden><!-- not for oma: more room for the photos -->
           <p class="label">Letters</p>
           <div class="keuzes groot" id="keuzeTekst">
             <button class="knop" data-waarde="normaal">Gewoon</button>
@@ -1102,6 +1102,15 @@
     inst.kleur = k.dataset.waarde; bewaar(); pasToe();
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
   });
+  // A theme chosen in the app: the frame's own colour id ('bos'), or one of the app's themes mapped to the nearest colour
+  const APP_THEMA = { zacht: 'zee', lucht: 'zee', papier: 'zand', natuur: 'bos', donker: 'lavendel', contrast: 'contrast' };
+  window.addEventListener('dw-opdracht', (e) => {
+    const o = e.detail || {};
+    if (o.type !== 'thema') return;
+    const k = KLEUREN.some((x) => x.id === o.waarde) ? o.waarde : APP_THEMA[o.waarde];
+    if (!k || k === (inst.kleur || 'zee')) return;
+    inst.kleur = k; bewaar(); pasToe(); lampjeNu = null; render(DW.nu());
+  });
   function pasToe() {
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
@@ -1140,7 +1149,7 @@
   pasToe();
 
   // ── Notice bottom right when a change from the admin page arrives ──
-  const MELDINGEN = { herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
+  const MELDINGEN = { thema: 'Kleuren aangepast', herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
     bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
   let meldingKlok = null;
   function toonMelding(tekst) {
