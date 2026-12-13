@@ -204,6 +204,29 @@ try {
   check('status noemt beide schermen apart', st.schermen?.length === 2, JSON.stringify(st.schermen));
   check('oma\'s status noemt alleen haar fotolijst', (await call('/api/beheer/status', { cookie })).json.schermen.length === 1);
 
+  console.log("Updates: nooit oma's kiosk-app voor een ander scherm");
+  const apk = Buffer.concat([Buffer.from('PK'), Buffer.alloc(100, 5)]);
+  const publish = (channel, code) => fetch(`${BASE}/api/beheer/update/apk?kanaal=${channel}`, { method: 'POST', headers: { Cookie: cookie, 'X-Versie-Code': String(code) }, body: apk });
+  check('kiosk-app voor oma\'s fotolijst klaargezet', (await publish('lijst', 7)).status === 200);
+  check('oma\'s fotolijst ziet haar kiosk-app', (await call('/api/tablet/update', { key: FRAME })).json.apk?.versieCode === 7);
+  const upd = (await call('/api/tablet/update', { key: jelte.screen })).json;
+  check('nieuw scherm krijgt het kanaal "nieuw", zonder oma\'s kiosk-app', upd.kanaal === 'nieuw' && upd.apk === null, JSON.stringify(upd));
+  check('nieuw scherm kan oma\'s kiosk-app niet downloaden', (await fetch(`${BASE}/api/tablet/update/kiosk.apk`, { headers: { Authorization: `Bearer ${jelte.screen}` } })).status === 404);
+  check('oma\'s update zet geen opdracht klaar voor andere schermen', !(await heartbeat(jelte.screen)).opdrachten.some((o) => o.type === 'update'));
+  check('kiosk-app voor nieuwe schermen klaargezet', (await publish('nieuw', 8)).status === 200);
+  check('nieuw scherm krijgt de update als opdracht', (await heartbeat(jelte.screen)).opdrachten.some((o) => o.type === 'update'));
+  check('nieuw scherm ziet de kiosk-app voor nieuwe schermen', (await call('/api/tablet/update', { key: jelte.screen })).json.apk?.versieCode === 8);
+  check('oma\'s fotolijst houdt haar eigen kiosk-app', (await call('/api/tablet/update', { key: FRAME })).json.apk?.versieCode === 7);
+
+  console.log('Scherm weghalen');
+  const screens = (await call('/api/beheer/status', { key: jelte.phone })).json.schermen;
+  const secondId = screens.find((x) => x.id !== 'main-frame' && x.naam.includes('Tweede'))?.id;
+  check('familielid kan geen scherm weghalen', (await call('/api/beheer/scherm/weg', { body: { id: secondId }, key: lisa.sleutel })).status === 403);
+  check('scherm van een ander huishouden weghalen: 404', (await call('/api/beheer/scherm/weg', { body: { id: secondId }, cookie })).status === 404);
+  check('eigenaar haalt het tweede scherm weg', (await call('/api/beheer/scherm/weg', { body: { id: secondId }, key: jelte.phone })).status === 200);
+  check('weggehaald scherm komt er niet meer in', (await call('/api/tablet/fotos', { key: second })).status === 401);
+  check('het andere scherm werkt nog', (await call('/api/tablet/fotos', { key: jelte.screen })).status === 200);
+
   console.log('Grens op het aantal huishoudens');
   const third = await newHousehold('Derde', 'Derde');
   check('derde huishouden kan nog (MAX_HOUSEHOLDS=3)', third.paired.status === 200);

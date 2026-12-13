@@ -9,7 +9,7 @@ import { FILES, Part } from '../households/household.js';
 import { allHouseholds } from '../households/registry.js';
 import { linkScreen, makePairingCode, pendingScreenByCode } from '../features/pairing.js';
 import { phoneForList, removePhone } from '../features/phones.js';
-import { frameIds, frameStatusForAdmin, queueForFrames, queueForTablet, statusForApp } from '../features/screens.js';
+import { frameIds, frameStatusForAdmin, queueForFrames, queueForTablet, reportStatus, statusForApp } from '../features/screens.js';
 import { addPhoto, MAX_PHOTOS, photoList, removePhoto, sendPhoto } from '../features/photos.js';
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
@@ -58,6 +58,21 @@ export async function adminRoutes(req, res, url, access) {
     for (const s of waiting) s.readyAt = Date.now();
     if (waiting.length) { h.save(); h.log(`Nieuw scherm klaar, ingesteld door ${phone.name}`); }
     return reply(200, { ok: true, schermen: waiting.length });
+  }
+
+  // Remove a screen set up from the app (its key stops working): the admin page or an owner of this household
+  if (p === '/api/beheer/scherm/weg' && method === 'POST') {
+    if (!session && !(phone && phone.owner)) return reply(403, { fout: 'Alleen de eigenaar kan een scherm weghalen.' });
+    const { id } = await body();
+    const screen = h.state.screens.find((s) => s.id === id);
+    if (!screen) return reply(404, { fout: 'onbekend scherm' });
+    h.state.screens = h.state.screens.filter((s) => s !== screen);
+    delete h.state.screenStatus[id];
+    delete h.state.screenQueues[id];
+    for (const ws of h.stream) if (ws.screenId === id) ws.close(4001, 'Scherm weggehaald');
+    h.save(); h.log(`Scherm weggehaald${screen.model ? ` (${screen.model})` : ''}`);
+    reportStatus(h);
+    return reply(200, { ok: true });
   }
 
   // ── Phones: pairing codes, list, owner, unpair ──

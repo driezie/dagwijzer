@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { bearer, clientIp, publicAddress, readBody, readJson, sendJson, textField } from '../http.js';
 import { screensSignedUp, windowOf, pairingCodesMade } from '../limits.js';
 import { screenOf } from '../auth.js';
-import { FILES } from '../households/household.js';
+import { FILES, MAIN_FRAME_ID } from '../households/household.js';
 import { findScreen } from '../households/registry.js';
 import { findPendingScreen, isCodeShape, makePairingCode, makeScreenCode, normalizeCode, pairingCodeStatus, screenCodeOpen,
   screenLinkedBy, screenReady, signUpScreen } from '../features/pairing.js';
@@ -146,8 +146,10 @@ async function frameRoutes(req, res, url, h, screenId, reply) {
     return reply(200, { ok: true });
   }
   if (p === '/api/tablet/live/beeld' && method === 'POST') { frameSendsPicture(h, screenId, res, await readBody(req, 2 * 1024 * 1024)); return true; }
-  if (p === '/api/tablet/update' && method === 'GET') return reply(200, updateInfo('lijst'));
-  if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && method === 'GET') { sendUpdateFile(res, CHANNELS.lijst, p); return true; }
+  // Oma's built-in frame gets channel "lijst"; a screen set up from the app gets "nieuw", never oma's kiosk.apk
+  const channel = screenId === MAIN_FRAME_ID ? 'lijst' : 'nieuw';
+  if (p === '/api/tablet/update' && method === 'GET') return reply(200, updateInfo(channel));
+  if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && method === 'GET') { sendUpdateFile(res, CHANNELS[channel], p); return true; }
   return reply(404, { fout: 'onbekend' });
 }
 

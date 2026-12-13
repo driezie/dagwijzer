@@ -74,6 +74,18 @@ de beheerpagina zonder aanpassing blijven werken. Alleen wat ze terugkrijgen is 
 - Nieuw: `POST /api/beheer/apparaten/eigenaar` (`{id, eigenaar}`): de beheerpagina of een eigenaar maakt een
   telefoon eigenaar, zodat ook oma's huishouden een eigenaar kan krijgen die schermen toevoegt.
 - `POST /api/beheer/lijst/opdracht` neemt optioneel `scherm` (id) voor één scherm.
+- Nieuw: `POST /api/beheer/scherm/weg` (`{id}`): de beheerpagina of een eigenaar haalt een scherm weg; de sleutel
+  werkt daarna niet meer. Zo kan het dode testscherm uit oma's huishouden.
+
+## Updates voor schermen
+
+De kiosk-app in kanaal `lijst` is gebouwd met oma's hubadres en haar fotolijstsleutel erin. Vanavond kreeg het
+testscherm die app en werd zo een tweede fotolijst van oma. Daarom nu:
+
+- `lijst`: alleen oma's vaste fotolijst (`LIJST_TOKEN`).
+- `nieuw`: elk scherm dat met de app is ingesteld, in welk huishouden ook. Publiceren met `?kanaal=nieuw`,
+  met een kiosk-app zonder sleutel (de nuenzo-build). Tot daar iets staat, krijgen nieuwe schermen geen update.
+- `tablet` en `testlijst` blijven zoals ze waren.
 
 ## Meerdere schermen in één huishouden
 
@@ -120,6 +132,24 @@ hub/src/routes/            per soort beller: scherm, app, beheer, familielink, i
 
 Tests: `hub/test/huishoudens.mjs` (60 checks, huishoudens gescheiden), `hub/test/migratie.mjs` (34 checks,
 heen en terug, ook na een onderbreking), en de bestaande tests blijven groen.
+
+## Open vragen voor Jelte
+
+Deze vier stonden al in het plan van de sessie nuenzo.nl. Hieronder wat er nu gebouwd is; zeg welke anders moet.
+
+1. **Je telefoon hoort al bij oma en je koppelt een nieuw scherm.** Gebouwd: er komt een nieuw huishouden en de
+   telefoon gaat daarheen (de app bewaart één koppeling). Oma's huishouden houdt een oude, ongebruikte regel van die
+   telefoon, die je kunt ontkoppelen. Wisselen tussen huishoudens in de app (het advies uit het plan) vraagt een
+   app-update en is nog niet gebouwd.
+2. **Een tweede scherm voor dezelfde persoon** alleen via de eigenaar (`/api/beheer/scherm/koppelen`). Gebouwd zo;
+   de knop "Scherm toevoegen" in de app moet nog.
+3. **Storingsmails** alleen voor oma; nieuwe huishoudens krijgen pushmeldingen. Gebouwd zo.
+4. **Beheerpagina met wachtwoord** alleen voor oma; nieuwe huishoudens regelen alles in de app. Gebouwd zo.
+
+Eén verschil met dat plan: het plan liet oma's bestanden in `/data` staan. Deze bouw zet ze over naar
+`/data/households/1`, met kopie vooraf, een weg terug en een test. Reden: één vaste indeling voor elk
+huishouden, en de code is nu Engels (ook de opgeslagen velden). Als je liever niets verplaatst, kan
+huishouden 1 ook in `/data` blijven; zeg het dan.
 
 ## Uitrol
 
