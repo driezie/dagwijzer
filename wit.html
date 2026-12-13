@@ -576,7 +576,7 @@
   // All birthdays in the agenda from today on, one per person and day.
   // Reads the agenda items directly: walking 400 days one by one took 1.6 s on the frame.
   function verjaardagen(d, tot = VOORUIT) {
-    const vandaag = new Date(DW.logisch(d)); vandaag.setHours(0, 0, 0, 0);
+    const vandaag = new Date(d); vandaag.setHours(0, 0, 0, 0);  // calendar day, like the date on the left
     const lijst = [], gezien = new Set();
     for (const i of DW.AGENDA || []) {
       if (!i.datum || !JARIG.test(plat(i.titel))) continue;
@@ -694,7 +694,7 @@
     titel.textContent = weekVerschuiving === 0 ? 'Deze week' : weekVerschuiving === 1 ? 'Volgende week' : `Over ${weekVerschuiving} weken`;
     w.append(titel);
     for (let n = start; n < start + 7; n++) {
-      const dag = new Date(DW.logisch(d)); dag.setDate(dag.getDate() + n);
+      const dag = new Date(d); dag.setHours(12, 0, 0, 0); dag.setDate(dag.getDate() + n);
       const r = el('button', 'dagrij' + (n === 0 ? ' vandaag' : ''));
       r.addEventListener('click', () => toonDag(dag, n));
       const naam = el('p', 'dagnaam', DW.cap(n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DW.dagNaam(dag)) + ' ');

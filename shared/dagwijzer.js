@@ -323,8 +323,10 @@ const DW = (() => {
     if (x.getHours() < DAGDELEN.ochtend) x.setDate(x.getDate() - 1);
     return x;
   };
-  const dagNaam = (d) => DAGEN[logisch(d).getDay()];
-  const datum = (d) => { const x = logisch(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
+  // Day name and date switch at midnight (the calendar date). The day's schedule still runs on the logical day
+  // above, so at night the list keeps showing the evening that just passed and Sunday's moments start in the morning.
+  const dagNaam = (d) => DAGEN[new Date(d).getDay()];
+  const datum = (d) => { const x = new Date(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
   const volledigeDatum = (d) => `${dagNaam(d)} ${datum(d)}`;
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
