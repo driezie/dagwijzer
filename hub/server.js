@@ -440,6 +440,7 @@ async function stopKanalen() {
   google.kanalen = []; bewaarGoogle();
 }
 let kanalenBezig = false;
+const zonderPush = new Set();  // calendars Google cannot push for (holidays, birthdays): the minute check covers them
 async function houdKanalenBij() {
   if (kanalenBezig || !google || !google.refresh_token || !/^https:\/\//.test(CFG.publiekeUrl)) return;
   kanalenBezig = true;
@@ -451,7 +452,7 @@ async function houdKanalenBij() {
       if (ids.includes(k.agenda) && k.verloopt > nu + 24 * 3600e3) houden.push(k); else await stopKanaal(k);
     }
     for (const id of ids) {
-      if (houden.some((k) => k.agenda === id)) continue;
+      if (houden.some((k) => k.agenda === id) || zonderPush.has(id)) continue;
       try {
         const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events/watch`, {
           method: 'POST', headers: { Authorization: `Bearer ${await googleToegang()}`, 'Content-Type': 'application/json' },
@@ -462,7 +463,10 @@ async function houdKanalenBij() {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
         houden.push({ agenda: id, id: j.id, resourceId: j.resourceId, verloopt: Number(j.expiration) || nu + KANAAL_DUUR });
-      } catch (e) { log(`Directe agenda-meldingen niet gelukt voor ${id}: ${e.message}`); }
+      } catch (e) {
+        if (/not supported/i.test(e.message)) zonderPush.add(id);
+        else log(`Directe agenda-meldingen niet gelukt voor ${id}: ${e.message}`);
+      }
     }
     google.kanalen = houden; bewaarGoogle();
   } finally { kanalenBezig = false; }
