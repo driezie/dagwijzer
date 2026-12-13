@@ -556,6 +556,7 @@
     <div class="vak bijschrift" id="diaTekst"></div>
     <div class="weg" id="diaWeg" hidden role="dialog" aria-labelledby="diaWegTitel">
       <h2 id="diaWegTitel">Deze foto weghalen?</h2>
+      <p id="diaWegWanneer"></p>
       <p>Dan komt hij niet meer in de diavoorstelling.</p>
       <div class="rij"><button class="knop" id="diaHouden">Laten staan</button><button class="knop rood" id="diaWeghalen">Weghalen</button></div>
     </div>
@@ -1267,6 +1268,11 @@
   // Touch: back to the day overview. ?dia=10 in the URL starts it after 10 seconds (for testing).
   const DIA_NA_MS = (Number(new URLSearchParams(location.search).get('dia')) || 180) * 1000;
   const DIA_WISSEL_MS = 12000;
+  // After an hour of photos the frame goes back to Vandaag and stays there until someone touches it
+  // (?diamax=60 in the URL: after 60 seconds, for testing)
+  const DIA_MAX_MS = (Number(new URLSearchParams(location.search).get('diamax')) || 3600) * 1000;
+  let diaSinds = 0, diaGenoeg = false;
+  addEventListener('pointerdown', () => { diaGenoeg = false; }, { capture: true, passive: true });
   const FOTOCACHE = 'dagwijzer-fotos';
   let fotos = [];
   try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
@@ -1317,7 +1323,7 @@
   }
   function magDia() {
     const d = DW.nu();
-    return inst.fotos !== false && fotos.length > 0 && Date.now() - laatsteAanraking >= DIA_NA_MS
+    return inst.fotos !== false && fotos.length > 0 && !diaGenoeg && Date.now() - laatsteAanraking >= DIA_NA_MS
       && DW.dagdeel(d).key !== 'nacht' && !bericht && $('volbericht').hidden
       && ![...document.querySelectorAll('.vel')].some((v) => !v.hidden) && !DW.status(d).huidig;
   }
@@ -1359,7 +1365,7 @@
     if (diaAan && ronde === diaRonde && !lagen[diaLaag].classList.contains('zicht')) stopDia();  // nothing loads (no internet): back to the day
   }
   function startDia() {
-    diaAan = true;
+    diaAan = true; diaSinds = Date.now();
     const d = DW.nu(); diaTijd(d, DW.dagdeel(d));
     $('dia').classList.add('aan'); $('dia').setAttribute('aria-hidden', 'false');
     volgendeFoto();
@@ -1480,6 +1486,16 @@
   });
   // Hold a photo 2 seconds: ask whether it may go. While asking, the slideshow stands still on that photo.
   let diaHoud = null, diaGehouden = false, wegFoto = null, wegKlok = null;
+  // "Toegevoegd op 10 december, 3 dagen geleden" (counted in calendar days)
+  function toegevoegd(tijd) {
+    if (!tijd) return '';
+    const d = new Date(tijd), nu = new Date();
+    const dagen = Math.round((new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    const opties = { day: 'numeric', month: 'long' };
+    if (d.getFullYear() !== nu.getFullYear()) opties.year = 'numeric';
+    const datum = d.toLocaleDateString('nl-NL', opties);
+    return `Toegevoegd op ${datum}, ${dagen <= 0 ? 'vandaag' : dagen === 1 ? 'gisteren' : `${dagen} dagen geleden`}`;
+  }
   function sluitWeg() {
     clearTimeout(wegKlok); $('diaWeg').hidden = true; wegFoto = null;
     if (diaAan && !diaKlok) diaKlok = setInterval(volgendeFoto, DIA_WISSEL_MS);
@@ -1494,6 +1510,7 @@
       wegFoto = diaVorige;
       clearInterval(diaKlok); diaKlok = null;
       $('diaWeghalen').disabled = false; $('diaWeghalen').textContent = 'Weghalen';
+      $('diaWegWanneer').textContent = toegevoegd(wegFoto.tijd); $('diaWegWanneer').hidden = !wegFoto.tijd;
       $('diaWeg').hidden = false;
       wegKlok = setTimeout(sluitWeg, 30000);  // nobody answers: the photo stays
     }, 2000);
@@ -1523,6 +1540,10 @@
   });
   setInterval(() => {
     if (!diaAan && magDia()) startDia();
+    else if (diaAan && $('diaWeg').hidden && Date.now() - diaSinds >= DIA_MAX_MS) {
+      diaGenoeg = true; stopDia();
+      if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    }
     else if (diaAan && (bericht || !$('volbericht').hidden || (!diaHand && DW.dagdeel(DW.nu()).key === 'nacht'))) stopDia();  // a new message or the night goes first
   }, Math.min(10000, DIA_NA_MS / 2));
 

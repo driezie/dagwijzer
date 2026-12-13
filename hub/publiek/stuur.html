@@ -36,6 +36,7 @@
   .kaart { display: flex; flex-direction: column; gap: 8px; }
   .kaart img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #EFEAE0; display: block; }
   .kaart .bij { font-size: 14px; color: #5B5448; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+  .kaart .wanneer { margin-top: -4px; font-size: 13px; color: #5B5448; line-height: 1.35; text-wrap: pretty; }
   .kaart button { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 2px solid #D8D0C2; background: #fff; color: #7E240A; cursor: pointer; }
   .kaart button.zeker { background: #7E240A; border-color: #7E240A; color: #fff; }
   .kaart button:disabled { opacity: .5; cursor: default; }
@@ -82,8 +83,16 @@
         if (r.ok) img.src = URL.createObjectURL(await r.blob());
       } catch (e) { /* stays grey */ }
     }
+    // "Toegevoegd op 10 december, 3 dagen geleden" (counted in calendar days)
+    function toegevoegd(tijd) {
+      if (!tijd) return '';
+      const d = new Date(tijd), nu = new Date();
+      const dagen = Math.round((new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+      const datum = d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', ...(d.getFullYear() !== nu.getFullYear() ? { year: 'numeric' } : {}) });
+      return `Toegevoegd op ${datum}, ${dagen <= 0 ? 'vandaag' : dagen === 1 ? 'gisteren' : `${dagen} dagen geleden`}`;
+    }
     function telOp(n) {
-      $('opUitleg').textContent = n ? `${n === 1 ? 'Deze foto staat' : `Deze ${n} foto's staan`} nu in de diavoorstelling. Haal weg wat er niet meer op hoeft.` : "Er staan nog geen foto's op de fotolijst.";
+      $('opUitleg').textContent = n ? `${n === 1 ? 'Deze foto staat' : `Deze ${n} foto's staan`} nu in de diavoorstelling. Onder elke foto zie je wanneer hij erbij kwam. Haal weg wat er niet meer op hoeft.` : "Er staan nog geen foto's op de fotolijst.";
     }
     async function laadOp() {
       try {
@@ -100,6 +109,9 @@
       const img = document.createElement('img'); img.alt = f.tekst || 'Foto'; img.dataset.id = f.id;
       const bij = document.createElement('p'); bij.className = 'bij';
       bij.textContent = [f.tekst, f.van && `Van ${f.van}`].filter(Boolean).join(' · ');
+      const wanneer = document.createElement('p'); wanneer.className = 'wanneer';
+      const tekstWanneer = toegevoegd(f.tijd);
+      if (tekstWanneer) { const [datum, geleden] = tekstWanneer.replace('Toegevoegd op ', '').split(', '); wanneer.append(datum, document.createElement('br'), geleden.charAt(0).toUpperCase() + geleden.slice(1)); }
       const knop = document.createElement('button'); knop.type = 'button'; knop.textContent = 'Weghalen';
       let klok = null;
       knop.onclick = async () => {
@@ -116,7 +128,7 @@
           k.remove(); telOp($('raster').children.length);
         } catch (e) { knop.disabled = false; knop.classList.remove('zeker'); knop.textContent = 'Lukte niet, probeer opnieuw'; }
       };
-      k.append(img, ...(bij.textContent ? [bij] : []), knop);
+      k.append(img, ...(bij.textContent ? [bij] : []), ...(wanneer.textContent ? [wanneer] : []), knop);
       if (kijker) kijker.observe(img); else laadBeeld(img);
       return k;
     }
