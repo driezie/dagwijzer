@@ -30,27 +30,44 @@ export async function uitloggen() {
   }
 }
 
+/**
+ * 502, 503 and 504 without a message of the hub come from the proxy in front of it: the hub is restarting
+ * (an update takes about 15 seconds). Reading calls try again a few times before they give up.
+ */
+const HERSTART = [502, 503, 504];
+const OPNIEUW_NA = [2000, 4000, 8000];
+const herstartFout = (status: number) => new HubFout('De server start even opnieuw. Probeer het over een minuut nog eens.', status);
+const wacht = (ms: number) => new Promise((klaar) => setTimeout(klaar, ms));
+
 export async function hub<T = unknown>(pad: string, body?: unknown, opties: { methode?: string } = {}): Promise<T> {
   const s = getSessie();
   if (!s) throw new HubFout('Niet gekoppeld', 401);
-  let r: Response;
-  try {
-    r = await fetch(s.hub + pad, {
-      method: opties.methode ?? (body === undefined ? 'GET' : 'POST'),
-      headers: { Authorization: `Bearer ${s.sleutel}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: metLimiet(TIJDLIMIET),
-    });
-  } catch {
-    throw new HubFout('Geen verbinding met de server. Controleer je internet.');
+  const methode = opties.methode ?? (body === undefined ? 'GET' : 'POST');
+  for (let poging = 0; ; poging++) {
+    let r: Response;
+    try {
+      r = await fetch(s.hub + pad, {
+        method: methode,
+        headers: { Authorization: `Bearer ${s.sleutel}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: metLimiet(TIJDLIMIET),
+      });
+    } catch {
+      throw new HubFout('Geen verbinding met de server. Controleer je internet.');
+    }
+    if (r.status === 401) {
+      await wisSessie();
+      throw new HubFout('Deze telefoon is niet meer gekoppeld.', 401);
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j as T;
+    const melding = (j as { fout?: string }).fout;
+    if (melding) throw new HubFout(melding, r.status);
+    if (!HERSTART.includes(r.status)) throw new HubFout(`Er ging iets mis (${r.status})`, r.status);
+    // Only reading calls are tried again: a POST might have arrived after all.
+    if (methode !== 'GET' || poging >= OPNIEUW_NA.length) throw herstartFout(r.status);
+    await wacht(OPNIEUW_NA[poging]);
   }
-  if (r.status === 401) {
-    await wisSessie();
-    throw new HubFout('Deze telefoon is niet meer gekoppeld.', 401);
-  }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HubFout((j as { fout?: string }).fout || `Er ging iets mis (${r.status})`, r.status);
-  return j as T;
 }
 
 /** Public calls without a key (pairing). */
@@ -62,7 +79,8 @@ export async function hubOpenbaar<T = unknown>(basis: string, pad: string, body:
     throw new HubFout('Geen verbinding met de server. Controleer je internet en het adres.');
   }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HubFout((j as { fout?: string }).fout || `Er ging iets mis (${r.status})`, r.status);
+  const melding = (j as { fout?: string }).fout;
+  if (!r.ok) throw melding ? new HubFout(melding, r.status) : HERSTART.includes(r.status) ? herstartFout(r.status) : new HubFout(`Er ging iets mis (${r.status})`, r.status);
   return j as T;
 }
 
