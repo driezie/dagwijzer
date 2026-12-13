@@ -71,6 +71,40 @@ export function SkeletKaart() {
   );
 }
 
+/** Oma on Vandaag: round photo and two lines, in the place of the real ones. */
+export function SkeletHeld({ size }: { size: number }) {
+  return (
+    <Skelet style={st.held}>
+      <Blok breedte={size} hoogte={size} rond={size / 2} />
+      <View style={{ flex: 1, gap: Space.sm }}>
+        <Blok breedte="55%" hoogte={32} />
+        <Regel breedte="80%" klein />
+      </View>
+    </Skelet>
+  );
+}
+
+/** A grouped list as in the native settings screens: a section title and rows with a switch. */
+export function SkeletGroep({ rijen }: { rijen: number[] }) {
+  return (
+    <Skelet style={{ gap: Space.xl }}>
+      {rijen.map((n, g) => (
+        <View key={g} style={{ gap: Space.sm }}>
+          <View style={{ paddingHorizontal: Space.lg }}><Regel breedte="30%" klein /></View>
+          <View style={st.groep}>
+            {Array.from({ length: n }, (_, i) => (
+              <View key={i} style={[st.groepRij, i < n - 1 && st.lijn]}>
+                <View style={{ flex: 1 }}><Regel breedte={i % 2 ? '40%' : '55%'} /></View>
+                <Blok breedte={52} hoogte={32} rond={16} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </Skelet>
+  );
+}
+
 /** Square photo tiles. */
 export function SkeletRaster({ aantal = 6, vak }: { aantal?: number; vak: number }) {
   return (
@@ -86,4 +120,7 @@ const st = StyleSheet.create({
   kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   kaartRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   raster: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
+  groep: { backgroundColor: C.surface, borderRadius: Radius.lg, paddingHorizontal: Space.lg },
+  groepRij: { minHeight: Size.tap + Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.md },
 });

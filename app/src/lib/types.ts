@@ -13,6 +13,8 @@ export type Status = {
   laatsteBericht: { id: string; tijd: number; van: string; tekst: string; opties?: string[]; tot?: string | null; gelezen?: { tijd: number; door?: string } | null } | null;
   antwoord: { id: string; tekst: string; tijd: number } | null;
   log: { tijd: number; tekst: string }[];
+  /** Last colour theme chosen for the photo frame; missing on hubs from before this field. */
+  thema?: string | null;
 };
 
 export type Foto = { id: string; tekst: string; van: string; tijd: number };

@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Kaart, Keuze, Knop, Melding, Rij, Scherm, T, Veldgroep } from '@/components/ui';
+import { Keuze, Melding, Rij, Scherm, T, Veldgroep } from '@/components/ui';
+import { Button, Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C } from '@/constants/theme';
@@ -38,10 +39,10 @@ export default function RitmeScherm() {
     <Scherm titel="Dagritme" intro="Vaste momenten op de fotolijst, naast de agenda."
       vernieuw={() => void laadRitme()} bezig={bezig && !!r}>
       {fout && !r ? <Melding tekst={fout} fout /> : null}
-      {!r && bezig ? <Kaart titel="Momenten"><SkeletRijen aantal={4} /></Kaart> : null}
+      {!r && bezig ? <Card titel="Momenten"><SkeletRijen aantal={4} /></Card> : null}
       {r ? (
         <>
-          <Kaart titel="Momenten" rechts={r.standaard ? <T v="footnote" kleur={C.muted}>standaard</T> : null}>
+          <Card titel="Momenten" rechts={r.standaard ? <T v="footnote" kleur={C.muted}>standaard</T> : null}>
             <View>
               <Lijst>
               {r.ritme.length ? r.ritme.map((m, i) => (
@@ -54,19 +55,19 @@ export default function RitmeScherm() {
               )) : <Beweeg key="leeg"><T v="body" kleur={C.muted}>Nog geen vaste momenten.</T></Beweeg>}
               </Lijst>
             </View>
-            <Knop label="Moment toevoegen" onPress={() => router.push({ pathname: '/moment', params: { i: '-1' } })} />
-          </Kaart>
+            <Button label="Moment toevoegen" onPress={() => router.push({ pathname: '/moment', params: { i: '-1' } })} />
+          </Card>
 
-          <Kaart titel="Dag en nacht">
+          <Card titel="Dag en nacht">
             <Veldgroep label="De ochtend begint om">
               <Keuze label="De ochtend begint om" opties={OCHTEND} waarde={r.dagdelen.ochtend} kies={(u) => void dagdeel({ ochtend: u })} />
             </Veldgroep>
             <Veldgroep label="De nacht begint om">
               <Keuze label="De nacht begint om" opties={NACHT} waarde={r.dagdelen.nacht} kies={(u) => void dagdeel({ nacht: u })} />
             </Veldgroep>
-          </Kaart>
+          </Card>
 
-          {!r.standaard ? <Knop label="Terug naar het standaardritme" soort="zacht" onPress={terug} /> : null}
+          {!r.standaard ? <Button label="Terug naar het standaardritme" stijl="tinted" onPress={terug} /> : null}
         </>
       ) : null}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />

@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Kaart, Knop, Knoppen, Melding, Scherm, T } from '@/components/ui';
+import { Melding, Scherm, T } from '@/components/ui';
+import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletKaart } from '@/components/ui/skelet';
 import { C, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
@@ -30,22 +31,22 @@ export default function Hulp() {
   return (
     <Scherm titel="Hulp bij de fotolijst" kop={false} vernieuw={vernieuw}>
       {aan === null ? <SkeletKaart /> : (
-      <Kaart titel={aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
+      <Card titel={aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
         <T v="body" kleur={C.muted}>
           {aan ? 'Gaat er iets mis op het scherm, laad hem dan opnieuw.'
             : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Berichten en foto's komen aan zodra hij weer online is.`}
         </T>
         {aan ? (
           <Knoppen>
-            <Knop label="Meekijken" onPress={() => router.push('/live')} />
-            <Knop label="Opnieuw laden" soort="zacht" onPress={() => void lijst('herladen', 'De fotolijst laadt binnen een minuut opnieuw.')} />
+            <Button label="Meekijken" onPress={() => router.push('/live')} />
+            <Button label="Opnieuw laden" stijl="tinted" onPress={() => void lijst('herladen', 'De fotolijst laadt binnen een minuut opnieuw.')} />
           </Knoppen>
         ) : null}
-      </Kaart>
+      </Card>
       )}
 
       {aan === false ? (
-        <Kaart titel="Wat kun je doen?">
+        <Card titel="Wat kun je doen?">
           <View style={{ gap: Space.md }}>
             {STAPPEN.map((tekst, i) => (
               <View key={tekst} style={{ flexDirection: 'row', gap: Space.sm }}>
@@ -54,16 +55,16 @@ export default function Hulp() {
               </View>
             ))}
           </View>
-        </Kaart>
+        </Card>
       ) : null}
 
       {aan ? (
-        <Kaart titel="Nieuwe versie">
+        <Card titel="Nieuwe versie">
           <T v="body" kleur={C.muted}>De fotolijst werkt zichzelf bij. Niet wachten kan ook.</T>
           <Knoppen>
-            <Knop label="Nu bijwerken" soort="zacht" onPress={() => void lijst('update', 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.')} />
+            <Button label="Nu bijwerken" stijl="tinted" onPress={() => void lijst('update', 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.')} />
           </Knoppen>
-        </Kaart>
+        </Card>
       ) : null}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
     </Scherm>

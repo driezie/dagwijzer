@@ -3,6 +3,8 @@ import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
 import { Linking } from 'react-native';
 
 import { lijstModifiers } from '@/components/lijst-stijl';
+import { Scherm } from '@/components/ui';
+import { SkeletGroep } from '@/components/ui/skelet';
 import { C } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
@@ -44,6 +46,9 @@ export default function MeldingenScherm() {
       setMelding({ tekst: (e as Error).message, fout: true });
     } finally { setBezig(false); }
   }
+
+  // Until the hub has answered: a skeleton in the shape of the list, so nothing pops in afterwards.
+  if (!soorten && !melding) return <Scherm kop={false}><SkeletGroep rijen={[1, 4]} /></Scherm>;
 
   // Native Form (SwiftUI on iOS) with real toggles; the explanation sits in the section footers.
   return (

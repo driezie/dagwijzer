@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Melding, Scherm, T } from '@/components/ui';
 import { C, Radius, Space } from '@/constants/theme';
-import { opdracht } from '@/lib/api';
+import { opdracht, useHub } from '@/lib/api';
+import type { Status } from '@/lib/types';
 
 // The photo frame's own colours (wit.html, KLEUREN): light side and dark side of the screen.
 const KLEUREN = [
@@ -15,7 +16,10 @@ const KLEUREN = [
 ];
 
 export default function Thema() {
-  const [gekozen, setGekozen] = useState<string | null>(null);
+  // The hub remembers the last choice; until it answers, nothing is marked (no guessing).
+  const { data: s } = useHub<Status>('/api/beheer/status');
+  const [eigen, setEigen] = useState<string | null>(null);
+  const gekozen = eigen ?? s?.thema ?? null;
   const [bezig, setBezig] = useState<string | null>(null);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
 
@@ -23,7 +27,7 @@ export default function Thema() {
     setBezig(id); setMelding(null);
     try {
       await opdracht('thema', id);
-      setGekozen(id);
+      setEigen(id);
       setMelding({ tekst: `${naam} staat binnen een minuut op de fotolijst.` });
     } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
     finally { setBezig(null); }

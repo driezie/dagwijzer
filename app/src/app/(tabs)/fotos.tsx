@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Kaart, Knop, Knoppen, Melding, Scherm, T } from '@/components/ui';
+import { Melding, Scherm, T } from '@/components/ui';
+import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletRaster } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, MaxWidth, Radius, Space } from '@/constants/theme';
@@ -10,7 +12,7 @@ import { beeldBron, hub, useHub } from '@/lib/api';
 import { kiesFotos, stuurFoto } from '@/lib/foto';
 import { geleden } from '@/lib/format';
 import { getSessie } from '@/lib/session';
-import type { Foto, Fotos } from '@/lib/types';
+import type { Fotos } from '@/lib/types';
 
 // The slideshow on the photo frame: add from the camera roll or camera, remove, share the family link.
 export default function FotosScherm() {
@@ -42,16 +44,6 @@ export default function FotosScherm() {
     }
   }
 
-  function haalWeg(f: Foto) {
-    Alert.alert('Foto weghalen?', 'De foto verdwijnt uit de diavoorstelling op de fotolijst.', [
-      { text: 'Annuleren', style: 'cancel' },
-      { text: 'Weghalen', style: 'destructive', onPress: async () => {
-        try { await hub('/api/beheer/fotos/weg', { id: f.id }); void vernieuw(); }
-        catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-      } },
-    ]);
-  }
-
   async function deelLink() {
     const s = getSessie();
     if (!s || !data) return;
@@ -72,8 +64,8 @@ export default function FotosScherm() {
   return (
     <Scherm titel="Foto's" intro={data ? `${fotos.length} van de ${data.max} foto's op de fotolijst` : ' '} vernieuw={vernieuw} bezig={bezig && !!data}>
       <Knoppen>
-        <Knop label="Foto's kiezen" onPress={() => void voegToe('rol')} bezig={!!voortgang} />
-        <Knop label="Foto maken" soort="zacht" onPress={() => void voegToe('camera')} uit={!!voortgang} />
+        <Button label="Foto's kiezen" onPress={() => void voegToe('rol')} bezig={!!voortgang} />
+        <Button label="Foto maken" stijl="tinted" onPress={() => void voegToe('camera')} uit={!!voortgang} />
         {voortgang ? <T v="subhead" kleur={C.muted} accessibilityLiveRegion="polite">{voortgang}</T> : null}
       </Knoppen>
       <Melding tekst={melding?.tekst ?? (fout && !data ? fout : null)} fout={melding ? melding.fout : true} />
@@ -85,9 +77,9 @@ export default function FotosScherm() {
           <Lijst>
           {fotos.map((f) => (
             <Beweeg key={f.id}>
-            <Pressable onLongPress={() => haalWeg(f)} onPress={() => haalWeg(f)} accessibilityRole="button"
-              accessibilityLabel={`Foto${f.van ? ` van ${f.van}` : ''}, ${geleden(f.tijd)}${f.tekst ? `, ${f.tekst}` : ''}`}
-              accessibilityHint="Tik om de foto weg te halen">
+            <Pressable onPress={() => router.push({ pathname: '/foto', params: { id: f.id, van: f.van, tijd: String(f.tijd), tekst: f.tekst } })}
+              accessibilityRole="button" accessibilityLabel={`Foto${f.van ? ` van ${f.van}` : ''}, ${geleden(f.tijd)}${f.tekst ? `, ${f.tekst}` : ''}`}
+              accessibilityHint="Opent de foto" style={({ pressed }) => pressed && { opacity: 0.8 }}>
               <Image source={beeldBron(`/api/beheer/foto/${f.id}.jpg`)} style={{ width: vak, height: vak, borderRadius: Radius.sm, backgroundColor: C.soft }}
                 contentFit="cover" cachePolicy="disk" recyclingKey={f.id} transition={200} />
             </Pressable>
@@ -97,13 +89,13 @@ export default function FotosScherm() {
         </View>
       ) : null}
 
-      <Kaart titel="Familielink">
+      <Card titel="Familielink">
         <T v="body" kleur={C.muted}>Hiermee stuurt de familie foto&apos;s, zonder app.</T>
         <Knoppen>
-          <Knop label="Link delen" onPress={() => void deelLink()} uit={!data} />
-          <Knop label="Nieuwe link maken" soort="zacht" onPress={nieuweLink} uit={!data} />
+          <Button label="Link delen" onPress={() => void deelLink()} uit={!data} />
+          <Button label="Nieuwe link maken" stijl="tinted" onPress={nieuweLink} uit={!data} />
         </Knoppen>
-      </Kaart>
+      </Card>
     </Scherm>
   );
 }

@@ -1,13 +1,14 @@
-// Building blocks for every screen: calm, flat, high contrast, 44 px minimum hit targets, 4 px grid.
-import * as Haptics from 'expo-haptics';
+// Screens, text and form fields: calm, flat, high contrast, 44 px minimum hit targets, 4 px grid.
+// Cards, buttons and chips live in components/ui/kit.tsx (one set for the whole app).
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  type TextInputProps, type TextProps, type TextStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
+import { useWebTabRuimte } from '@/components/ui/web-tabs';
 import { binnenOmhoog, schuif, weg } from '@/components/ui/motion';
 import Animated from 'react-native-reanimated';
 import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
@@ -27,7 +28,8 @@ export function Scherm({ titel, intro, children, vernieuw, bezig = false, kop = 
   titel?: string; intro?: string; children: ReactNode; vernieuw?: () => void; bezig?: boolean; kop?: boolean; blad?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const boven = blad ? Space.xl : (kop ? insets.top : 0) + Space.lg;
+  const webTabs = useWebTabRuimte();
+  const boven = blad ? Space.xl : (kop ? insets.top : 0) + Space.lg + webTabs;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: C.background }}
@@ -56,56 +58,6 @@ export function Veldgroep({ label, uitleg, children }: { label: string; uitleg?:
       <T v="subhead" style={{ fontWeight: '600' }}>{label}</T>
       {children}
       {uitleg ? <T v="footnote" kleur={C.muted}>{uitleg}</T> : null}
-    </View>
-  );
-}
-
-export function Kaart({ children, style, titel, rechts }: { children: ReactNode; style?: StyleProp<ViewStyle>; titel?: string; rechts?: ReactNode }) {
-  return (
-    <View style={[s.kaart, style]}>
-      {titel ? (
-        <View style={s.kaartKop}>
-          <T v="headline" accessibilityRole="header" style={{ flexShrink: 1 }}>{titel}</T>
-          {rechts}
-        </View>
-      ) : null}
-      {children}
-    </View>
-  );
-}
-
-type KnopSoort = 'hoofd' | 'zacht' | 'gevaar';
-export function Knop({ label, onPress, soort = 'hoofd', bezig = false, uit = false, style, hint }: {
-  label: string; onPress: () => void; soort?: KnopSoort; bezig?: boolean; uit?: boolean; style?: StyleProp<ViewStyle>; hint?: string;
-}) {
-  const [bg, fg, rand] = { hoofd: [C.primary, C.onPrimary, C.primary], zacht: [C.primarySoft, C.primary, C.primarySoft], gevaar: [C.surface, C.badInk, C.separator] }[soort];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ disabled: uit || bezig, busy: bezig }}
-      disabled={uit || bezig}
-      onPress={() => { void Haptics.selectionAsync().catch(() => {}); onPress(); }}
-      style={({ pressed }) => [s.knop, { backgroundColor: bg, borderColor: rand, opacity: uit ? 0.4 : pressed ? 0.76 : 1 }, style]}
-    >
-      {bezig ? <ActivityIndicator color={fg} /> : <T v="headline" kleur={fg} style={{ textAlign: 'center' }}>{label}</T>}
-    </Pressable>
-  );
-}
-
-export function Knoppen({ children }: { children: ReactNode }) {
-  return <View style={s.knoppen}>{children}</View>;
-}
-
-export type PilSoort = 'ok' | 'mis' | 'let' | 'neutraal';
-export function Pil({ tekst, soort = 'neutraal' }: { tekst: string; soort?: PilSoort }) {
-  // Always an icon next to the word: the status never depends on colour alone.
-  const [bg, ink, icoon] = ({ ok: [C.okBg, 'okInk', 'check'], mis: [C.badBg, 'badInk', 'cross'], let: [C.warnBg, 'warnInk', 'pending'], neutraal: [C.soft, 'muted', 'info'] } as const)[soort];
-  return (
-    <View style={[s.pil, { backgroundColor: bg }]}>
-      <Icon name={icoon} size={14} kleur={ink} />
-      <T v="subhead" kleur={C[ink]} style={{ fontWeight: '600', flexShrink: 1 }}>{tekst}</T>
     </View>
   );
 }
@@ -179,11 +131,6 @@ export const s = StyleSheet.create({
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', gap: Space.xl },
   kop: { gap: Space.xs },
   veldgroep: { gap: Space.sm },
-  kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, gap: Space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
-  kaartKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm },
-  knop: { minHeight: Size.button, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: Space.lg, paddingVertical: Space.md, alignItems: 'center', justifyContent: 'center' },
-  knoppen: { gap: Space.sm },
-  pil: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, paddingHorizontal: Space.md, paddingVertical: Space.xs, borderRadius: Radius.pill, alignSelf: 'flex-start', maxWidth: '100%' },
   rij: { minHeight: Size.tap + Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm },
   rijLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
   veld: {

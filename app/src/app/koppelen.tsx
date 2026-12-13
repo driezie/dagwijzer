@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Knop, Melding, Scherm, T, Veld } from '@/components/ui';
+import { Melding, Scherm, T, Veld } from '@/components/ui';
 import { Icon } from '@/components/ui/icon';
 import { Button, IconTile } from '@/components/ui/kit';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -156,7 +156,7 @@ export default function Koppelen() {
           <View style={st.kader} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <View style={st.onder}>
             <T v="headline" kleur={C.surface} style={{ textAlign: 'center' }}>Richt de camera op de QR-code op het scherm</T>
-            <Knop label="Annuleren" soort="zacht" onPress={() => setScannen(false)} />
+            <Button label="Annuleren" stijl="tinted" onPress={() => setScannen(false)} />
             <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()} style={{ minHeight: 44, justifyContent: 'center' }}>
               <T v="footnote" kleur={C.surface} style={{ textAlign: 'center', textDecorationLine: 'underline' }}>Camera-instellingen</T>
             </Pressable>

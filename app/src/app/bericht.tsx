@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Keuze, Knop, Knoppen, Melding, Scherm, Veld, Veldgroep } from '@/components/ui';
+import { Keuze, Melding, Scherm, Veld, Veldgroep } from '@/components/ui';
+import { Button, Knoppen } from '@/components/ui/kit';
 import { opdracht } from '@/lib/api';
 import { getSessie } from '@/lib/session';
 
@@ -60,8 +61,8 @@ export default function Bericht() {
         </Veldgroep>
         <Melding tekst={fout} fout />
         <Knoppen>
-          <Knop label="Versturen" onPress={() => void stuur()} bezig={bezig} />
-          <Knop label="Annuleren" soort="zacht" onPress={() => router.back()} />
+          <Button label="Versturen" onPress={() => void stuur()} bezig={bezig} />
+          <Button label="Annuleren" stijl="tinted" onPress={() => router.back()} />
         </Knoppen>
       </Scherm>
     </KeyboardAvoidingView>

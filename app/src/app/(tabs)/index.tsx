@@ -7,12 +7,12 @@ import { Beweeg, Lijst } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Button, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
-import { SkeletKaart } from '@/components/ui/skelet';
+import { SkeletHeld, SkeletKaart } from '@/components/ui/skelet';
 import { HeaderButton, HeroScreen } from '@/components/ui/screen';
 import { C, Radius, Space } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { geleden, uur } from '@/lib/format';
-import { laadProfiel, useProfiel } from '@/lib/profiel';
+import { laadProfiel, useProfiel, useProfielGeladen } from '@/lib/profiel';
 import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
 import type { Fotos, Moment, Status } from '@/lib/types';
@@ -42,6 +42,7 @@ export default function Vandaag() {
   const { data: f, vernieuw: fotosVernieuw } = useHub<Fotos>('/api/beheer/fotos');
   const { ritme } = useRitme();
   const profiel = useProfiel();
+  const profielKlaar = useProfielGeladen();
   const nu = useNu();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
   useFocusEffect(useCallback(() => { if (!ritme) void laadRitme(); void laadProfiel(); }, [ritme]));
@@ -70,7 +71,7 @@ export default function Vandaag() {
         <HeaderButton icon="chat" label="Bericht sturen" onPress={() => router.push('/bericht')} />
         <HeaderButton icon="bell" label="Meldingen" onPress={() => router.push('/meldingen')} />
       </>}
-      overlay={
+      overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
           accessibilityLabel={`${profiel.naam}. ${groet(nu)}, ${vandaagTekst(nu)}`} accessibilityHint="Naam en foto aanpassen" style={st.held}>
           <Avatar profiel={profiel} size={88} ring />
@@ -79,7 +80,7 @@ export default function Vandaag() {
             <T v="subhead" kleur={C.muted}>{groet(nu)}, {vandaagTekst(nu)}</T>
           </View>
         </Pressable>
-      }>
+      )}>
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
       <Beweeg key={aan === null ? 'laden' : aan ? 'aan' : 'uit'}>

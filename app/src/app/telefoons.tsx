@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 
-import { Kaart, Knop, Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, Size, Space } from '@/constants/theme';
@@ -47,25 +48,27 @@ export default function Telefoons() {
   const min = Math.floor(over / 60000), sec = Math.floor((over % 60000) / 1000);
   return (
     <Scherm titel="Familie toevoegen" kop={false} vernieuw={vernieuw} bezig={bezig && !!data}>
-      <Kaart titel="Nog iemand toevoegen">
+      <Card titel="Nog iemand toevoegen">
         <T v="body" kleur={C.muted}>Stuur een code naar een familielid. Die typt hem in de app. De code werkt 10 minuten.</T>
         {code && !verlopen ? (
           <View style={{ alignItems: 'center', gap: Space.sm }} accessible accessibilityLabel={`Code ${code.code.split('').join(' ')}, nog ${min} minuten geldig`}>
             <T v="largeTitle" selectable style={{ fontSize: 40, lineHeight: 48, letterSpacing: 4, fontVariant: ['tabular-nums'] }}>{code.code}</T>
             <T v="subhead" kleur={C.muted}>Nog {min}:{String(sec).padStart(2, '0')} geldig</T>
-            <Knop label="Code versturen" soort="zacht" style={{ alignSelf: 'stretch' }}
-              onPress={() => void Share.share({ message: `Je code voor de Dagwijzer-app: ${code.code}. Open de app, kies Code typen en vul hem in. De code werkt 10 minuten.` })} />
+            <Knoppen>
+              <Button label="Code versturen" stijl="tinted"
+                onPress={() => void Share.share({ message: `Je code voor de Dagwijzer-app: ${code.code}. Open de app, kies Code typen en vul hem in. De code werkt 10 minuten.` })} />
+            </Knoppen>
           </View>
         ) : (
           <>
             <Veld label="Voor wie (mag leeg)" value={voor} onChangeText={setVoor} maxLength={40} placeholder="Bijvoorbeeld Pieter" />
             {verlopen ? <T v="subhead" kleur={C.muted}>De vorige code is verlopen.</T> : null}
-            <Knop label="Code maken" onPress={() => void maakCode()} />
+            <Button label="Code maken" onPress={() => void maakCode()} />
           </>
         )}
-      </Kaart>
+      </Card>
 
-      <Kaart titel="Wie gebruikt de app">
+      <Card titel="Wie gebruikt de app">
         {!data && bezig ? <SkeletRijen aantal={2} /> : null}
         {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog niemand.</T> : null}
         {data?.apparaten.length ? (
@@ -87,7 +90,7 @@ export default function Telefoons() {
         </Lijst>
         </View>
         ) : null}
-      </Kaart>
+      </Card>
       <Melding tekst={melding?.tekst ?? (!data ? fout : null)} fout={melding ? melding.fout : true} />
     </Scherm>
   );

@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Keuze, Knop, Knoppen, Melding, s, Scherm, T, Veld, Veldgroep } from '@/components/ui';
+import { Keuze, Melding, s, Scherm, T, Veld, Veldgroep } from '@/components/ui';
+import { Button, Knoppen } from '@/components/ui/kit';
 import { C } from '@/constants/theme';
 import { DAGEN } from '@/lib/format';
 import { bewaarMoment, getRitme, haalMomentWeg } from '@/lib/ritme';
@@ -91,9 +92,9 @@ export default function MomentScherm() {
 
         <Melding tekst={fout} fout />
         <Knoppen>
-          <Knop label="Opslaan" onPress={() => void bewaar()} bezig={bezig} />
-          {bestaand ? <Knop label="Moment weghalen" soort="gevaar" onPress={weg} /> : null}
-          <Knop label="Annuleren" soort="zacht" onPress={() => router.back()} />
+          <Button label="Opslaan" onPress={() => void bewaar()} bezig={bezig} />
+          {bestaand ? <Button label="Moment weghalen" stijl="danger" onPress={weg} /> : null}
+          <Button label="Annuleren" stijl="tinted" onPress={() => router.back()} />
         </Knoppen>
       </Scherm>
     </KeyboardAvoidingView>

@@ -1,4 +1,5 @@
-import { Kaart, Melding, Rij, Scherm, T } from '@/components/ui';
+import { Melding, Rij, Scherm, T } from '@/components/ui';
+import { Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { View } from 'react-native';
 
@@ -14,10 +15,10 @@ export default function Agenda() {
   return (
     <Scherm titel="Afspraken" kop={false} vernieuw={vernieuw} bezig={bezig && !!a}
       intro="Uit de agenda, zoals verjaardagen.">
-      {!a && bezig ? <Kaart><SkeletRijen aantal={5} /></Kaart> : null}
+      {!a && bezig ? <Card><SkeletRijen aantal={5} /></Card> : null}
       <Melding tekst={a?.fout ?? (!a ? fout : null)} fout />
       {a ? (
-        <Kaart>
+        <Card>
           {items.length ? (
             <View>
               {items.map((i, n) => (
@@ -26,7 +27,7 @@ export default function Agenda() {
               ))}
             </View>
           ) : <T v="body" kleur={C.muted}>Er staan nog geen afspraken in de agenda.</T>}
-        </Kaart>
+        </Card>
       ) : null}
     </Scherm>
   );

@@ -20,6 +20,7 @@ import { T } from '@/components/ui';
 import { C, MaxWidth, Size, Space } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
+import { useWebTabRuimte } from './web-tabs';
 
 const BAR_RIJ = Size.button;
 /** Room under the last card for the floating native tab bar. */
@@ -37,9 +38,11 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const webTabs = useWebTabRuimte();
   const { height: schermHoogte } = useWindowDimensions();
-  const bar = insets.top + Space.sm + BAR_RIJ + Space.sm;
-  const beeld = hoogte + insets.top;
+  const boven = insets.top + webTabs;
+  const bar = boven + Space.sm + BAR_RIJ + Space.sm;
+  const beeld = hoogte + boven;
   // White as soon as the light (faded) part of the photo reaches the bar.
   const drempel = Math.max(Space.sm, Math.round(beeld * 0.35) - bar);
   const [vol, setVol] = useState(false);
@@ -76,7 +79,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
       </ScrollView>
 
       <View style={[s.bar, { height: bar }, vol && s.barVol]} pointerEvents="box-none">
-        <View style={[s.barRij, { marginTop: insets.top + Space.sm }]} pointerEvents="box-none">
+        <View style={[s.barRij, { marginTop: boven + Space.sm }]} pointerEvents="box-none">
           <View style={s.vul} pointerEvents="none">
             <T v="title" kleur={vol ? C.ink : C.onPrimary} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
           </View>
