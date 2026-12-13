@@ -44,7 +44,13 @@ public class Brug {
     org.json.JSONObject vncConfig() { return config.optJSONObject("vnc"); }
 
     String hubUrl() { return config.optString("hubUrl", "").replaceAll("/$", ""); }
-    String token() { return config.optString("token", ""); }
+    /** The key for the hub: the one this screen got when it was set up from the app, otherwise the built-in one. */
+    String token() {
+        String eigen = app.prefs().getString("sleutel", "");
+        return eigen.isEmpty() ? config.optString("token", "") : eigen;
+    }
+    /** A new screen (config "aanmelden": true) that nobody set up from the app yet: it starts on welkom.html. */
+    boolean nogAanmelden() { return config.optBoolean("aanmelden", false) && token().isEmpty(); }
     /** Where updates come from: own address and key (the frame), otherwise the hub. */
     String updateUrl() { String u = config.optString("updateUrl", ""); return u.isEmpty() ? hubUrl() : u.replaceAll("/$", ""); }
     String updateToken() { String t = config.optString("updateToken", ""); return t.isEmpty() ? token() : t; }
@@ -56,6 +62,7 @@ public class Brug {
     @JavascriptInterface
     public void lampje(String json) { lampje.zet(json); }
     String startPagina() {
+        if (nogAanmelden()) return "welkom.html";
         String p = config.optString("start", "dagritme.html");
         return p.matches("[a-z-]+\\.html") ? p : "dagritme.html";
     }
@@ -69,6 +76,17 @@ public class Brug {
             app.prefs().edit().putInt("opstartAchter", a).putInt("opstartLogo", l).apply();
             app.opUi(() -> app.zetOpstartKleur(a, l));
         } catch (Exception ignored) { /* not a colour: keep the old one */ }
+    }
+
+    /**
+     * welkom.html: a phone set this screen up. Keep its own key and start again, so the page, updates and
+     * remote control all use it. Only for a screen without a built-in key, and only once.
+     */
+    @JavascriptInterface
+    public void bewaarSleutel(String sleutel) {
+        if (!nogAanmelden() || sleutel == null || !sleutel.matches("dws_[A-Za-z0-9_-]{20,100}")) return;
+        app.prefs().edit().putString("sleutel", sleutel).commit();
+        app.opUi(app::recreate);
     }
 
     /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */
@@ -91,7 +109,8 @@ public class Brug {
         JSONObject c = new JSONObject();
         try {
             c.put("hubUrl", config.optString("hubUrl", ""));
-            c.put("token", config.optString("token", ""));
+            c.put("token", token());
+            c.put("aanmelden", nogAanmelden());
             c.put("licht", config.optBoolean("licht", false));   // light mode for slow hardware
             c.put("lampje", Lampje.aanwezig());
             c.put("versie", config.optString("versie", "app") + " · web " + app.prefs().getString("wwwVersie", bundelVersie()));
@@ -274,7 +293,7 @@ public class Brug {
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
             c.setDoOutput(true);
-            c.setRequestProperty("Authorization", "Bearer " + config.optString("token"));
+            c.setRequestProperty("Authorization", "Bearer " + token());
             c.setRequestProperty("Content-Type", "application/json");
             try (OutputStream o = c.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
             Log.i(Hoofd.TAG, pad + " -> " + c.getResponseCode());

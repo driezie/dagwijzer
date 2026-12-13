@@ -74,7 +74,7 @@ export default function Telefoons() {
           {data.apparaten.map((a) => (
             <GroepRij key={a.id} icon="phone"
               titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
-              sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
+              sub={`${a.eigenaar ? 'Eigenaar, ' : ''}${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
               rechts={
                 <OptieMenu label={`Opties voor ${a.naam}`} groepen={[[{
                   titel: 'Weghalen', icon: 'trash', gevaar: true, onPress: () => void ontkoppel(a),

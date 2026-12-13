@@ -29,7 +29,9 @@ export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag:
   verstopt?: boolean };
 export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
 
-export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean };
+export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean;
+  /** Set up the screen: the owner. */
+  eigenaar?: boolean };
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
 export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };

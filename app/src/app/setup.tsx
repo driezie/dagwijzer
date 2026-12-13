@@ -12,19 +12,34 @@ import { zetPushAan } from '@/lib/push';
 import { getSessie, werkSessieBij } from '@/lib/session';
 
 // Short setup right after pairing: one question per page. Name, notifications, done.
-// Every page can be skipped; everything can be changed later under Meer.
-const STAPPEN = 3;
+// The owner of a new screen first says who the screen is for. Every page can be skipped; everything can be
+// changed later under Instellingen.
+type Stap = 'voorWie' | 'naam' | 'meldingen' | 'klaar';
 const binnen = FadeInRight.duration(320).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
 const weg = FadeOutLeft.duration(200).reduceMotion(ReduceMotion.System);
 
 export default function Setup() {
   const insets = useSafeAreaInsets();
-  const [stap, setStap] = useState(0);
+  // Read once: the session's nieuwScherm stays true until setup is done
+  const [nieuw] = useState(() => !!getSessie()?.nieuwScherm);
+  const stappen: Stap[] = nieuw ? ['voorWie', 'naam', 'meldingen', 'klaar'] : ['naam', 'meldingen', 'klaar'];
+  const [i, setI] = useState(0);
+  const stap = stappen[i];
+  const [voorWie, setVoorWie] = useState('');
   const [naam, setNaam] = useState('');
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
 
-  const verder = () => { setFout(null); setStap((s) => s + 1); };
+  const verder = () => { setFout(null); setI((n) => Math.min(n + 1, stappen.length - 1)); };
+
+  async function bewaarVoorWie() {
+    const n = voorWie.trim();
+    if (!n) return setFout('Vul een naam in, of tik op Overslaan.');
+    setBezig(true); setFout(null);
+    try { await hub('/api/beheer/profiel', { naam: n }); verder(); }
+    catch (e) { setFout((e as Error).message); }
+    finally { setBezig(false); }
+  }
 
   async function bewaarNaam() {
     const n = naam.trim();
@@ -49,36 +64,50 @@ export default function Setup() {
     }
   }
 
-  const klaar = () => void werkSessieBij({ ingesteld: true });
+  const klaar = () => void werkSessieBij({ ingesteld: true, nieuwScherm: false });
+  const wie = voorWie.trim() || 'oma';
+  const ikNaam = getSessie()?.naam;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[st.pagina, { paddingTop: insets.top + Space.lg, paddingBottom: insets.bottom + Space.xl }]}
         keyboardShouldPersistTaps="handled">
-        <View style={st.voortgang} accessibilityLabel={`Stap ${stap + 1} van ${STAPPEN}`}>
-          {Array.from({ length: STAPPEN }, (_, i) => (
-            <View key={i} style={[st.streep, { backgroundColor: i <= stap ? C.primary : C.border }]} />
+        <View style={st.voortgang} accessibilityLabel={`Stap ${i + 1} van ${stappen.length}`}>
+          {stappen.map((s, n) => (
+            <View key={s} style={[st.streep, { backgroundColor: n <= i ? C.primary : C.border }]} />
           ))}
         </View>
-        <T v="footnote" kleur={C.muted} style={{ marginTop: Space.sm }}>Stap {stap + 1} van {STAPPEN}</T>
+        <T v="footnote" kleur={C.muted} style={{ marginTop: Space.sm }}>Stap {i + 1} van {stappen.length}</T>
 
         <Animated.View key={stap} entering={binnen} exiting={weg} style={st.inhoud}>
-          {stap === 0 ? (
+          {stap === 'voorWie' ? (
             <>
-              <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met de fotolijst van oma. Nog twee korte vragen." />
+              <Kop icon="check" kleur="okInk" bg="okBg" titel="Het scherm is ingesteld"
+                tekst="Jij bent de eigenaar. Je kunt straks familie uitnodigen. Eerst een paar korte vragen." />
+              <Veld label="Voor wie is het scherm?" value={voorWie} onChangeText={setVoorWie} placeholder="Bijvoorbeeld Oma Truus" autoFocus
+                autoComplete="off" maxLength={40} returnKeyType="next" onSubmitEditing={() => void bewaarVoorWie()}
+                uitleg="Die naam staat op het scherm en in de app." style={{ fontSize: 20 }} />
+            </>
+          ) : stap === 'naam' ? (
+            <>
+              {nieuw ? null : (
+                <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met de fotolijst van oma. Nog twee korte vragen." />
+              )}
               <Veld label="Hoe heet je?" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoFocus
                 autoComplete="given-name" textContentType="givenName" maxLength={40} returnKeyType="next"
-                onSubmitEditing={() => void bewaarNaam()} uitleg="Zo ziet oma van wie een bericht komt." style={{ fontSize: 20 }} />
+                onSubmitEditing={() => void bewaarNaam()} uitleg={`Zo ziet ${wie} van wie een bericht komt.`} style={{ fontSize: 20 }} />
             </>
-          ) : stap === 1 ? (
-            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als de fotolijst niet bereikbaar is." />
+          ) : stap === 'meldingen' ? (
+            <Kop icon="bell" titel="Meldingen aanzetten?"
+              tekst={`Je krijgt een melding als ${wie} je bericht gelezen heeft of erop antwoordt, en als het scherm niet bereikbaar is.`} />
           ) : (
             <>
-              <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${getSessie()?.naam && getSessie()?.naam !== 'Telefoon' ? `, ${getSessie()?.naam}` : ''}`}
+              <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${ikNaam && ikNaam !== 'Telefoon' ? `, ${ikNaam}` : ''}`}
                 tekst="Dit kun je nu doen." />
               <View style={st.lijst}>
-                <Tip icon="chat" tekst="Stuur oma een bericht, met antwoordknoppen" />
-                <Tip icon="photo" tekst="Zet foto's op de fotolijst" />
+                {nieuw ? <Tip icon="phone" tekst="Nodig familie uit, onder Instellingen" /> : null}
+                <Tip icon="chat" tekst={`Stuur ${wie} een bericht, met antwoordknoppen`} />
+                <Tip icon="photo" tekst="Zet foto's op het scherm" />
                 <Tip icon="clock" tekst="Houd het dagritme en de agenda bij" laatste />
               </View>
             </>
@@ -87,12 +116,17 @@ export default function Setup() {
         </Animated.View>
 
         <View style={st.knoppen}>
-          {stap === 0 ? (
+          {stap === 'voorWie' ? (
+            <>
+              <Button label="Verder" onPress={() => void bewaarVoorWie()} bezig={bezig} />
+              <Overslaan onPress={verder} />
+            </>
+          ) : stap === 'naam' ? (
             <>
               <Button label="Verder" onPress={() => void bewaarNaam()} bezig={bezig} />
               <Overslaan onPress={verder} />
             </>
-          ) : stap === 1 ? (
+          ) : stap === 'meldingen' ? (
             <>
               <Button label="Meldingen aanzetten" icon="bell" onPress={() => void meldingenAan()} bezig={bezig} />
               <Overslaan label="Niet nu" onPress={verder} />

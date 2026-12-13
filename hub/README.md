@@ -47,6 +47,26 @@ Test van de app-API (start zelf een hub met testwaarden in een tijdelijke map, e
 node hub/test/app-api.mjs
 ```
 
+## Lokale hub in Docker (nieuwe schermen instellen)
+
+Een hub die alleen op deze pc draait, met eigen lege gegevens: oma's hub komt er niet aan te pas. Een scherm en een
+telefoon op dezelfde wifi bereiken hem op `http://<pc>:5280`.
+
+```powershell
+cd hub
+node maak-lokaal-env.mjs                                  # eenmalig: hub/.env.lokaal met eigen sleutels (niet in git)
+docker compose -f docker-compose.lokaal.yml up -d --build
+```
+
+De app ertegen, naast de gewone Expo-server (de app bewaart voor deze hub een eigen koppeling, de echte blijft staan):
+
+```powershell
+cd app
+$env:EXPO_PUBLIC_HUB_URL = "http://192.168.0.172:5280"; npx expo start --go --lan --port 8082
+```
+
+Het scherm zelf: `kiosk/config.nieuw.json`, zie kiosk/README.md. Test: `node hub/test/scherm-aanmelden.mjs`.
+
 ## Live stroom: `/stroom` (WebSocket)
 
 Eén WebSocket voor het scherm, de fotolijst en de app: `wss://dagwijzer.driezie.studio/stroom`.

@@ -107,6 +107,21 @@ python publiceer.py --config config.testlijst.json --app    # verhoog eerst vers
 Een Dagwijzer-testlijst werkt zich daarmee zelf bij. Thuisscherm (map `denver`) haalt hem daar ook op met de knop
 "Dagwijzer installeren" in Onderhoud.
 
+### Nieuw scherm (instellen met de app)
+
+Een scherm zonder ingebouwde sleutel. Bij de eerste start toont het `welkom.html`: eerst wifi, dan een code met QR.
+Wie die code in de Dagwijzer-app gebruikt, wordt eigenaar. De app bewaart dan de eigen sleutel van het scherm en start
+Dagwijzer opnieuw op. Voor nu tegen de lokale hub op deze pc (zie hub/README.md, "Lokale hub in Docker").
+
+```
+python bouw.py --config config.nieuw.json
+adb install -r uit-nieuw/dagwijzer-kiosk.apk
+adb shell dpm set-device-owner nl.dagwijzer.kiosk/.Beheerder
+```
+
+In een git-worktree staat de ondertekeningssleutel niet. Geef hem mee met de omgevingsvariabele `KIOSK_SLEUTEL`
+(pad naar `kiosk/sleutel/dagwijzer.keystore` in de gewone map), anders maakt bouw.py een nieuwe.
+
 ### Het lampje
 
 De lijst heeft één RGB-lampje (`/sys/class/leds/red|green|blue`): alle leds krijgen dezelfde kleur.

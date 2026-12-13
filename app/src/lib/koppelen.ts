@@ -7,7 +7,8 @@ import { Platform } from 'react-native';
 import { hubOpenbaar, HubFout } from './api';
 import { bewaarSessie } from './session';
 
-type KoppelAntwoord = { sleutel: string; apparaat: { id: string; naam: string } };
+/** `nieuwScherm`: the code was a new screen's, and this phone is now its owner. */
+type KoppelAntwoord = { sleutel: string; apparaat: { id: string; naam: string; eigenaar?: boolean }; nieuwScherm?: boolean };
 const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 
 /** The key travels with every request, so a release build only talks to a hub over https. */
@@ -19,7 +20,8 @@ export const normaliseerHub = (adres: string) => {
 };
 
 async function klaar(hub: string, j: KoppelAntwoord) {
-  await bewaarSessie({ hub, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam, ingesteld: false });
+  await bewaarSessie({ hub, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam, ingesteld: false,
+    eigenaar: !!j.apparaat.eigenaar, nieuwScherm: !!j.nieuwScherm });
 }
 
 export async function koppelMetCode(hub: string, code: string, naam: string) {

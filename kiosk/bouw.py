@@ -30,7 +30,8 @@ BAT = '.bat' if WINDOWS else ''
 IN_CI = bool(os.environ.get('CI'))
 WERK = os.path.join(HIER, 'werk')
 UIT = os.path.join(HIER, 'uit')
-SLEUTEL = os.path.join(HIER, 'sleutel', 'dagwijzer.keystore')
+# KIOSK_SLEUTEL: the signing key from elsewhere (e.g. a git worktree, which has no kiosk/sleutel of its own)
+SLEUTEL = os.environ.get('KIOSK_SLEUTEL') or os.path.join(HIER, 'sleutel', 'dagwijzer.keystore')
 MIN_SDK = '23'   # Android 6.0: Galaxy Tab (7.1) and the Denver Frameo frame (6.0.1)
 
 
@@ -42,7 +43,7 @@ def draai(*cmd, **kw):
 def web_bundelen(assets):
     """Kopieert Dagritme met alles wat het nodig heeft, zodat het offline werkt."""
     www = os.path.join(assets, 'www')
-    for rel in ['dagritme.html', 'wit.html', 'shared/dagwijzer.js', 'shared/qrcode.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
+    for rel in ['dagritme.html', 'wit.html', 'welkom.html', 'shared/dagwijzer.js', 'shared/qrcode.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
         doel = os.path.join(www, rel)
         os.makedirs(os.path.dirname(doel), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), doel)

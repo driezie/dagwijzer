@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dagwijzer · Welkom</title>
+<link rel="stylesheet" href="shared/fonts/figtree.css">
+<style>
+  /* First start of a new screen (kiosk config "aanmelden": true, no key yet). Same navy and logo as the app's
+     start window, so boot → app → this page look the same. Grid instead of flex gap, for older WebViews. */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  /* Spacing on a 4px grid at 1280x800 */
+  html { --s2: 1vmin; --s3: 1.5vmin; --s4: 2vmin; --s5: 3vmin; --s6: 4vmin; --s7: 6vmin; --s8: 8vmin;
+         --navy: #0E3550; --aqua: #B6F0F3; --wit: #FFFFFF; --grijs: #9CC0D2; background: var(--navy); }
+  body { font-family: 'Figtree', system-ui, sans-serif; font-weight: 500; color: var(--wit); background: var(--navy);
+         overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+  main { height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s8); padding: var(--s7) var(--s8); }
+  main.alleen { grid-template-columns: 1fr; }
+  .tekst { display: grid; row-gap: var(--s5); align-content: center; justify-items: start; max-width: 70vmin; }
+  .logo { width: 10vmin; height: 10vmin; color: var(--aqua); display: block; }
+  h1 { font-size: 7vmin; line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
+  .uitleg { font-size: 3.4vmin; line-height: 1.4; text-wrap: pretty; color: var(--wit); }
+  .stappen { display: grid; row-gap: var(--s3); margin-top: var(--s2); }
+  .stap { display: grid; grid-template-columns: 5vmin 1fr; column-gap: var(--s4); align-items: center; font-size: 3.2vmin; color: var(--grijs); }
+  .stap .bol { width: 5vmin; height: 5vmin; border-radius: 50%; border: 0.5vmin solid var(--grijs); display: grid; place-items: center; }
+  .stap .bol svg { width: 60%; height: 60%; display: none; }
+  .stap.nu { color: var(--wit); font-weight: 700; }
+  .stap.nu .bol { border-color: var(--aqua); }
+  .stap.klaar { color: var(--wit); }
+  .stap.klaar .bol { background: var(--aqua); border-color: var(--aqua); color: var(--navy); }
+  .stap.klaar .bol svg { display: block; }
+  .knop { min-height: 44px; height: 10vmin; padding: 0 var(--s7); border-radius: 5vmin; border: 0; background: var(--wit); color: var(--navy);
+          font: 600 3.4vmin 'Figtree', system-ui, sans-serif; }
+  .knop[hidden], .rechts[hidden] { display: none; }
+  .knop:active { opacity: 0.85; }
+  .rechts { display: grid; justify-items: center; row-gap: var(--s4); }
+  .qr { width: 56vmin; height: 56vmin; background: #FFFFFF; border-radius: 4vmin; padding: var(--s3); display: grid; place-items: center; transition: opacity 300ms ease; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr.uit { opacity: 0.12; }
+  .code { font-size: 8vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .geldig { font-size: 2.8vmin; color: var(--grijs); min-height: 1.4em; }
+  @media (prefers-reduced-motion: reduce) { .qr { transition: none; } }
+</style>
+</head>
+<body>
+<main id="main" class="alleen">
+  <section class="tekst">
+    <svg class="logo" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width="14"/>
+      <path d="M100 100L136 118" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <path d="M100 100V54" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="11" fill="currentColor"/></svg>
+    <div aria-live="polite" style="display: grid; row-gap: var(--s4);">
+      <h1 id="titel">Welkom bij Dagwijzer</h1>
+      <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
+    </div>
+    <div class="stappen">
+      <div class="stap nu" id="stapWifi"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Verbinden met wifi</span></div>
+      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen met de Dagwijzer-app</span></div>
+    </div>
+    <button class="knop" id="knopWifi" hidden>Wifi kiezen</button>
+    <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
+  </section>
+  <section class="rechts" id="rechts" hidden>
+    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de Dagwijzer-app"></div>
+    <p class="code" id="code">····-····</p>
+    <p class="geldig" id="geldig" aria-live="polite"></p>
+  </section>
+</main>
+<script src="shared/qrcode.js"></script><!-- QR Code Generator, Kazuhiko Arase, MIT -->
+<script>
+// A new screen signs itself up at the hub and shows a code with QR. The first phone that uses it in the app
+// sets the screen up and becomes the owner; then the kiosk app keeps the key and starts Dagwijzer.
+// Plain ES2017 (no ?. or ??), so it also runs in older Android WebViews.
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KIOSK = window.Kiosk || null;
+  var cfg = {};
+  try { cfg = KIOSK && KIOSK.config ? JSON.parse(KIOSK.config()) : {}; } catch (e) { cfg = {}; }
+  // Outside the kiosk app (a look in a browser) the hub comes from ?hub=
+  var HUB = String(cfg.hubUrl || new URLSearchParams(location.search).get('hub') || '').replace(/\/$/, '');
+  var OPSLAG = 'dagwijzer.aanmelding';  // the key while the screen is not set up yet, so a restart keeps the same screen
+  var sleutel = '';
+  try { sleutel = localStorage.getItem(OPSLAG) || ''; } catch (e) { /* no storage */ }
+  var peil = null, tel = null, volgende = null, verloopt = 0;
+
+  function tekst(titel, uitleg) { $('titel').textContent = titel; $('uitleg').textContent = uitleg; }
+  function stap(id, stand) { $(id).className = 'stap' + (stand ? ' ' + stand : ''); }
+  function rechts(aan) { $('rechts').hidden = !aan; $('main').className = aan ? '' : 'alleen'; }
+  function stop() { clearInterval(peil); clearInterval(tel); clearTimeout(volgende); peil = tel = volgende = null; }
+
+  function haal(pad, opties, ms) {
+    var ac = new AbortController();
+    var t = setTimeout(function () { ac.abort(); }, ms || 8000);
+    var o = Object.assign({ cache: 'no-store', signal: ac.signal }, opties || {});
+    o.headers = Object.assign({ 'Content-Type': 'application/json' }, sleutel ? { Authorization: 'Bearer ' + sleutel } : {}, o.headers || {});
+    return fetch(HUB + pad, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  function tekenQr(link) {
+    var q = qrcode(0, 'M'); q.addData(link); q.make();
+    var n = q.getModuleCount(), rand = 4, d = '';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + rand) + ' ' + (y + rand) + 'h1v1h-1z';
+    $('qr').innerHTML = '<svg viewBox="0 0 ' + (n + 2 * rand) + ' ' + (n + 2 * rand) + '" shape-rendering="crispEdges" aria-hidden="true"><path d="' + d + '" fill="#000"/></svg>';
+  }
+
+  // Step 1: internet and the hub. Tries again every 5 seconds until it works.
+  async function begin() {
+    stop();
+    if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de Dagwijzer-server is. Neem contact op met wie je het scherm gaf.'); return; }
+    var ok = false;
+    try {  // a simple request without headers, so no preflight is needed
+      var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
+      ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
+    } catch (e) { ok = false; }
+    if (!ok) {
+      rechts(false); stap('stapWifi', 'nu'); stap('stapApp', '');
+      if (navigator.onLine === false) tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de Dagwijzer-app op je telefoon.');
+      else tekst('Dagwijzer is niet bereikbaar', 'Het scherm heeft wifi, maar komt niet bij de Dagwijzer-server. Het probeert het vanzelf opnieuw.');
+      $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
+      volgende = setTimeout(begin, 5000);
+      return;
+    }
+    $('knopWifi').hidden = true;
+    stap('stapWifi', 'klaar'); stap('stapApp', 'nu');
+    // Step 2: our own key (once; kept until the screen is set up)
+    if (!sleutel) {
+      try {
+        var model = (navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '';
+        var r = await haal('/api/tablet/aanmelden', { method: 'POST', body: JSON.stringify({ model: model }) });
+        var j = await r.json();
+        if (!r.ok || !j.sleutel) throw new Error(j.fout || 'geen sleutel');
+        sleutel = j.sleutel;
+        try { localStorage.setItem(OPSLAG, sleutel); } catch (e) { /* kept in memory only */ }
+      } catch (e) {
+        tekst('Dat lukte nu niet', 'Het scherm kon zich niet aanmelden. Het probeert het zo opnieuw.');
+        volgende = setTimeout(begin, 10000);
+        return;
+      }
+    }
+    nieuweCode();
+  }
+
+  // Step 3: a code with QR, 30 minutes. Every 3 seconds we ask whether a phone used it.
+  async function nieuweCode() {
+    stop();
+    $('knopNieuw').hidden = true; $('qr').className = 'qr uit'; $('code').textContent = '····-····'; $('geldig').textContent = '';
+    var j;
+    try {
+      var r = await haal('/api/tablet/aanmelden/code', { method: 'POST', body: '{}' });
+      if (r.status === 401) {  // the hub forgot this screen (not set up within a day): start over
+        sleutel = ''; try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
+        return begin();
+      }
+      j = await r.json();
+      if (!r.ok) throw new Error(j.fout || 'geen code');
+    } catch (e) { return begin(); }
+    if (j.gekoppeld) return klaar(j.naam);
+    tekst('Stel dit scherm in met de app', 'Open de Dagwijzer-app op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
+    rechts(true);
+    $('code').textContent = j.code;
+    tekenQr(j.link); $('qr').className = 'qr';
+    verloopt = j.verloopt;
+    var aftellen = function () {
+      var over = Math.max(0, Math.round((verloopt - Date.now()) / 1000));
+      if (!over) {
+        stop(); $('qr').className = 'qr uit'; $('geldig').textContent = 'Deze code is verlopen.'; $('knopNieuw').hidden = false;
+        return;
+      }
+      $('geldig').textContent = 'Nog ' + Math.floor(over / 60) + ':' + String(over % 60).padStart(2, '0') + ' geldig';
+    };
+    aftellen(); tel = setInterval(aftellen, 1000);
+    peil = setInterval(async function () {
+      try {
+        var s = await (await haal('/api/tablet/aanmelden/status')).json();
+        if (s.gekoppeld) klaar(s.naam);
+      } catch (e) { /* again in 3 s */ }
+    }, 3000);
+  }
+
+  // Set up: the kiosk app keeps the key and starts Dagwijzer
+  function klaar(naam) {
+    stop(); rechts(false);
+    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar');
+    $('knopWifi').hidden = $('knopNieuw').hidden = true;
+    tekst(naam ? 'Ingesteld door ' + naam : 'Het scherm is ingesteld', 'Dagwijzer start nu.');
+    setTimeout(function () {
+      if (KIOSK && KIOSK.bewaarSleutel) {
+        KIOSK.bewaarSleutel(sleutel);
+        try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
+      }
+    }, 2500);
+  }
+
+  $('knopWifi').addEventListener('click', function () { if (KIOSK && KIOSK.instellingen) KIOSK.instellingen('wifi'); });
+  $('knopNieuw').addEventListener('click', function () { nieuweCode(); });
+  // Back from the wifi settings: look again straight away
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !peil) begin(); });
+  if (KIOSK && KIOSK.klaar) requestAnimationFrame(function () { KIOSK.klaar(); });
+  begin();
+})();
+</script>
+</body>
+</html>

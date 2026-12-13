@@ -61,6 +61,9 @@ try {
   const app = bij(kop.j.sleutel);
   const st1 = await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }));
   check('scherm ziet dat het is ingesteld, en door wie', st1.j.gekoppeld === true && st1.j.naam === 'Jelte', JSON.stringify(st1.j));
+  // Without a name (the app asks it after pairing) the screen shows no stand-in name like "Telefoon"
+  const zonder = (await json(await post('/api/tablet/aanmelden', {}))).j.sleutel;
+  const codeZ = (await json(await post('/api/tablet/aanmelden/code', {}, bij(zonder)))).j.code;
   check('code werkt maar één keer', (await post('/api/app/koppel', { code: code.j.code, naam: 'Ander', platform: 'android' })).status === 401);
   const hs = await json(await post('/api/tablet/hartslag', { versie: 'test', pagina: 'wit.html' }, bij(sleutel)));
   check('ingesteld scherm werkt als de fotolijst', hs.status === 200 && Array.isArray(hs.j.opdrachten), JSON.stringify(hs));
@@ -74,6 +77,9 @@ try {
   const kc = await json(await post('/api/beheer/koppelcode', { naam: 'Sanne' }, app));
   const fam = await json(await post('/api/app/koppel', { code: kc.j.code, naam: 'Sanne', platform: 'android' }));
   check('familie koppelt met een gewone code, zonder eigenaar te worden', fam.status === 200 && !fam.j.apparaat.eigenaar && !fam.j.nieuwScherm, JSON.stringify(fam.j));
+  const zKop = await json(await post('/api/beheer/scherm/koppelen', { code: codeZ }, app));
+  const stZ = (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(zonder) }))).j;
+  check('door de eigenaar toegevoegd: het scherm toont de naam van de eigenaar', zKop.status === 200 && stZ.naam === 'Jelte', JSON.stringify(stZ));
   const lijst = await json(await fetch(BASIS + '/api/beheer/apparaten', { headers: app }));
   check('lijst met telefoons toont de eigenaar', lijst.j.apparaten.filter((a) => a.eigenaar).map((a) => a.naam).join() === 'Jelte', JSON.stringify(lijst.j));
   const tweede = (await json(await post('/api/tablet/aanmelden', {}))).j.sleutel;

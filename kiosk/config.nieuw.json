@@ -1,0 +1,9 @@
+{
+  "versie": "1.10",
+  "versieCode": 100,
+  "hubUrl": "http://192.168.0.172:5280",
+  "token": "",
+  "aanmelden": true,
+  "licht": true,
+  "start": "wit.html"
+}

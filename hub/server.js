@@ -221,11 +221,12 @@ function schermVanCode(invoer) {
   }
   return null;
 }
+// naam: who set it up, shown on the screen; null when the phone gave none yet (the app asks it after pairing)
 function koppelScherm(scherm, naam) {
-  scherm.gekoppeld = Date.now(); scherm.door = naam;
+  scherm.gekoppeld = Date.now(); scherm.door = naam || null;
   schermCodes.delete(scherm.id);
   bewaar(); gewijzigd('opdrachten');
-  log(`Nieuw scherm ingesteld door ${naam}`);
+  log(`Nieuw scherm ingesteld${naam ? ` door ${naam}` : ''}`);
 }
 function appVanSleutel(sleutel) {
   sleutel = String(sleutel || '');
@@ -1071,7 +1072,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
-    if (p === '/gezond') return stuur(res, 200, { ok: true });
+    // Open to every page (a new screen checks here whether it reaches the hub); it says nothing else
+    if (p === '/gezond') { res.setHeader('Access-Control-Allow-Origin', '*'); return stuur(res, 200, { ok: true }); }
     // The QR code on the photo frame leads here (public, never indexed)
     if (p.startsWith('/k/') && req.method === 'GET') {
       const code = p.slice(3);
@@ -1404,7 +1406,7 @@ const server = http.createServer(async (req, res) => {
       const naam = tekstVeld(invoer.naam, 40) || (door.startsWith('google:') ? door.slice(7).split('@')[0] : 'Telefoon');
       if (scherm) {
         const nieuw = nieuwApparaat(naam, platform, door, true);
-        koppelScherm(scherm, naam);
+        koppelScherm(scherm, tekstVeld(invoer.naam, 40));
         return stuur(res, 200, { ...nieuw, nieuwScherm: true });
       }
       return stuur(res, 200, nieuwApparaat(naam, platform, door));

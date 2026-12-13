@@ -116,7 +116,7 @@ export default function Koppelen() {
         <Animated.View entering={stap(2)} style={st.stappen}>
           <View style={st.stapRij}>
             <IconTile icon="scherm" />
-            <T v="body" style={{ flex: 1 }}>Tik op het scherm bij oma op <T v="headline">Profiel</T> en dan op <T v="headline">Telefoon koppelen</T>.</T>
+            <T v="body" style={{ flex: 1 }}>Een nieuw scherm toont de QR-code vanzelf. Anders tik je op het scherm op <T v="headline">Profiel</T> en dan op <T v="headline">Telefoon koppelen</T>.</T>
           </View>
           <View style={st.lijn} />
           <View style={st.stapRij}>

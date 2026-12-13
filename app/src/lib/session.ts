@@ -5,13 +5,18 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
-export const STANDAARD_HUB = (process.env.EXPO_PUBLIC_HUB_URL || 'https://dagwijzer.driezie.studio').replace(/\/$/, '');
+const LIVE_HUB = 'https://dagwijzer.driezie.studio';
+export const STANDAARD_HUB = (process.env.EXPO_PUBLIC_HUB_URL || LIVE_HUB).replace(/\/$/, '');
 
-/** `ingesteld: false` right after pairing: the short setup (name, notifications) still has to run. Older sessions have none. */
-export type Session = { hub: string; sleutel: string; id: string; naam: string; ingesteld?: boolean };
+/**
+ * `ingesteld: false` right after pairing: the short setup (name, notifications) still has to run. Older sessions have none.
+ * `nieuwScherm`: this phone just set up a new screen (and is its owner), so the setup also asks who the screen is for.
+ */
+export type Session = { hub: string; sleutel: string; id: string; naam: string; ingesteld?: boolean; eigenaar?: boolean; nieuwScherm?: boolean };
 type State = { geladen: boolean; sessie: Session | null };
 
-const KEY = 'dagwijzer.sessie';
+// A build against another hub (the local test hub) keeps its own session, so the live pairing on the same phone stays
+const KEY = STANDAARD_HUB === LIVE_HUB ? 'dagwijzer.sessie' : `dagwijzer.sessie.${STANDAARD_HUB.replace(/[^A-Za-z0-9]/g, '_')}`;
 // Only on this phone and only when it is unlocked: the key never goes along in a backup or to a new phone.
 const OPTIES: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 let state: State = { geladen: false, sessie: null };

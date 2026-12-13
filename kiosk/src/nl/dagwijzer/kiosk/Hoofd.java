@@ -414,6 +414,13 @@ public class Hoofd extends Activity {
         super.onPause();
     }
 
+    /** Only after recreate() (a new screen was just set up): the timers of this instance stop, the new one starts its own. */
+    @Override
+    protected void onDestroy() {
+        hand.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
     // ── Way back from Android settings: the Frameo has no navigation bar, so during maintenance a
     // floating button sits over other apps. TYPE_TOAST needs no permission on Android 6 and takes touches.
     private TextView terugKnop;

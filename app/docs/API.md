@@ -50,6 +50,27 @@ Een ongeldige of ingetrokken sleutel geeft `401 { fout: 'niet ingelogd' }`; de a
 
 Log: `Telefoon gekoppeld: <naam> (<platform>)`.
 
+### Nieuw scherm instellen (de code staat op het scherm zelf)
+Een scherm zonder ingebouwde sleutel (kiosk-config `"aanmelden": true`) meldt zich zelf aan en toont een code met QR
+(`welkom.html`). Diezelfde `POST /api/app/koppel` werkt dan ook met die code:
+→ `200 { sleutel, apparaat: { id, naam, eigenaar: true }, nieuwScherm: true }`: deze telefoon heeft het scherm ingesteld
+en is de **eigenaar**. De app vraagt daarna ook voor wie het scherm is (`POST /api/beheer/profiel { naam }`).
+→ `403 { fout: 'Dit scherm kan alleen de eigenaar toevoegen, vanuit de app.' }` als er al een eigenaar is.
+
+Een tweede scherm voegt de eigenaar toe met `POST /api/beheer/scherm/koppelen { code }` (app-sleutel van de eigenaar;
+anderen krijgen 403, een foute code 404).
+
+Routes van het scherm zelf (CORS open, geen cookie):
+
+| Wat | Route |
+|---|---|
+| Aanmelden, eigen sleutel krijgen (max 10 per uur) | `POST /api/tablet/aanmelden` `{ model? }` → `{ sleutel: 'dws_...' }` |
+| Code met QR tonen, 30 minuten | `POST /api/tablet/aanmelden/code` (Bearer `dws_`) → `{ code, verloopt, link }` |
+| Al ingesteld? | `GET /api/tablet/aanmelden/status` (Bearer `dws_`) → `{ gekoppeld, naam? }` |
+
+Zodra het scherm is ingesteld, werkt zijn `dws_`-sleutel overal waar de sleutel van de fotolijst werkt. Een scherm dat
+binnen een dag niemand instelt, vergeet de hub. `apparaten` en `/api/app/ik` hebben een veld `eigenaar`.
+
 ## 3. Koppelen met Google
 
 Hergebruikt de bestaande Google-inlog (zelfde redirect-URI `/auth/google/terug`, geen nieuwe Google-client).
