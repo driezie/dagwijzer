@@ -14,6 +14,8 @@ export const ICONS = {
   live: { ios: 'play.rectangle', md: 'smart_display' },
   scherm: { ios: 'display', md: 'desktop_windows' },
   frame: { ios: 'photo.artframe', md: 'filter_frames' },
+  qr: { ios: 'qrcode.viewfinder', md: 'qr_code_scanner' },
+  keyboard: { ios: 'keyboard', md: 'keyboard' },
   bolt: { ios: 'bolt.fill', md: 'bolt' },
   check: { ios: 'checkmark.circle.fill', md: 'check_circle' },
   cross: { ios: 'xmark.circle.fill', md: 'cancel' },
