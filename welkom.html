@@ -7,7 +7,7 @@
 <title>Dagwijzer · Welkom</title>
 <link rel="stylesheet" href="shared/fonts/figtree.css">
 <style>
-  /* First start of a new screen (kiosk config "aanmelden": true, no key yet). Same navy and logo as the app's
+  /* First start of a new screen (kiosk config "aanmelden": true, no key yet). Same navy as the app's
      start window, so boot → app → this page look the same. Grid instead of flex gap, for older WebViews. */
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
@@ -16,10 +16,11 @@
          --navy: #0E3550; --aqua: #B6F0F3; --wit: #FFFFFF; --grijs: #9CC0D2; background: var(--navy); }
   body { font-family: 'Figtree', system-ui, sans-serif; font-weight: 500; color: var(--wit); background: var(--navy);
          overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
-  main { height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s8); padding: var(--s7) var(--s8); }
-  main.alleen { grid-template-columns: 1fr; }
+  /* Two columns that never change size, so nothing shifts when the code appears or goes */
+  main { height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s8); padding: var(--s7) var(--s8);
+         opacity: 0; transition: opacity 500ms ease-out; }
+  body.toon main { opacity: 1; }
   .tekst { display: grid; row-gap: var(--s5); align-content: center; justify-items: start; max-width: 70vmin; }
-  .logo { width: 10vmin; height: 10vmin; color: var(--aqua); display: block; }
   h1 { font-size: 7vmin; line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
   .uitleg { font-size: 3.4vmin; line-height: 1.4; text-wrap: pretty; color: var(--wit); }
   .stappen { display: grid; row-gap: var(--s3); margin-top: var(--s2); }
@@ -33,25 +34,28 @@
   .stap.klaar .bol svg { display: block; }
   .knop { min-height: 44px; height: 10vmin; padding: 0 var(--s7); border-radius: 5vmin; border: 0; background: var(--wit); color: var(--navy);
           font: 600 3.4vmin 'Figtree', system-ui, sans-serif; }
-  .knop[hidden], .rechts[hidden] { display: none; }
+  .knop[hidden] { display: none; }
   .knop:active { opacity: 0.85; }
-  .rechts { display: grid; justify-items: center; row-gap: var(--s4); }
-  .qr { width: 56vmin; height: 56vmin; background: #FFFFFF; border-radius: 4vmin; padding: var(--s3); display: grid; place-items: center; transition: opacity 300ms ease; }
+  /* The code fades in and rises a little once it is there; it fades out again when the screen is set up */
+  .rechts { display: grid; justify-items: center; row-gap: var(--s4); min-width: 44vmin;
+            opacity: 0; transform: translateY(2vmin); visibility: hidden;
+            transition: opacity 500ms ease-out, transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 600ms; }
+  .rechts.zicht { opacity: 1; transform: none; visibility: visible; transition: opacity 500ms ease-out, transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
+  .qr { width: 40vmin; height: 40vmin; background: #FFFFFF; border-radius: 3vmin; padding: var(--s3); display: grid; place-items: center; transition: opacity 300ms ease; }
   .qr svg { width: 100%; height: 100%; display: block; }
   .qr.uit { opacity: 0.12; }
-  .code { font-size: 8vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
-  .geldig { font-size: 2.8vmin; color: var(--grijs); min-height: 1.4em; }
-  @media (prefers-reduced-motion: reduce) { .qr { transition: none; } }
+  .code { font-size: 6vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .geldig { font-size: 2.6vmin; color: var(--grijs); min-height: 1.4em; }
+  /* A new title and text come in softly instead of jumping */
+  .erin { animation: erin 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes erin { from { opacity: 0; transform: translateY(1.5vmin); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { main, .rechts, .rechts.zicht, .qr { transition: none; } .erin { animation: none; } }
 </style>
 </head>
 <body>
-<main id="main" class="alleen">
+<main id="main">
   <section class="tekst">
-    <svg class="logo" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width="14"/>
-      <path d="M100 100L136 118" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
-      <path d="M100 100V54" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="11" fill="currentColor"/></svg>
-    <div aria-live="polite" style="display: grid; row-gap: var(--s4);">
+    <div id="kop" aria-live="polite" style="display: grid; row-gap: var(--s4);">
       <h1 id="titel">Welkom bij Dagwijzer</h1>
       <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
     </div>
@@ -62,7 +66,7 @@
     <button class="knop" id="knopWifi" hidden>Wifi kiezen</button>
     <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
   </section>
-  <section class="rechts" id="rechts" hidden>
+  <section class="rechts" id="rechts">
     <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de Dagwijzer-app"></div>
     <p class="code" id="code">····-····</p>
     <p class="geldig" id="geldig" aria-live="polite"></p>
@@ -86,9 +90,13 @@
   try { sleutel = localStorage.getItem(OPSLAG) || ''; } catch (e) { /* no storage */ }
   var peil = null, tel = null, volgende = null, verloopt = 0;
 
-  function tekst(titel, uitleg) { $('titel').textContent = titel; $('uitleg').textContent = uitleg; }
+  function tekst(titel, uitleg) {
+    if ($('titel').textContent === titel && $('uitleg').textContent === uitleg) return;
+    $('titel').textContent = titel; $('uitleg').textContent = uitleg;
+    var kop = $('kop'); kop.classList.remove('erin'); void kop.offsetWidth; kop.classList.add('erin');  // restart the soft entrance
+  }
   function stap(id, stand) { $(id).className = 'stap' + (stand ? ' ' + stand : ''); }
-  function rechts(aan) { $('rechts').hidden = !aan; $('main').className = aan ? '' : 'alleen'; }
+  function rechts(aan) { $('rechts').classList.toggle('zicht', aan); }
   function stop() { clearInterval(peil); clearInterval(tel); clearTimeout(volgende); peil = tel = volgende = null; }
 
   function haal(pad, opties, ms) {
@@ -174,7 +182,12 @@
     aftellen(); tel = setInterval(aftellen, 1000);
     peil = setInterval(async function () {
       try {
-        var s = await (await haal('/api/tablet/aanmelden/status')).json();
+        var r = await haal('/api/tablet/aanmelden/status');
+        if (r.status === 401) {  // the hub forgot this screen: sign up again
+          sleutel = ''; try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
+          return begin();
+        }
+        var s = await r.json();
         if (s.gekoppeld) klaar(s.naam);
       } catch (e) { /* again in 3 s */ }
     }, 3000);
@@ -198,7 +211,14 @@
   $('knopNieuw').addEventListener('click', function () { nieuweCode(); });
   // Back from the wifi settings: look again straight away
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !peil) begin(); });
-  if (KIOSK && KIOSK.klaar) requestAnimationFrame(function () { KIOSK.klaar(); });
+  // Fade in once the font is there, so the text does not change letter shape while it appears
+  var toon = function () {
+    document.body.classList.add('toon');
+    if (KIOSK && KIOSK.klaar) KIOSK.klaar();
+  };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { requestAnimationFrame(toon); });
+  else requestAnimationFrame(toon);
+  setTimeout(toon, 1500);  // never stay invisible
   begin();
 })();
 </script>

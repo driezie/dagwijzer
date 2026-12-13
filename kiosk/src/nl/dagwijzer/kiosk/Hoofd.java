@@ -298,6 +298,7 @@ public class Hoofd extends Activity {
         opScherm = true;
         verbergTerugKnop();
         verbergBalken();
+        if (wifiOpen) { wifiOpen = false; hand.removeCallbacks(wifiCheck); }
         if (dpm.isDeviceOwnerApp(getPackageName()) && !inOnderhoud()) {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
             if (am.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) {
@@ -409,7 +410,7 @@ public class Hoofd extends Activity {
     @Override
     protected void onPause() {
         opScherm = false;
-        if (inOnderhoud()) hand.postDelayed(this::toonTerugKnop, 600);  // settings open on top: offer a way back
+        if (inOnderhoud() || wifiOpen) hand.postDelayed(this::toonTerugKnop, 600);  // settings open on top: offer a way back
         if (web != null) web.onPause();
         super.onPause();
     }
@@ -426,7 +427,7 @@ public class Hoofd extends Activity {
     private TextView terugKnop;
 
     private void toonTerugKnop() {
-        if (opScherm || terugKnop != null || !inOnderhoud()) return;
+        if (opScherm || terugKnop != null || !(inOnderhoud() || wifiOpen)) return;
         try {
             float dp = getResources().getDisplayMetrics().density;
             TextView k = new TextView(getApplicationContext());
@@ -443,7 +444,7 @@ public class Hoofd extends Activity {
             bg.setCornerRadius(40 * dp);
             bg.setStroke((int) (2 * dp), 0xFFFFFFFF);
             k.setBackground(bg);
-            k.setOnClickListener(v -> terugNaarDagwijzer());
+            k.setOnClickListener(v -> { if (wifiOpen) terugUitWifi(); else terugNaarDagwijzer(); });
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.TYPE_TOAST,
@@ -463,6 +464,53 @@ public class Hoofd extends Activity {
         try { ((WindowManager) getApplicationContext().getSystemService(Context.WINDOW_SERVICE)).removeView(terugKnop); }
         catch (Exception ignored) { }
         terugKnop = null;
+    }
+
+    // ── Setup: choose wifi in Android's own list without leaving Dagwijzer ──
+    // On the Frameo the system kills the frame app as soon as it pauses for settings in a task of their
+    // own (log: "user request after error"). So during setup the wifi list opens inside Dagwijzer's own
+    // locked task, and Dagwijzer comes back by itself once the screen is on a (new) wifi network.
+    private boolean wifiOpen = false;
+    private String wifiBij = null;  // network the screen was on when the list opened
+
+    void wifiKiezen() {
+        wifiBij = wifiNetwerk();
+        wifiOpen = true;
+        try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }  // no NEW_TASK: stays in this task
+        catch (Exception e) { wifiOpen = false; Log.e(TAG, "Wifi-lijst openen mislukt", e); return; }
+        Log.i(TAG, "Wifi-lijst geopend (instellen)");
+        hand.postDelayed(wifiCheck, 2000);
+    }
+
+    /** Name of the wifi network the screen is connected to, null when none. */
+    private String wifiNetwerk() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo n = cm.getActiveNetworkInfo();
+            if (n == null || !n.isConnected() || n.getType() != android.net.ConnectivityManager.TYPE_WIFI) return null;
+            return String.valueOf(n.getExtraInfo());
+        } catch (Exception e) { return null; }
+    }
+
+    private final Runnable wifiCheck = new Runnable() {
+        @Override public void run() {
+            if (!wifiOpen) return;
+            String nu = wifiNetwerk();
+            if (nu != null && !nu.equals(wifiBij)) {
+                Log.i(TAG, "Wifi verbonden, terug naar Dagwijzer");
+                hand.postDelayed(() -> { if (wifiOpen) terugUitWifi(); }, 1500);  // let "Connected" show for a moment
+                return;
+            }
+            hand.postDelayed(this, 2000);
+        }
+    };
+
+    private void terugUitWifi() {
+        wifiOpen = false;
+        hand.removeCallbacks(wifiCheck);
+        verbergTerugKnop();
+        // singleTask + CLEAR_TOP: the wifi list above Dagwijzer in this task closes
+        startActivity(new Intent(this, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
 
     /** Back to the frame and lock it again right away (maintenance ends). */

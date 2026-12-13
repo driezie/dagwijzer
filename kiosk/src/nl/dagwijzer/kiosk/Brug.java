@@ -273,6 +273,8 @@ public class Brug {
     /** Instellingen openen (vergrendeling 10 minuten open), bv. toegankelijkheid om bediening op afstand aan te zetten. */
     @JavascriptInterface
     public void instellingen(final String welke) {
+        // Setup of a new screen: the wifi list opens inside Dagwijzer, nothing gets unlocked
+        if ("wifi".equals(welke) && nogAanmelden()) { app.opUi(app::wifiKiezen); return; }
         app.opUi(() -> {
             app.onderhoud(10);
             String actie = "toegankelijkheid".equals(welke) ? android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
