@@ -1,9 +1,13 @@
+import * as SecureStore from 'expo-secure-store';
+import { Appearance, Platform } from 'react-native';
+
 /**
  * nu en zo design tokens. The colours of the brand (brand/nuenzo/kleuren.md: navy #133248, light blue #A8CDD4,
- * sun yellow #F5C451, white) on an ice-blue page, like the screen at home (wit.html). Every text colour reaches
- * at least 4.5:1 on the surface it sits on; status is never told by colour alone (there is always a word next to it).
+ * sun yellow #F5C451, white) on an ice-blue page, like the screen at home (wit.html), and a dark version on a
+ * deep navy page. Every text colour reaches at least 4.5:1 on the surface it sits on, in both (dark: 5.8:1 or
+ * more); status is never told by colour alone (there is always a word next to it).
  */
-export const C = {
+const LICHT = {
   background: '#EEF5F7',
   /** The page colour fully transparent, for fades into the page. */
   backgroundNul: 'rgba(238,245,247,0)',
@@ -17,6 +21,18 @@ export const C = {
   /** Brand light blue and sun yellow: tile backgrounds with navy icons on them (7.8:1 and 8.2:1). */
   lichtblauw: '#A8CDD4',
   zongeel: '#F5C451',
+  /** Navy for icons on light blue and sun yellow, the same in light and dark. */
+  opTegel: '#133248',
+  /** The four big buttons on Vandaag: navy with white text, like the dark side of the screen at home. */
+  actie: '#133248',
+  onActie: '#FFFFFF',
+  /** Text on photos and on the hero at the top of Vandaag. */
+  opFoto: '#FFFFFF',
+  /** Hero at the top of Vandaag when there is no photo yet. */
+  heldVan: '#133248',
+  heldNaar: '#1E4C68',
+  /** Dimmed page behind a menu. */
+  achter: 'rgba(16,42,60,0.18)',
   okBg: '#DDF2E3',
   okInk: '#135A2B',
   badBg: '#FBE3DC',
@@ -34,7 +50,65 @@ export const C = {
   tegelRood: '#B83A2E',
   tegelPaars: '#6B4FA0',
   tegelGrijs: '#6E675C',
-} as const;
+};
+
+const DONKER: typeof LICHT = {
+  background: '#0B1A26',
+  backgroundNul: 'rgba(11,26,38,0)',
+  surface: '#133248',
+  soft: '#1C3D55',
+  border: '#2A4B63',
+  ink: '#EEF4F7',
+  muted: '#A6BDCA',
+  primary: '#A8CDD4',
+  onPrimary: '#0B1A26',
+  lichtblauw: '#A8CDD4',
+  zongeel: '#F5C451',
+  opTegel: '#133248',
+  actie: '#1E4A68',
+  onActie: '#FFFFFF',
+  opFoto: '#FFFFFF',
+  heldVan: '#0F2A3E',
+  heldNaar: '#1E4A68',
+  achter: 'rgba(0,0,0,0.5)',
+  okBg: '#16402A',
+  okInk: '#9BE3B4',
+  badBg: '#4D1C12',
+  badInk: '#FFB8A6',
+  warnBg: '#433400',
+  warnInk: '#FFDA75',
+  black: '#06121B',
+  separator: '#2A4B63',
+  primarySoft: '#1C3D55',
+  surfaceMuted: '#0F2535',
+  tegelBlauw: '#2F6A8F',
+  tegelGroen: '#2F7D4A',
+  tegelOranje: '#B85C00',
+  tegelRood: '#B83A2E',
+  tegelPaars: '#6B4FA0',
+  tegelGrijs: '#6E675C',
+};
+
+/** Light, dark, or follow the phone. Kept on the phone; read once at start (see lib/weergave.ts). */
+export type Weergave = 'auto' | 'licht' | 'donker';
+export const WEERGAVE_SLEUTEL = 'nuenzo.weergave';
+
+function leesWeergave(): Weergave {
+  try {
+    const v = Platform.OS === 'web' ? globalThis.localStorage?.getItem(WEERGAVE_SLEUTEL) : SecureStore.getItem(WEERGAVE_SLEUTEL);
+    return v === 'licht' || v === 'donker' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+/** The choice at the start of the app. The colours below are fixed for this run; a change restarts the app. */
+export const weergave = leesWeergave();
+// Native parts (keyboard, alerts, pickers) follow the choice too.
+if (weergave !== 'auto' && Platform.OS !== 'web') Appearance.setColorScheme(weergave === 'donker' ? 'dark' : 'light');
+export const donker = weergave === 'donker' || (weergave === 'auto' && Appearance.getColorScheme() === 'dark');
+
+export const C = donker ? DONKER : LICHT;
 export type Kleur = keyof typeof C;
 
 /** Type scale based on the iOS text styles; everything follows Dynamic Type. */

@@ -4,9 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { C, Radius } from '@/constants/theme';
+import { C, donker, Radius } from '@/constants/theme';
 import { laadSessie, useSessie } from '@/lib/session';
 import { startStroom } from '@/lib/stroom';
+import { useVolgTelefoon } from '@/lib/weergave';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 void laadSessie();
@@ -24,6 +25,7 @@ const blad = {
 
 export default function RootLayout() {
   const { geladen, sessie } = useSessie();
+  useVolgTelefoon();
   useEffect(() => { if (geladen) void SplashScreen.hideAsync().catch(() => {}); }, [geladen]);
   // Live stream from the hub while paired; a new key (pairing again) opens a new one.
   const sleutel = sessie?.sleutel;
@@ -33,7 +35,7 @@ export default function RootLayout() {
   const instellen = sessie?.ingesteld === false;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.background }}>
-      <StatusBar style="dark" />
+      <StatusBar style={donker ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.background } }}>
         <Stack.Protected guard={!gekoppeld}>
           <Stack.Screen name="koppelen" />
@@ -49,8 +51,11 @@ export default function RootLayout() {
           <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.black } }} />
           <Stack.Screen name="thema" options={detail} />
           <Stack.Screen name="agenda" options={detail} />
+          <Stack.Screen name="google" options={detail} />
+          <Stack.Screen name="weergave" options={detail} />
           <Stack.Screen name="ritme" options={detail} />
           <Stack.Screen name="logboek" options={detail} />
+          <Stack.Screen name="gebeurtenis" options={detail} />
           <Stack.Screen name="onderhoud" options={detail} />
           <Stack.Screen name="telefoons" options={detail} />
           <Stack.Screen name="meldingen" options={detail} />

@@ -120,11 +120,11 @@ export function RijMeer({ onPress, label }: { onPress: () => void; label: string
 }
 
 const st = StyleSheet.create({
-  achter: { backgroundColor: 'rgba(30,27,22,0.18)' },
+  achter: { backgroundColor: C.achter },
   paneel: {
     position: 'absolute', backgroundColor: C.surface, borderRadius: 28, padding: Space.sm,
     borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator,
-    shadowColor: '#1E1B16', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 12,
+    shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 12,
   },
   lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginVertical: Space.xs, marginHorizontal: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.lg, paddingHorizontal: Space.lg, paddingVertical: Space.sm, borderRadius: Radius.xl },

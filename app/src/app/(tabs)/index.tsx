@@ -70,7 +70,7 @@ export default function Vandaag() {
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
       rechts={
-        <RondeKnop icon="bell" label="Meldingen" speel="wiebel" onPress={() => router.push('/meldingen')} />
+        <RondeKnop icon="bell" label="Logboek, wat er gebeurd is" speel="wiebel" onPress={() => router.push('/logboek')} />
       }
       overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
@@ -116,7 +116,7 @@ export default function Vandaag() {
         <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Routines" onPress={() => router.push('/ritme')} />}>
           <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent de routines">
             <View style={st.rij}>
-              <IconTile icon="clock" bg="zongeel" />
+              <IconTile icon="clock" kleur="opTegel" bg="zongeel" />
               <View style={st.tekst}>
                 <T v="headline">{volgende.titel}</T>
                 <T v="subhead" kleur={C.muted}>Om {volgende.tijd}{volgende.hint ? `, ${volgende.hint}` : ''}</T>
@@ -143,8 +143,8 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
   return (
     <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
       style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} bg="lichtblauw" /></Animated.View>
-      <T v="headline" kleur={C.onPrimary}>{titel}</T>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} kleur="opTegel" bg="lichtblauw" /></Animated.View>
+      <T v="headline" kleur={C.onActie}>{titel}</T>
     </Pressable>
   );
 }
@@ -152,7 +152,7 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
 const st = StyleSheet.create({
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
-    backgroundColor: C.primary, justifyContent: 'space-between' },
+    backgroundColor: C.actie, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },

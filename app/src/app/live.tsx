@@ -129,5 +129,5 @@ const st = StyleSheet.create({
   sluit: { minHeight: Size.tap, minWidth: Size.tap, justifyContent: 'center', alignItems: 'flex-end' },
   vak: { flex: 1, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: '#000000', justifyContent: 'center' },
   knoppen: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  knop: { flexGrow: 1, flexBasis: '45%', minHeight: Size.tap, borderRadius: Radius.md, backgroundColor: '#3A352D', alignItems: 'center', justifyContent: 'center' },
+  knop: { flexGrow: 1, flexBasis: '45%', minHeight: Size.tap, borderRadius: Radius.md, backgroundColor: '#1E4A68', alignItems: 'center', justifyContent: 'center' },
 });

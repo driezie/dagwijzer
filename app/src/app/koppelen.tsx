@@ -155,10 +155,10 @@ export default function Koppelen() {
             }} />
           <View style={st.kader} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <View style={st.onder}>
-            <T v="headline" kleur={C.surface} style={{ textAlign: 'center' }}>Richt de camera op de QR-code op het scherm</T>
+            <T v="headline" kleur={C.opFoto} style={{ textAlign: 'center' }}>Richt de camera op de QR-code op het scherm</T>
             <Button label="Annuleren" stijl="tinted" onPress={() => setScannen(false)} />
             <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <T v="footnote" kleur={C.surface} style={{ textAlign: 'center', textDecorationLine: 'underline' }}>Camera-instellingen</T>
+              <T v="footnote" kleur={C.opFoto} style={{ textAlign: 'center', textDecorationLine: 'underline' }}>Camera-instellingen</T>
             </Pressable>
           </View>
         </View>

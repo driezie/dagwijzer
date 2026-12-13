@@ -80,7 +80,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
         {foto ? (
           <Image source={foto} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="center" transition={200} cachePolicy="memory-disk" accessible={false} />
         ) : (
-          <LinearGradient colors={[C.primary, '#1E4C68']} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[C.heldVan, C.heldNaar]} style={StyleSheet.absoluteFill} />
         )}
       </Animated.View>
       {/* Dark under the bar for the white title; stays put while the photo moves */}
@@ -91,7 +91,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
         style={s.vul}
         onScroll={opScroll}
         scrollEventThrottle={16}
-        refreshControl={vernieuw ? <RefreshControl refreshing={bezig} onRefresh={vernieuw} tintColor={C.onPrimary} progressViewOffset={bar} /> : undefined}
+        refreshControl={vernieuw ? <RefreshControl refreshing={bezig} onRefresh={vernieuw} tintColor={C.opFoto} progressViewOffset={bar} /> : undefined}
         contentContainerStyle={{ flexGrow: 1, minHeight: schermHoogte + beeld - bar }}>
         {/* A clear window onto the photo, fading into the page at the bottom, with the overlay in the fade */}
         <View style={{ height: beeld }}>
@@ -114,7 +114,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
           {/* White title over the photo and dark title on white, crossfading with the bar */}
           <View style={s.vul} pointerEvents="none">
             <Animated.View style={lichtStijl} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              <T v="title" kleur={C.onPrimary} numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
+              <T v="title" kleur={C.opFoto} numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
             </Animated.View>
             <Animated.View style={[s.titelDonker, witStijl]}>
               <T v="title" accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
@@ -130,7 +130,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
 const s = StyleSheet.create({
   vul: { flex: 1 },
   pagina: { paddingHorizontal: Space.lg, gap: Space.xl, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
-  foto: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.primary },
+  foto: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.heldVan },
   vlak: { flexGrow: 1, backgroundColor: C.background },
   boven: { position: 'absolute', top: 0, left: 0, right: 0 },
   onder: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%' },

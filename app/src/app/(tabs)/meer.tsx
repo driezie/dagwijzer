@@ -7,6 +7,7 @@ import { Melding } from '@/components/ui';
 import { Avatar } from '@/components/ui/avatar';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
+import { donker, weergave } from '@/constants/theme';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
 import { hub, uitloggen } from '@/lib/api';
 import { useSessie } from '@/lib/session';
@@ -70,10 +71,12 @@ export default function Instellingen() {
         <GroepRij titel="Thema" sub="Voor het scherm van de fotolijst, niet de app" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
         <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
         <GroepRij titel="Afspraken" sub="Of de agenda goed binnenkomt" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
+        <GroepRij titel="Google Agenda" sub="Een Google-account koppelen" icon="link" speel="sprong" onPress={() => router.push('/google')} />
       </Groep>
       <Groep titel="Jij">
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />
         <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
+        <GroepRij titel="Weergave" icon={donker ? 'moon' : 'sun'} waarde={{ auto: 'Automatisch', licht: 'Licht', donker: 'Donker' }[weergave]} speel="draai" onPress={() => router.push('/weergave')} />
       </Groep>
       <Groep titel="Over nu en zo" voet="De app nu en zo is gemaakt door Driezie Studio uit Ede.">
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />
