@@ -1228,6 +1228,7 @@ const server = http.createServer(async (req, res) => {
         agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
         email: !!(CFG.resendKey && CFG.meldingAan),
         profiel: { naam: profielNu().naam, versie: profielNu().versie },
+        thema: staat.thema || null,
         laatsteBericht: staat.laatsteBericht || null,
         antwoord: staat.antwoord || null,
         log: staat.log.slice(0, 30),
@@ -1271,6 +1272,8 @@ const server = http.createServer(async (req, res) => {
       if (type === 'bericht' || type === 'bericht-weg' || type === 'thema') staat.lijstOpdrachten.push({ type, waarde: waarde ?? null, tijd });
       if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
       if (type === 'bericht-weg') staat.laatsteBericht = null;
+      // Remember the chosen colour theme, so the app can show which one is on the photo frame
+      if (type === 'thema' && typeof waarde === 'string') staat.thema = waarde.slice(0, 30);
       gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []), ...(type === 'thema' ? ['thema'] : []));
       const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
       log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
