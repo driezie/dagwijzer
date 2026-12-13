@@ -134,6 +134,12 @@ public class Brug {
         app.opUi(() -> app.zetHelderheid(procent));
     }
 
+    /** Plays tones made in the page ([{w:'sine'|'triangle', f, t, h, l}]) through Android. */
+    @JavascriptInterface
+    public void speelTonen(final String json) {
+        new Thread(() -> Geluid.speel(app, json), "geluid").start();
+    }
+
     @JavascriptInterface
     public void volume(final int procent) { app.opUi(() -> app.zetVolume(procent)); }
 

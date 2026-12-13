@@ -845,7 +845,9 @@ const DW = (() => {
   // Shared by the tablet (dagritme.html) and the photo frame (wit.html).
   let geluidCtx = null, laatsteGeluid = 0;
   // One tone: wave form, frequency, start time, loudness, how long it rings
+  let tonen = null;  // when set, tones are collected for the kiosk app instead of played here
   function toon(type, f, t, hard, lengte) {
+    if (tonen) { tonen.push({ w: type, f, t, h: hard, l: lengte }); return; }
     const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
     o.type = type; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t);
@@ -871,12 +873,17 @@ const DW = (() => {
   function geluid(soort, naam) {
     if (!naam && (dagdeel(nu()).key === 'nacht' || Date.now() - laatsteGeluid < 8000)) return false;
     laatsteGeluid = Date.now();
+    const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
+    // In the kiosk app Android plays the tones itself: Web Audio stays silent on the Frameo
+    if (KIOSK && KIOSK.speelTonen) {
+      try { tonen = []; speel(0, soort === 'bericht'); KIOSK.speelTonen(JSON.stringify(tonen)); return true; }
+      catch (e) { console.error('Geluid mislukt: ' + e); } finally { tonen = null; }
+    }
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       if (!geluidCtx) geluidCtx = new AC();
       if (geluidCtx.state === 'suspended') geluidCtx.resume();
-      const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
       speel(geluidCtx.currentTime + 0.05, soort === 'bericht');
       return true;
     } catch (e) { return false; /* no sound possible */ }
