@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 
-import { Melding, Rij, T, Veld } from '@/components/ui';
+import { Melding, T, Veld } from '@/components/ui';
+import { Groep, GroepRij } from '@/components/ui/groep';
 import { OptieMenu, RijMeer } from '@/components/ui/menu';
 import { Pagina } from '@/components/ui/pagina';
 import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
-import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
@@ -67,31 +67,25 @@ export default function Telefoons() {
         )}
       </Card>
 
-      <Card titel="Wie gebruikt de app">
-        {!data && bezig ? <SkeletRijen aantal={2} /> : null}
-        {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog niemand.</T> : null}
-        {data?.apparaten.length ? (
-        <View>
-        <Lijst>
-        {data?.apparaten.map((a, i) => (
-          <Beweeg key={a.id}>
-          <Rij laatste={i === data.apparaten.length - 1}
-            titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
-            sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
-            rechts={
-              <OptieMenu label={`Opties voor ${a.naam}`} groepen={[[{
-                titel: 'Weghalen', icon: 'trash', gevaar: true, onPress: () => void ontkoppel(a),
-                sub: a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer.',
-              }]]}>
-                {(open) => <RijMeer label={`Opties voor ${a.naam}`} onPress={open} />}
-              </OptieMenu>
-            } />
-          </Beweeg>
-        ))}
-        </Lijst>
-        </View>
-        ) : null}
-      </Card>
+      {!data && bezig ? <Card titel="Wie gebruikt de app"><SkeletRijen aantal={2} /></Card> : null}
+      {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog niemand gebruikt de app.</T> : null}
+      {data?.apparaten.length ? (
+        <Groep titel="Wie gebruikt de app">
+          {data.apparaten.map((a) => (
+            <GroepRij key={a.id} icon="phone"
+              titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
+              sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
+              rechts={
+                <OptieMenu label={`Opties voor ${a.naam}`} groepen={[[{
+                  titel: 'Weghalen', icon: 'trash', gevaar: true, onPress: () => void ontkoppel(a),
+                  sub: a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer.',
+                }]]}>
+                  {(open) => <RijMeer label={`Opties voor ${a.naam}`} onPress={open} />}
+                </OptieMenu>
+              } />
+          ))}
+        </Groep>
+      ) : null}
       <Melding tekst={melding?.tekst ?? (!data ? fout : null)} fout={melding ? melding.fout : true} />
     </Pagina>
   );

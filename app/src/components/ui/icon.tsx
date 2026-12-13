@@ -49,6 +49,8 @@ export const ICONS = {
   close: { ios: 'xmark', md: 'close' },
   more: { ios: 'ellipsis', md: 'more_horiz' },
   camera2: { ios: 'camera', md: 'photo_camera' },
+  download: { ios: 'arrow.down.circle', md: 'download' },
+  wifi: { ios: 'wifi', md: 'wifi' },
 } satisfies Record<string, { ios: SFSymbol; md: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;

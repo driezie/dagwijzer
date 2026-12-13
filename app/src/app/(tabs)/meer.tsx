@@ -3,13 +3,15 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert } from 'react-native';
 
+import { Avatar } from '@/components/ui/avatar';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
 import { uitloggen } from '@/lib/api';
 import { useSessie } from '@/lib/session';
 
-// Instellingen: oma, the photo frame, you, about, and logging out. Grouped rows with coloured icon tiles.
+// Instellingen: oma's card on top, then the photo frame, you, about, and logging out. Grouped rows with
+// plain line icons, like the settings of the Claude app.
 export default function Instellingen() {
   const { sessie } = useSessie();
   const profiel = useProfiel();
@@ -24,23 +26,23 @@ export default function Instellingen() {
 
   return (
     <Pagina titel="Instellingen" vernieuw={() => void laadProfiel(true)}>
-      <Groep titel="Oma">
-        <GroepRij titel={profiel.naam} sub="Naam en foto aanpassen" icon="person" tegel="tegelBlauw" speel="sprong" onPress={() => router.push('/profiel')} />
+      <Groep>
+        <GroepRij titel={profiel.naam} sub="Naam en foto aanpassen" beeld={<Avatar profiel={profiel} size={52} />} speel="sprong" onPress={() => router.push('/profiel')} />
       </Groep>
       <Groep titel="Fotolijst">
-        <GroepRij titel="Kleuren" icon="palette" tegel="tegelPaars" speel="kantel" onPress={() => router.push('/thema')} />
-        <GroepRij titel="Afspraken" icon="calendar" tegel="tegelRood" speel="sprong" onPress={() => router.push('/agenda')} />
-        <GroepRij titel="Hulp bij de fotolijst" icon="wrench" tegel="tegelGrijs" speel="wiebel" onPress={() => router.push('/onderhoud')} />
+        <GroepRij titel="Kleuren" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
+        <GroepRij titel="Afspraken" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
+        <GroepRij titel="Hulp bij de fotolijst" icon="wrench" speel="wiebel" onPress={() => router.push('/onderhoud')} />
       </Groep>
       <Groep titel="Jij">
-        <GroepRij titel="Meldingen" icon="bell" tegel="tegelRood" speel="wiebel" onPress={() => router.push('/meldingen')} />
-        <GroepRij titel="Familie toevoegen" icon="phone" tegel="tegelBlauw" speel="sprong" onPress={() => router.push('/telefoons')} />
+        <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />
+        <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
       </Groep>
       <Groep titel="Over Dagwijzer">
-        <GroepRij titel="Versie" icon="info" tegel="tegelGrijs" waarde={Constants.expoConfig?.version ?? ''} />
+        <GroepRij titel="Versie" icon="info" waarde={Constants.expoConfig?.version ?? ''} />
       </Groep>
       <Groep voet={sessie?.naam ? `Ingelogd als ${sessie.naam}. De fotolijst blijft gewoon werken.` : 'De fotolijst blijft gewoon werken.'}>
-        <GroepRij titel="Uitloggen" icon="logout" tegel="tegelRood" gevaar onPress={vraagUitloggen} />
+        <GroepRij titel="Uitloggen" icon="logout" gevaar onPress={vraagUitloggen} />
       </Groep>
     </Pagina>
   );

@@ -1,6 +1,5 @@
-import { View } from 'react-native';
-
-import { Melding, Rij } from '@/components/ui';
+import { Melding } from '@/components/ui';
+import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
 import { Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
@@ -15,11 +14,9 @@ export default function Logboek() {
       {!s && bezig ? <Card><SkeletRijen aantal={6} /></Card> : null}
       {!s ? <Melding tekst={fout} fout /> : null}
       {s ? (
-        <Card>
-          <View>
-            {s.log.map((l, i) => <Rij key={`${l.tijd}-${i}`} titel={l.tekst} sub={geleden(l.tijd)} laatste={i === s.log.length - 1} />)}
-          </View>
-        </Card>
+        <Groep metIcoon={false}>
+          {s.log.map((l, i) => <GroepRij key={`${l.tijd}-${i}`} titel={l.tekst} sub={geleden(l.tijd)} />)}
+        </Groep>
       ) : null}
     </Pagina>
   );

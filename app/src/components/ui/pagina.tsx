@@ -1,7 +1,8 @@
 // Page scaffold in the style of the Claude app, for every page except Vandaag (which has its photo).
 // - Tab page: the title on the left of a fixed bar and round buttons on the right, the same bar as
 //   Vandaag has (same height, same title style), so every tab starts the same way.
-// - Page further in (`terug`): a round back button with the title right next to it.
+// - Page further in (`terug`): a round back button on the left, the title in the middle and room for a
+//   round button on the right, like the settings pages of the Claude app.
 // Content scrolls out from under a soft fade at the top, and from under the floating main action.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -55,9 +56,20 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
     <View style={st.vul}>
       <View style={[st.balk, { paddingTop: insets.top + Space.sm }]}>
         <View style={st.balkRij}>
-          {terug ? <RondeKnop icon="back" label="Terug" speel="terug" onPress={gaTerug} /> : links}
-          <T v={terug ? 'title3' : 'title'} numberOfLines={1} accessibilityRole="header" style={st.titel} maxFontSizeMultiplier={1.4}>{titel}</T>
-          {rechts ? <View style={st.rechts}>{rechts}</View> : null}
+          {terug ? (
+            <>
+              {/* Equal sides keep the title in the exact middle. */}
+              <View style={st.kant}><RondeKnop icon="back" label="Terug" speel="terug" onPress={gaTerug} /></View>
+              <T v="headline" numberOfLines={1} accessibilityRole="header" style={st.titelMidden} maxFontSizeMultiplier={1.4}>{titel}</T>
+              <View style={[st.kant, st.kantRechts]}>{rechts}</View>
+            </>
+          ) : (
+            <>
+              {links}
+              <T v="title" numberOfLines={1} accessibilityRole="header" style={st.titel} maxFontSizeMultiplier={1.4}>{titel}</T>
+              {rechts ? <View style={st.rechts}>{rechts}</View> : null}
+            </>
+          )}
         </View>
       </View>
 
@@ -90,6 +102,9 @@ const st = StyleSheet.create({
   balk: { paddingHorizontal: Space.lg, paddingBottom: Space.sm, backgroundColor: C.background },
   balkRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md, height: BAR_RIJ, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   titel: { flex: 1 },
+  titelMidden: { flexShrink: 1, textAlign: 'center' },
+  kant: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: Size.tap },
+  kantRechts: { justifyContent: 'flex-end', gap: Space.sm },
   rechts: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   inhoud: { paddingHorizontal: Space.lg },
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', gap: Space.xl },

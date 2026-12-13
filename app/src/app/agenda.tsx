@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
-import { Melding, Rij, T } from '@/components/ui';
+import { Melding, T } from '@/components/ui';
+import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
 import { Button, Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
@@ -41,27 +41,20 @@ export default function Agenda() {
       <Melding tekst={a?.fout ?? (!a ? fout : null)} fout />
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
       {verstopt.length ? (
-        <Card titel="Verstopt op het scherm">
-          <T v="footnote" kleur={C.muted}>Op de fotolijst verstopt. Ze staan nog wel in de agenda.</T>
-          <View>
-            {verstopt.map((i, n) => (
-              <Rij key={i.id ?? n} laatste={n === verstopt.length - 1} titel={i.titel} sub={wanneer(i)}
-                rechts={<Button klein stijl="tinted" label="Terugzetten" bezig={terug === i.id} uit={!!terug && terug !== i.id}
-                  hint={`Zet ${i.titel} weer op het scherm`} onPress={() => void zetTerug(i)} />} />
-            ))}
-          </View>
-        </Card>
+        <Groep titel="Verstopt op het scherm" voet="Op de fotolijst verstopt. Ze staan nog wel in de agenda." metIcoon={false}>
+          {verstopt.map((i, n) => (
+            <GroepRij key={i.id ?? n} titel={i.titel} sub={wanneer(i)}
+              rechts={<Button klein stijl="tinted" label="Terugzetten" bezig={terug === i.id} uit={!!terug && terug !== i.id}
+                hint={`Zet ${i.titel} weer op het scherm`} onPress={() => void zetTerug(i)} />} />
+          ))}
+        </Groep>
       ) : null}
       {a ? (
-        <Card>
-          {items.length ? (
-            <View>
-              {items.map((i, n) => (
-                <Rij key={i.id ?? `${i.datum}-${i.tijd}-${n}`} laatste={n === items.length - 1} titel={i.titel} sub={wanneer(i)} />
-              ))}
-            </View>
-          ) : <T v="body" kleur={C.muted}>Er staan nog geen afspraken in de agenda.</T>}
-        </Card>
+        items.length ? (
+          <Groep titel="In de agenda" metIcoon={false}>
+            {items.map((i, n) => <GroepRij key={i.id ?? `${i.datum}-${i.tijd}-${n}`} titel={i.titel} sub={wanneer(i)} />)}
+          </Groep>
+        ) : <T v="body" kleur={C.muted}>Er staan nog geen afspraken in de agenda.</T>
       ) : null}
     </Pagina>
   );

@@ -1,17 +1,17 @@
-// Grouped list for settings: a small title, a white rounded group with rows split by hairlines and an
-// optional note under it. Rows have a coloured icon tile (like iOS Settings) that plays a little move
-// when tapped. Same look on iOS, Android and the web.
+// Grouped list for settings, in the style of the Claude app: a white rounded group with rows split by
+// hairlines, a plain line icon in front of each row and a chevron behind it. An optional small title
+// above and a note under the group. The icon (or picture) plays a little move when tapped.
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { T } from '@/components/ui';
-import { C, type Kleur, Radius, Space } from '@/constants/theme';
+import { C, Radius, Space } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 import { kiesTik, type Speel, useSpeel } from './tik';
 
-const TEGEL = 30;
+const ICOON = 24;
 
 export function Groep({ titel, voet, children, metIcoon = true }: { titel?: string; voet?: string; children: ReactNode; metIcoon?: boolean }) {
   const rijen = Children.toArray(children).filter(Boolean);
@@ -21,7 +21,8 @@ export function Groep({ titel, voet, children, metIcoon = true }: { titel?: stri
       <View style={st.vak}>
         {rijen.map((r, i) => (
           <Fragment key={i}>
-            {i ? <View style={[st.lijn, { marginLeft: metIcoon ? Space.lg + TEGEL + Space.md : Space.lg }]} /> : null}
+            {/* The line starts under the text, as in iOS Settings. */}
+            {i ? <View style={[st.lijn, { marginLeft: metIcoon ? Space.lg + ICOON + Space.md : Space.lg }]} /> : null}
             {r}
           </Fragment>
         ))}
@@ -31,34 +32,46 @@ export function Groep({ titel, voet, children, metIcoon = true }: { titel?: stri
   );
 }
 
-function Tegel({ icon, tegel, stijl }: { icon: IconName; tegel: Kleur; stijl: object }) {
-  return (
-    <Animated.View style={[st.tegel, { backgroundColor: C[tegel] }, stijl]}>
-      <Icon name={icon} size={17} kleur="onPrimary" />
-    </Animated.View>
-  );
-}
+type RijProps = {
+  titel: string; sub?: string; icon?: IconName;
+  /** A picture in place of the icon, such as oma's photo on the profile row. */
+  beeld?: ReactNode;
+  speel?: Speel; waarde?: string; gevaar?: boolean; onPress?: () => void; rechts?: ReactNode;
+};
 
 /** A row that opens something, or shows a value on the right. */
-export function GroepRij({ titel, sub, icon, tegel = 'tegelBlauw', speel = 'veer', waarde, gevaar, onPress, rechts }: {
-  titel: string; sub?: string; icon?: IconName; tegel?: Kleur; speel?: Speel; waarde?: string; gevaar?: boolean;
-  onPress?: () => void; rechts?: ReactNode;
-}) {
-  const { stijl, speel: doe } = useSpeel(speel);
+export function GroepRij(p: RijProps) {
+  // Only rows with an icon or picture get the little move; plain rows (long lists) stay light.
+  return p.icon || p.beeld ? <RijMetBeeld {...p} /> : <RijOpbouw {...p} />;
+}
+
+function RijMetBeeld(p: RijProps) {
+  const { stijl, speel } = useSpeel(p.speel ?? 'veer');
+  const voor = p.beeld ?? (p.icon ? <Icon name={p.icon} size={22} kleur={p.gevaar ? 'badInk' : 'ink'} /> : null);
+  return <RijOpbouw {...p} voor={<Animated.View style={[p.beeld ? null : st.icoon, stijl]}>{voor}</Animated.View>} speel_={speel} />;
+}
+
+function RijOpbouw({ titel, sub, waarde, gevaar, onPress, rechts, voor, beeld, speel_ }: RijProps & { voor?: ReactNode; speel_?: () => void }) {
   const inhoud = (
     <>
-      {icon ? <Tegel icon={icon} tegel={tegel} stijl={stijl} /> : null}
+      {voor}
       <View style={st.tekst}>
-        <T v="body" kleur={gevaar ? C.badInk : C.ink}>{titel}</T>
+        <T v={beeld ? 'headline' : 'body'} kleur={gevaar ? C.badInk : C.ink}>{titel}</T>
         {sub ? <T v="footnote" kleur={C.muted}>{sub}</T> : null}
       </View>
-      {rechts ?? (waarde ? <T v="body" kleur={C.muted}>{waarde}</T> : onPress && !gevaar ? <Icon name="chevron" size={14} kleur="muted" /> : null)}
+      {rechts ?? (
+        <View style={st.achter}>
+          {waarde ? <T v="body" kleur={C.muted}>{waarde}</T> : null}
+          {onPress && !gevaar ? <Icon name="chevron" size={14} kleur="muted" /> : null}
+        </View>
+      )}
     </>
   );
-  if (!onPress) return <View style={st.rij} accessible accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')}>{inhoud}</View>;
+  const rijStijl = [st.rij, beeld ? st.rijGroot : null];
+  if (!onPress) return <View style={rijStijl} accessible accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')}>{inhoud}</View>;
   return (
-    <Pressable onPress={() => { kiesTik(); doe(); onPress(); }} accessibilityRole="button" accessibilityLabel={sub ? `${titel}, ${sub}` : titel}
-      style={({ pressed }) => [st.rij, pressed && { backgroundColor: C.soft }]}>
+    <Pressable onPress={() => { kiesTik(); speel_?.(); onPress(); }} accessibilityRole="button" accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')}
+      style={({ pressed }) => [rijStijl, pressed && { backgroundColor: C.soft }]}>
       {inhoud}
     </Pressable>
   );
@@ -84,7 +97,9 @@ const st = StyleSheet.create({
   vak: { backgroundColor: C.surface, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, overflow: 'hidden' },
   lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator },
   voet: { paddingHorizontal: Space.lg },
-  rij: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingHorizontal: Space.lg, paddingVertical: Space.sm },
-  tegel: { width: TEGEL, height: TEGEL, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  rij: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingHorizontal: Space.lg, paddingVertical: Space.sm },
+  rijGroot: { paddingVertical: Space.md },
+  icoon: { width: ICOON, alignItems: 'center' },
   tekst: { flex: 1, gap: 2 },
+  achter: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
 });
