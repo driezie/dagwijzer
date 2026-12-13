@@ -1481,10 +1481,12 @@ const server = http.createServer(async (req, res) => {
     }
     // Commands for the photo frame (only these; it picks them up with its next heartbeat, within a minute)
     if (p === '/api/beheer/lijst/opdracht' && req.method === 'POST') {
-      const { type } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
-      if (!['herladen', 'update'].includes(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
-      naarLijst(type);
-      bewaar(); gewijzigd('opdrachten'); log(`Fotolijst: opdracht klaargezet (${type})`);
+      const { type, waarde } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      if (!['herladen', 'update', 'instellingen'].includes(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
+      // Open Android's settings on the frame (the app keeps the lock open 10 minutes): all of them, or wifi
+      if (type === 'instellingen' && !['alles', 'wifi'].includes(waarde)) return stuur(res, 400, { fout: 'onbekende instellingen' });
+      naarLijst(type, type === 'instellingen' ? waarde : null);
+      bewaar(); gewijzigd('opdrachten'); log(`Fotolijst: opdracht klaargezet (${type}${type === 'instellingen' ? `: ${waarde}` : ''})`);
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/screenshot') {

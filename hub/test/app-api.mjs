@@ -254,6 +254,11 @@ try {
   const lijstOpdr = await wekTijd(() => vraag('/api/beheer/lijst/opdracht', { body: { type: 'herladen' }, cookie }));
   check(`opdracht voor de fotolijst maakt wakker (${lijstOpdr.ms} ms)`, !lijstOpdr.vroeg && lijstOpdr.ms < 1000 && lijstOpdr.j.delen.opdrachten > lijstOpdr.versie);
   await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' });  // takes the frame's command away again
+  // Opening Android's settings on the frame: only 'alles' or 'wifi', and the frame gets it with that value
+  check('instellingen zonder geldige keuze geweigerd', (await vraag('/api/beheer/lijst/opdracht', { body: { type: 'instellingen', waarde: 'iets' }, cookie })).status === 400);
+  check('instellingen op de fotolijst klaargezet', (await vraag('/api/beheer/lijst/opdracht', { body: { type: 'instellingen', waarde: 'alles' }, cookie })).status === 200);
+  const instOpdr = (await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json()).opdrachten;
+  check('fotolijst krijgt instellingen openen als opdracht', instOpdr.some((o) => o.type === 'instellingen' && o.waarde === 'alles'), JSON.stringify(instOpdr));
   // Oma answers on the frame: the hub takes it, and an older answer from the other screen does not replace it
   const weg = await wekTijd(() => fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST },
     body: JSON.stringify({ antwoord: { id: hb.bericht.id, tekst: 'Ja', tijd: Date.now() } }) }));

@@ -37,6 +37,8 @@ type RijProps = {
   /** A picture in place of the icon, such as oma's photo on the profile row. */
   beeld?: ReactNode;
   speel?: Speel; waarde?: string; gevaar?: boolean; onPress?: () => void; rechts?: ReactNode;
+  /** Tappable without looking like it: no chevron, no highlight, no tick (for a hidden gesture). */
+  verborgen?: boolean;
 };
 
 /** A row that opens something, or shows a value on the right. */
@@ -51,7 +53,7 @@ function RijMetBeeld(p: RijProps) {
   return <RijOpbouw {...p} voor={<Animated.View style={[p.beeld ? null : st.icoon, stijl]}>{voor}</Animated.View>} speel_={speel} />;
 }
 
-function RijOpbouw({ titel, sub, waarde, gevaar, onPress, rechts, voor, beeld, speel_ }: RijProps & { voor?: ReactNode; speel_?: () => void }) {
+function RijOpbouw({ titel, sub, waarde, gevaar, onPress, rechts, voor, beeld, speel_, verborgen }: RijProps & { voor?: ReactNode; speel_?: () => void }) {
   const inhoud = (
     <>
       {voor}
@@ -62,13 +64,14 @@ function RijOpbouw({ titel, sub, waarde, gevaar, onPress, rechts, voor, beeld, s
       {rechts ?? (
         <View style={st.achter}>
           {waarde ? <T v="body" kleur={C.muted}>{waarde}</T> : null}
-          {onPress && !gevaar ? <Icon name="chevron" size={14} kleur="muted" /> : null}
+          {onPress && !gevaar && !verborgen ? <Icon name="chevron" size={14} kleur="muted" /> : null}
         </View>
       )}
     </>
   );
   const rijStijl = [st.rij, beeld ? st.rijGroot : null];
   if (!onPress) return <View style={rijStijl} accessible accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')}>{inhoud}</View>;
+  if (verborgen) return <Pressable onPress={onPress} accessible accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')} style={rijStijl}>{inhoud}</Pressable>;
   return (
     <Pressable onPress={() => { kiesTik(); speel_?.(); onPress(); }} accessibilityRole="button" accessibilityLabel={[titel, sub, waarde].filter(Boolean).join(', ')}
       style={({ pressed }) => [rijStijl, pressed && { backgroundColor: C.soft }]}>

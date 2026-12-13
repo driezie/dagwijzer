@@ -109,7 +109,7 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 |---|---|
 | Status van tablet en fotolijst, laatste bericht en antwoord, logboek | `GET /api/beheer/status` |
 | Opdracht naar de tablet (`bericht`, `bericht-weg`, `thema`, `volume`, `helderheid`, `herladen`, `screenshot`, `geluid`, `onderhoud`) | `POST /api/beheer/opdracht` `{ type, waarde }` |
-| Opdracht naar de fotolijst (`herladen`, `update`) | `POST /api/beheer/lijst/opdracht` `{ type }` |
+| Opdracht naar de fotolijst (`herladen`, `update`, `instellingen` met `waarde` `alles` of `wifi`: Android-instellingen 10 minuten open) | `POST /api/beheer/lijst/opdracht` `{ type, waarde? }` |
 | Foto's: lijst, familielink, max | `GET /api/beheer/fotos` |
 | Foto sturen (JPEG ≤ 1600 px als data-URL, `{ data, tekst, van }`) | `POST /api/beheer/fotos` |
 | Foto bekijken | `GET /api/beheer/foto/<id>.jpg` |
