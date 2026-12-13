@@ -1141,20 +1141,25 @@
     open($('velProfiel'));
   });
 
-  // The frame's light: steady white (all LEDs share one colour). No waves: the LED flickers on every step.
-  const wit = (v) => ({ r: v, g: v, b: v });
-  const LAMPJE = {
-    ochtend: wit(160),
-    middag:  wit(160),
-    avond:   wit(40),     // soft
-    nacht:   {},          // off
-    bericht: wit(255),    // full until the message is read
-  };
+  // The frame's light: steady, in the colour of the chosen theme (all LEDs share one colour). No waves: the LED flickers on every step.
+  // Brightness per part of the day: the strongest colour channel gets this value.
+  const LAMPJE = { ochtend: 160, middag: 160, avond: 40, nacht: 0, bericht: 255 };
+  function themaKleur() {
+    const st = getComputedStyle(document.documentElement);
+    const rgb = (v) => { const m = /^#?([0-9a-f]{6})$/i.exec(v.trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16)) : null; };
+    let k = rgb(st.getPropertyValue('--blauw'));               // the theme's strong colour
+    if (!k || Math.max(...k) < 40) k = rgb(st.getPropertyValue('--aqua'));  // high contrast: black, take its yellow
+    return k || [255, 255, 255];
+  }
   let lampjeNu = null;
   function zetLampje(naam) {
-    if (naam === lampjeNu || !window.Kiosk || !Kiosk.lampje) return;
-    lampjeNu = naam;
-    Kiosk.lampje(JSON.stringify(LAMPJE[naam] || {}));
+    if (!window.Kiosk || !Kiosk.lampje) return;
+    const v = LAMPJE[naam] || 0, k = themaKleur(), max = Math.max(...k) || 1;
+    const kleur = v ? { r: Math.round(k[0] / max * v), g: Math.round(k[1] / max * v), b: Math.round(k[2] / max * v) } : {};
+    const sleutel = JSON.stringify(kleur);
+    if (sleutel === lampjeNu) return;  // also changes when another theme is chosen
+    lampjeNu = sleutel;
+    Kiosk.lampje(sleutel);
   }
 
   // ── Slideshow of family photos (sent on the admin page or through the family link) ──
