@@ -403,6 +403,41 @@ try {
   await wacht(400);
   check('geen pushmelding over de batterij', pushes.length === voorBat, JSON.stringify(pushes.slice(voorBat)));
   check('geen batterijregel in het logboek', !(await vraag('/api/beheer/status', { cookie })).json.log.some((l) => /batterij/i.test(l.tekst)));
+  // 'gelezen': oma read a message → once per message, not when she already answered it, not when switched off
+  check('meldingsoort gelezen staat standaard aan', (await vraag('/api/app/ik', { sleutel })).json.apparaat.meldingen.gelezen === true);
+  const lijstHart = async (body) => (await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: JSON.stringify(body) })).json());
+  const nieuwBerichtId = async (tekst) => {
+    await vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Sanne', tekst } }, cookie });
+    const o = ((await lijstHart({})).opdrachten || []).find((x) => x.type === 'bericht');
+    return String(o && o.tijd);
+  };
+  const wachtOpPush = async (n) => { for (let i = 0; i < 30 && pushes.length <= n; i++) await wacht(100); return pushes.slice(n); };
+  const lang = 'Ik kom vanmiddag langs met de kinderen en een taart ' + 'y'.repeat(40);
+  let gid = await nieuwBerichtId(lang);
+  let voor = pushes.length;
+  await lijstHart({ berichtGelezen: { id: gid, tijd: Date.now() } });
+  let nieuw = await wachtOpPush(voor);
+  const pg = nieuw.find((b) => b.data && b.data.soort === 'gelezen');
+  check('pushmelding gelezen', pg && pg.title === 'Oma heeft je bericht gelezen' && pg.body === `"${lang.slice(0, 60)}"` && pg.data.url === '/', JSON.stringify(nieuw));
+  voor = pushes.length;
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: JSON.stringify({ berichtGelezen: { id: gid, tijd: Date.now() } }) });
+  await lijstHart({ berichtGelezen: { id: gid, tijd: Date.now() } });
+  await wacht(400);
+  check('gelezen maar één keer per bericht (ook als het andere scherm het meldt)', !pushes.slice(voor).some((b) => b.data.soort === 'gelezen'), JSON.stringify(pushes.slice(voor)));
+  gid = await nieuwBerichtId('Bel je me even?');
+  voor = pushes.length;
+  await lijstHart({ antwoord: { id: gid, tekst: 'Ja', tijd: Date.now() }, berichtGelezen: { id: gid, tijd: Date.now() } });
+  nieuw = await wachtOpPush(voor); await wacht(300); nieuw = pushes.slice(voor);
+  check('al beantwoord: alleen de melding antwoord, geen gelezen', nieuw.some((b) => b.data.soort === 'antwoord') && !nieuw.some((b) => b.data.soort === 'gelezen'), JSON.stringify(nieuw));
+  const uit = await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { gelezen: false } }, sleutel });
+  check('meldingsoort gelezen uitzetten', uit.status === 200 && uit.json.meldingen.gelezen === false && uit.json.meldingen.antwoord === true, JSON.stringify(uit.json));
+  check('/api/app/ik geeft gelezen: false terug', (await vraag('/api/app/ik', { sleutel })).json.apparaat.meldingen.gelezen === false);
+  gid = await nieuwBerichtId('Tot straks');
+  voor = pushes.length;
+  await lijstHart({ berichtGelezen: { id: gid, tijd: Date.now() } });
+  await wacht(400);
+  check('gelezen uit: geen melding', !pushes.slice(voor).some((b) => b.data.soort === 'gelezen'), JSON.stringify(pushes.slice(voor)));
+  await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { gelezen: true } }, sleutel });
   check('push: null zet meldingen uit', (await vraag('/api/app/push', { body: { token: null }, sleutel })).status === 200 &&
     (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === false);
 
