@@ -116,7 +116,7 @@
     rechts(true); $('qr').className = 'qr uit laden'; $('code').textContent = '····-····';
     stap('stapWifi', 'klaar'); stap('stapApp', 'bezig'); stap('stapKlaar', '');
     $('knopWifi').hidden = true; $('knopNieuw').hidden = true;
-    tekst('Verbinden met de server', 'Het scherm heeft wifi en zoekt de server van nu en zo. Het blijft het vanzelf proberen, je hoeft niets te doen.');
+    tekst('De server is nu niet bereikbaar', 'We proberen het opnieuw.');
     pogingen++;
     var tot = Date.now() + ms;
     var zet = function () {
