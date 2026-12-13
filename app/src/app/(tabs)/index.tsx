@@ -101,20 +101,20 @@ export default function Vandaag() {
       </Beweeg>
 
       <View style={st.acties}>
-        <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/bericht')} />
+        <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/berichten')} />
         <Actie icon="camera2" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
         <Actie icon="live" titel="Meekijken" onPress={() => router.push('/live')} />
-        <Actie icon="clock" titel="Dagritme" onPress={() => router.push('/ritme')} />
+        <Actie icon="clock" titel="Routines" onPress={() => router.push('/ritme')} />
       </View>
 
-      <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/bericht')} /> : undefined}>
-        <BerichtKaart s={s} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
+      <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/berichten')} /> : undefined}>
+        <BerichtKaart s={s} nieuw={() => router.push('/berichten')} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
       </Section>
 
       {volgende ? (
         <Beweeg key={`straks-${volgende.tijd}-${volgende.titel}`}>
-        <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Dagritme" onPress={() => router.push('/ritme')} />}>
-          <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent het dagritme">
+        <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Routines" onPress={() => router.push('/ritme')} />}>
+          <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent de routines">
             <View style={st.rij}>
               <IconTile icon="clock" bg="zongeel" />
               <View style={st.tekst}>

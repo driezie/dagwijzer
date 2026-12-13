@@ -116,7 +116,7 @@ export default function Setup() {
                 {nieuw ? <Tip icon="phone" tekst="Nodig familie uit, onder Instellingen" /> : null}
                 <Tip icon="chat" tekst={`Stuur ${wie} een bericht, met antwoordknoppen`} />
                 <Tip icon="photo" tekst="Zet foto's op het scherm" />
-                <Tip icon="clock" tekst="Houd het dagritme en de agenda bij" laatste />
+                <Tip icon="clock" tekst="Houd de routines en de agenda bij" laatste />
               </View>
             </>
           )}

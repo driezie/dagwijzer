@@ -21,7 +21,7 @@ function vierdeTik(tikken: number[]) {
   return false;
 }
 
-// Instellingen: oma's card on top, then the photo frame, you, about (with the app version and updating
+// Instellingen: oma's card on top, then the photo frame (theme, routines, appointments), you, about (with the app version and updating
 // the photo frame, as Pootpad has it), and logging out. Grouped rows with plain line icons, like the
 // settings of the Claude app. Help for a photo frame that is off opens from the status card on Vandaag.
 export default function Instellingen() {
@@ -68,6 +68,7 @@ export default function Instellingen() {
       </Groep>
       <Groep titel="Fotolijst">
         <GroepRij titel="Thema" sub="Voor het scherm van de fotolijst, niet de app" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
+        <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
         <GroepRij titel="Afspraken" sub="Of de agenda goed binnenkomt" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
       </Groep>
       <Groep titel="Jij">

@@ -1,4 +1,4 @@
-// The daily routine, shared by the Dagritme tab and the edit sheet. Every change is saved at once
+// The daily routine, shared by the Routines page and the edit sheet. Every change is saved at once
 // (POST /api/beheer/ritme with the whole list); the screen takes it over immediately, the frame within 5 minutes.
 import { useSyncExternalStore } from 'react';
 
@@ -30,7 +30,7 @@ async function bewaar(ritme: Moment[], dagdelen: Dagdelen) {
 /** index = -1 adds a new moment. */
 export async function bewaarMoment(index: number, m: Moment) {
   const r = state.ritme;
-  if (!r) throw new Error('Het dagritme is nog niet geladen.');
+  if (!r) throw new Error('De routines zijn nog niet geladen.');
   const lijst = [...r.ritme];
   if (index < 0) lijst.push(m); else lijst[index] = m;
   await bewaar(lijst, r.dagdelen);

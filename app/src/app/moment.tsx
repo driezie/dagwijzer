@@ -37,7 +37,7 @@ export default function MomentScherm() {
     catch (e) { setFout((e as Error).message); setBezig(false); }
   }
   function weg() {
-    Alert.alert('Moment weghalen?', `"${m.titel}" verdwijnt uit het dagritme.`, [
+    Alert.alert('Moment weghalen?', `"${m.titel}" verdwijnt uit de routines.`, [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Weghalen', style: 'destructive', onPress: async () => {
         try { await haalMomentWeg(index); router.back(); } catch (e) { setFout((e as Error).message); }

@@ -16,7 +16,8 @@ import { bewaarDagdelen, laadRitme, standaardRitme, useRitme } from '@/lib/ritme
 const OCHTEND = [6, 7, 8, 9, 10].map((u) => ({ waarde: u, label: `${u}:00` }));
 const NACHT = [20, 21, 22, 23].map((u) => ({ waarde: u, label: `${u}:00` }));
 
-// The fixed moments of the day, next to the Google Agenda appointments. Applies to the screen and the photo frame.
+// Routines: the fixed moments of the day, next to the Google Agenda appointments. Applies to the screen and the
+// photo frame. Opens from Instellingen (and from Vandaag).
 export default function RitmeScherm() {
   const { ritme: r, fout, bezig } = useRitme();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
@@ -36,11 +37,11 @@ export default function RitmeScherm() {
   }
 
   return (
-    <Pagina titel="Dagritme" intro="Vaste momenten op de fotolijst, naast de agenda."
+    <Pagina titel="Routines" terug intro="Vaste momenten op de fotolijst, naast de agenda."
       vernieuw={() => void laadRitme()} bezig={bezig && !!r}
       actie={r ? { label: 'Moment toevoegen', onPress: () => router.push({ pathname: '/moment', params: { i: '-1' } }) } : undefined}
       rechts={
-        <OptieMenu label="Opties voor het dagritme" groepen={[[r && !r.standaard && {
+        <OptieMenu label="Opties voor de routines" groepen={[[r && !r.standaard && {
           titel: 'Standaardritme terugzetten', sub: 'Alleen avondeten om 17:00 en bedtijd om 22:00 blijven over', icon: 'refresh', gevaar: true, onPress: () => void terug(),
         }]]}>
           {(open) => <RondeKnop icon="more" label="Meer opties" onPress={open} />}

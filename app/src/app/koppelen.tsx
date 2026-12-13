@@ -109,7 +109,7 @@ export default function Koppelen() {
         <Animated.View entering={stap(1)} style={{ gap: Space.sm }}>
           <T v="largeTitle" accessibilityRole="header" style={{ textAlign: 'center' }}>Welkom bij nu en zo</T>
           <T v="body" kleur={C.muted} style={{ textAlign: 'center' }}>
-            Stuur berichten en foto&apos;s naar het scherm van oma en houd het dagritme bij, waar je ook bent.
+            Stuur berichten en foto&apos;s naar het scherm van oma en houd de routines bij, waar je ook bent.
           </T>
         </Animated.View>
 

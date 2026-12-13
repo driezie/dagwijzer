@@ -1,6 +1,6 @@
 // The message that is on the photo frame now: text, who sent it, whether oma read it or answered, and a button
-// to take it off. Without a message: a card that opens a new one. Used on Vandaag and on the Berichten tab.
-import { router } from 'expo-router';
+// to take it off. Without a message: a card that says so, which opens the Berichten tab when `nieuw` is given.
+// Used on Vandaag and on the Berichten tab.
 import { StyleSheet, View } from 'react-native';
 
 import { T } from '@/components/ui';
@@ -12,7 +12,7 @@ import { C, Space } from '@/constants/theme';
 import { geleden, uur } from '@/lib/format';
 import type { Status } from '@/lib/types';
 
-export function BerichtKaart({ s, weghalen }: { s: Status | null | undefined; weghalen: () => void }) {
+export function BerichtKaart({ s, weghalen, nieuw }: { s: Status | null | undefined; weghalen: () => void; nieuw?: () => void }) {
   const lb = s?.laatsteBericht;
   const aw = s?.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
   const gelezen = lb?.gelezen ?? null;
@@ -36,14 +36,15 @@ export function BerichtKaart({ s, weghalen }: { s: Status | null | undefined; we
             <Button label="Weghalen" stijl="bordered" klein onPress={weghalen} />
           </Card>
         ) : (
-          <Card onPress={() => router.push('/bericht')} label="Er staat geen bericht op de fotolijst. Bericht sturen" hint="Opent een nieuw bericht">
+          <Card onPress={nieuw} label={nieuw ? 'Er staat geen bericht op de fotolijst. Bericht sturen' : undefined}
+            hint={nieuw ? 'Opent Berichten' : undefined}>
             <View style={st.rij}>
               <IconTile icon="chat" />
               <View style={st.tekst}>
                 <T v="headline">Geen bericht op de fotolijst</T>
-                <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T>
+                {nieuw ? <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T> : null}
               </View>
-              <Icon name="chevron" size={14} kleur="muted" />
+              {nieuw ? <Icon name="chevron" size={14} kleur="muted" /> : null}
             </View>
           </Card>
         )}

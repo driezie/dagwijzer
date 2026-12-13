@@ -43,13 +43,13 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={gekoppeld && !instellen}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="bericht" options={blad} />
           <Stack.Screen name="moment" options={blad} />
           <Stack.Screen name="profiel" options={blad} />
           <Stack.Screen name="foto" options={blad} />
           <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.black } }} />
           <Stack.Screen name="thema" options={detail} />
           <Stack.Screen name="agenda" options={detail} />
+          <Stack.Screen name="ritme" options={detail} />
           <Stack.Screen name="logboek" options={detail} />
           <Stack.Screen name="onderhoud" options={detail} />
           <Stack.Screen name="telefoons" options={detail} />
