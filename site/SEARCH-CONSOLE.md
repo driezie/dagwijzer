@@ -21,7 +21,12 @@ Stand: 13 december 2026.
 2. ✓ Domeinproperty `nuenzo.nl` staat in Search Console en is geverifieerd (13 december 2026).
 3. ✓ TXT-regel `google-site-verification=…` staat in Cloudflare op `nuenzo.nl` (naam `@`, DNS only). Verder is er geen DNS gewijzigd.
 4. ✓ Geverifieerd via de TXT-regel. Laat die regel in Cloudflare staan, anders vervalt de verificatie.
-5. **Jelte beslist**: wat er op nuenzo.nl komt. Een eenvoudige homepage (wat is het, voor wie, app downloaden, contact) plus privacy en support, die de App Store ook vraagt. Waar draait het: Cloudflare Workers static assets ligt voor de hand.
-6. **Claude**: de bestanden uit `site/` in die homepage zetten, plus `og.png` (1200 x 630), `favicon.svg` en `apple-touch-icon.png` uit `brand/nuenzo`.
-7. **Jelte**: lokale preview bekijken en "deploy" zeggen.
-8. **Claude**: daarna in Search Console de sitemap `https://nuenzo.nl/sitemap.xml` indienen en indexering van de homepage aanvragen.
+5. ✓ Homepage, /privacy en /support staan live op nuenzo.nl (Cloudflare Worker "nuenzo-site", gebouwd door de website-sessie). www stuurt door naar nuenzo.nl. robots staat op "index, follow".
+6. ✓ Sitemap `https://nuenzo.nl/sitemap.xml` ingediend. De eerste status was "Kan niet ophalen", omdat Google de domeinnaam nog als onbekend in de cache had. Google probeert het vanzelf opnieuw.
+7. ✓ Indexering van `https://nuenzo.nl/` aangevraagd. De pagina staat in de prioriteitswachtrij.
+
+## Over een paar dagen nakijken
+
+- Search Console, Sitemaps: de status moet "Geslaagd" worden met 3 ontdekte pagina's. Staat er nog steeds "Kan niet ophalen", dien de sitemap dan opnieuw in.
+- Search Console, Pagina's: de homepage moet als geïndexeerd verschijnen. Zoek ook in Google op `site:nuenzo.nl`.
+- Laat de TXT-regel `google-site-verification` in Cloudflare staan.
