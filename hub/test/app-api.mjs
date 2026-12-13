@@ -31,7 +31,7 @@ const expo = http.createServer((req, res) => {
 const hub = spawn(process.execPath, ['server.js'], {
   cwd: HUB,
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
-    BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
+    BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', LIJST_TEST_TOKEN: 'test-testlijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
     EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2' },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -268,6 +268,29 @@ try {
   const wegOpdr = (await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json()).opdrachten;
   check('fotolijst krijgt het weghalen als opdracht', wegOpdr.some((o) => o.type === 'bericht-weg'), JSON.stringify(wegOpdr));
   await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
+
+  console.log('Testlijst: leest mee, verandert niets');
+  const TEST = { Authorization: 'Bearer test-testlijst-token-1234567890' };
+  check('testlijst leest de foto\'s', (await fetch(BASIS + '/api/tablet/fotos', { headers: TEST })).status === 200);
+  check('testlijst leest het profiel', (await fetch(BASIS + '/api/tablet/profiel', { headers: TEST })).status === 200);
+  check('testlijst leest de agenda', (await fetch(BASIS + '/api/tablet/agenda', { headers: TEST })).status === 200);
+  const tv = (await (await fetch(BASIS + '/api/tablet/wacht?sinds=0', { headers: TEST })).json()).versie;
+  check('testlijst wacht op wijzigingen', typeof tv === 'number' && (await fetch(BASIS + `/api/tablet/wacht?sinds=${tv}`, { headers: TEST, signal: AbortSignal.timeout(500) }).catch(() => ({ status: 'open' }))).status === 'open');
+  const upd = await (await fetch(BASIS + '/api/tablet/update', { headers: TEST })).json();
+  check('testlijst krijgt nooit de kiosk-app van oma', upd.apk === null);
+  check('testlijst krijgt geen kiosk.apk', (await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST })).status === 403);
+  check('testlijst mag geen foto weghalen', [401, 403].includes((await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: TEST, body: '{"id":"x"}' })).status));
+  check('testlijst kijkt niet live mee', !(await wsOpen('test-testlijst-token-1234567890')));
+  check('testlijst mag geen telefoon koppelen', (await fetch(BASIS + '/api/tablet/koppelcode', { method: 'POST', headers: TEST })).status === 403);
+  await fetch(BASIS + '/api/beheer/opdracht', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'thema', waarde: 'bos' }) });
+  const ths = await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: TEST, body: JSON.stringify({ pagina: 'wit.html', versie: 'test' }) })).json();
+  check('testlijst neemt geen opdrachten van de fotolijst', Array.isArray(ths.opdrachten) && ths.opdrachten.length === 0);
+  const lhs = await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json();
+  check('fotolijst krijgt zijn opdracht nog', lhs.opdrachten.some((o) => o.type === 'thema'), JSON.stringify(lhs.opdrachten));
+  const tws = new WebSocket(`ws://127.0.0.1:${poort}/stroom`, { headers: TEST });
+  const tEerste = await binnen(new Promise((ok) => { tws.on('message', (d) => ok(JSON.parse(d.toString()).type)); tws.on('error', () => ok('fout')); }), 3000);
+  tws.close();
+  check('testlijst krijgt wijzigingen over de stroom', tEerste === 'wijziging', String(tEerste));
 
   console.log('Live stroom (WebSocket /stroom)');
   // A client that keeps every JSON message with the moment it came in

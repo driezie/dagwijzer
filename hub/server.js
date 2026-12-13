@@ -33,6 +33,8 @@ const CFG = {
   updateToken: process.env.UPDATE_TOKEN || '',
   // Key for other screens (the photo frame): may only fetch their own updates, never oma's commands
   lijstToken: process.env.LIJST_TOKEN || '',
+  // A second frame to test on: sees the same as the photo frame, but changes nothing and takes no commands
+  lijstTestToken: process.env.LIJST_TEST_TOKEN || '',
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
@@ -108,7 +110,7 @@ function gewijzigd(...delen) {
   for (const d of delen) wijziging.delen[d] = wijziging.versie;
   for (const w of wachtende) { clearTimeout(w.timer); w.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); w.res.end(JSON.stringify(wachtAntwoord())); }
   wachtende.clear();
-  naarStroom(['scherm', 'fotolijst'], { type: 'wijziging', ...wachtAntwoord() });
+  naarStroom(['scherm', 'fotolijst', 'testlijst'], { type: 'wijziging', ...wachtAntwoord() });
   for (const d of delen) if (APP_DELEN.includes(d)) naarStroom(['app'], { type: 'gewijzigd', deel: d, versie: wijziging.versie });
   if (delen.includes('bericht')) meldBericht();
 }
@@ -132,6 +134,7 @@ function leesBody(req, max = 6 * 1024 * 1024) {
 }
 const tabletMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.tabletToken);
 const lijstMag = (req) => CFG.lijstToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstToken);
+const testlijstMag = (req) => CFG.lijstTestToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstTestToken);
 
 // Sessiecookie: "<vervaltijd>.<handtekening>"
 function maakSessie() {
@@ -845,13 +848,14 @@ function verwerkBerichtStatus(info, door) {
 // Screens get {"type":"wijziging",...} (as /api/tablet/wacht) at every change; phones get status, bericht and gewijzigd.
 // Every 25 seconds a ping, under the Traefik timeout; a connection that misses a ping is closed.
 const stroomWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-const stroomMax = { scherm: 4, fotolijst: 4, app: 100 };
+const stroomMax = { scherm: 4, fotolijst: 4, testlijst: 2, app: 100 };
 let stroomWachtend = 0;  // connections that have not said who they are yet (at most 20)
 function rolVan(sleutel) {
   sleutel = String(sleutel || '');
   if (!sleutel) return null;
   if (gelijk(sleutel, CFG.tabletToken)) return { rol: 'scherm' };
   if (CFG.lijstToken.length >= 16 && gelijk(sleutel, CFG.lijstToken)) return { rol: 'fotolijst' };
+  if (CFG.lijstTestToken.length >= 16 && gelijk(sleutel, CFG.lijstTestToken)) return { rol: 'testlijst' };
   const apparaat = appVanSleutel(sleutel);
   return apparaat ? { rol: 'app', apparaat } : null;
 }
@@ -999,19 +1003,19 @@ const server = http.createServer(async (req, res) => {
       }
       // Photos for the slideshow: the photo frame and the tablet may both read them
       if ((p === '/api/tablet/fotos' || p.startsWith('/api/tablet/foto/')) && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (p === '/api/tablet/fotos') return stuur(res, 200, { fotos: fotoLijst() });
         return stuurFoto(res, path.basename(p, '.jpg'));
       }
       // Oma's profile: the photo frame and the tablet may both read it
       if ((p === '/api/tablet/profiel' || p === '/api/tablet/profiel.jpg') && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         return p.endsWith('.jpg') ? stuurProfielFoto(res) : stuur(res, 200, profielNu());
       }
       // Both screens: wait for a change (long poll). Answers at once when there is a newer version than ?sinds=,
       // otherwise after at most 25 seconds with the same version. The screen then fetches only what changed.
       if (p === '/api/tablet/wacht' && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (lijstMag(req)) lijstGezien();
         const sinds = Number(url.searchParams.get('sinds')) || 0;
         if (wijziging.versie > sinds || wachtende.size >= 20) return stuur(res, 200, wachtAntwoord());
@@ -1020,6 +1024,23 @@ const server = http.createServer(async (req, res) => {
         wachtende.add(w);
         res.on('close', () => { clearTimeout(w.timer); wachtende.delete(w); });
         return;
+      }
+      // The test frame: reads like the photo frame, but never changes anything. No status, no commands
+      // (those stay for oma's frame), no removing photos, no pairing, no live viewing, and only page
+      // updates: the frame's kiosk.apk carries oma's key, so the test frame never installs it.
+      if (testlijstMag(req)) {
+        if (p === '/api/tablet/hartslag' && req.method === 'POST') { await leesBody(req, 20000); return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() }); }
+        if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
+        if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, { ...updateInfo('lijst'), apk: null });
+        if (p === '/api/tablet/update/www.zip' && req.method === 'GET') {
+          const f = path.join(KANALEN.lijst, 'www.zip');
+          if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
+          return fs.createReadStream(f).pipe(res);
+        }
+        if (p === '/api/tablet/live/wacht' && req.method === 'GET') return stuur(res, 200, { live: false });
+        if (p === '/api/tablet/live/fout' && req.method === 'POST') { await leesBody(req, 4000); return stuur(res, 200, { ok: true }); }
+        return stuur(res, 403, { fout: 'Dit is de testlijst: die mag hier niets veranderen.' });
       }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
