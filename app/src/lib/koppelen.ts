@@ -56,3 +56,31 @@ export async function koppelMetGoogle(hub: string, naam: string) {
   const j = await hubOpenbaar<KoppelAntwoord>(hub, '/api/app/koppel', { google: queryParams.code, verifier, naam, platform });
   await klaar(hub, j);
 }
+
+const CODE = /^[2-9A-HJKMNP-Z]{8}$/;
+/**
+ * Reads what the camera saw or a link opened: the QR on the photo frame (https://<hub>/k/K7QM3XPA),
+ * the app link from that page (dagwijzer://koppelen?koppel=K7QM3XPA&hub=…) or a bare code.
+ */
+export function leesKoppelLink(tekst: string): { code: string; hub?: string } | null {
+  const t = tekst.trim();
+  const kaal = t.toUpperCase().replace(/[\s-]/g, '');
+  if (CODE.test(kaal)) return { code: kaal };
+  try {
+    const u = new URL(t);
+    const pad = u.pathname.match(/\/k\/([^/?#]+)\/?$/);
+    if (pad && /^https?:$/.test(u.protocol)) {
+      const code = pad[1].toUpperCase().replace(/-/g, '');
+      return CODE.test(code) ? { code, hub: u.origin } : null;
+    }
+    const koppel = u.searchParams.get('koppel');
+    if (koppel) {
+      const code = koppel.toUpperCase().replace(/[\s-]/g, '');
+      const hub = u.searchParams.get('hub') ?? undefined;
+      return CODE.test(code) ? { code, hub: hub && /^https?:\/\//i.test(hub) ? hub : undefined } : null;
+    }
+  } catch {
+    // not a link
+  }
+  return null;
+}
