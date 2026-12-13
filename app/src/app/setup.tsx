@@ -111,7 +111,7 @@ export default function Setup() {
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${ikNaam && ikNaam !== 'Telefoon' ? `, ${ikNaam}` : ''}`}
-                tekst={nieuw ? 'Tik op Beginnen, dan start Dagwijzer op het scherm. Dit kun je daarna doen.' : 'Dit kun je nu doen.'} />
+                tekst={nieuw ? 'Tik op Beginnen, dan start nu en zo op het scherm. Dit kun je daarna doen.' : 'Dit kun je nu doen.'} />
               <View style={st.lijst}>
                 {nieuw ? <Tip icon="phone" tekst="Nodig familie uit, onder Instellingen" /> : null}
                 <Tip icon="chat" tekst={`Stuur ${wie} een bericht, met antwoordknoppen`} />

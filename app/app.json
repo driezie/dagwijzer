@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dagwijzer",
+    "name": "nu en zo",
     "slug": "dagwijzer",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -23,7 +23,7 @@
     "android": {
       "package": "studio.driezie.dagwijzer",
       "adaptiveIcon": {
-        "backgroundColor": "#0E3550",
+        "backgroundColor": "#133248",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -52,8 +52,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Dagwijzer gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
-          "cameraPermission": "Dagwijzer gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "photosPermission": "nu en zo gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
+          "cameraPermission": "nu en zo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false
         }
       ],
@@ -68,7 +68,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Dagwijzer gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "cameraPermission": "nu en zo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

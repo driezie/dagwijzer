@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dagwijzer · Dagritme</title>
+<title>nu en zo · Dagritme</title>
 <style>
   /* Opstartscherm: dezelfde kleur en hetzelfde logo als het opstartscherm van de kiosk-app (res/drawable/opstart.xml),
      zodat app → pagina naadloos overgaat. Verdwijnt pas als alles op zijn plek staat: geen verspringen. */
-  html { background: #121A30; }
-  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #121A30;
+  html { background: #133248; }
+  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #133248;
     display: flex; align-items: center; justify-content: center; transition: opacity .6s ease; }
-  #opstart svg { width: 112px; height: 112px; display: block; }
+  #opstart svg { width: 202px; height: 202px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
   /* The clock comes alive: the minute hand sweeps round every 2.4 s, the hour hand moves along (an hour per turn).
      Same timing as kiosk/src/.../Laadklok.java; it starts from the still logo, so nothing jumps. */
-  #opstart .min, #opstart .uur { transform-origin: 100px 100px; }
+  #opstart .min, #opstart .uur { transform-origin: 180px 180px; }
   #opstart .min { animation: dw-draai 2.4s ease-in-out infinite; }
   #opstart .uur { animation: dw-draai 28.8s linear infinite; }
   @keyframes dw-draai { to { transform: rotate(360deg); } }
@@ -252,10 +252,10 @@
 </head>
 <body data-dagdeel="middag">
   <div id="opstart" aria-hidden="true">
-    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
-      <path class="uur" d="M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <path class="min" d="M100 100V54" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
+    <svg viewBox="0 0 360 360"><path d="M180 61.8V17.12M263.58 96.42L295.18 64.82M298.2 180H342.88M263.58 263.58L295.18 295.18M96.42 263.58L64.82 295.18M61.8 180H17.12M96.42 96.42L64.82 64.82" fill="none" stroke="#F5C451" stroke-width="20" stroke-linecap="round"/>
+      <circle cx="180" cy="180" r="80" fill="none" stroke="#FFFFFF" stroke-width="13"/>
+      <path class="uur" d="M180 180L209.98 197.3" fill="none" stroke="#FFFFFF" stroke-width="10.8" stroke-linecap="round"/>
+      <path class="min" d="M180 180V135.32" fill="none" stroke="#FFFFFF" stroke-width="10.8" stroke-linecap="round"/></svg>
   </div>
   <main class="scherm">
     <aside class="zij">

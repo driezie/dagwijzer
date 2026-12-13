@@ -37,7 +37,7 @@ export default function Instellingen() {
   const tikken = useRef<number[]>([]);
   function tikVersie() {
     if (!vierdeTik(tikken.current)) return;
-    Alert.alert('Instellingen op de fotolijst openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt Dagwijzer vanzelf terug.', [
+    Alert.alert('Instellingen op de fotolijst openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt nu en zo vanzelf terug.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Openen', onPress: () => void openInstellingen() },
     ]);
@@ -74,7 +74,7 @@ export default function Instellingen() {
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />
         <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
       </Groep>
-      <Groep titel="Over Dagwijzer" voet="Dagwijzer is een app van Driezie Studio uit Ede.">
+      <Groep titel="Over nu en zo" voet="De app nu en zo is gemaakt door Driezie Studio uit Ede.">
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />
         <GroepRij titel="Fotolijst bijwerken" sub="Hij werkt zichzelf bij. Niet wachten kan ook." icon="download" speel="sprong" onPress={() => void werkLijstBij()} />
       </Groep>

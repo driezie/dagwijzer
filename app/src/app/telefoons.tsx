@@ -55,7 +55,7 @@ export default function Telefoons() {
             <T v="subhead" kleur={C.muted}>Nog {min}:{String(sec).padStart(2, '0')} geldig</T>
             <Knoppen>
               <Button label="Code versturen" stijl="tinted"
-                onPress={() => void Share.share({ message: `Je code voor de Dagwijzer-app: ${code.code}. Open de app, kies Code typen en vul hem in. De code werkt 10 minuten.` })} />
+                onPress={() => void Share.share({ message: `Je code voor de app nu en zo: ${code.code}. Open de app, kies Code typen en vul hem in. De code werkt 10 minuten.` })} />
             </Knoppen>
           </View>
         ) : (
@@ -78,7 +78,7 @@ export default function Telefoons() {
               rechts={
                 <OptieMenu label={`Opties voor ${a.naam}`} groepen={[[{
                   titel: 'Weghalen', icon: 'trash', gevaar: true, onPress: () => void ontkoppel(a),
-                  sub: a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer.',
+                  sub: a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met nu en zo.',
                 }]]}>
                   {(open) => <RijMeer label={`Opties voor ${a.naam}`} onPress={open} />}
                 </OptieMenu>

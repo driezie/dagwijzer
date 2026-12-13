@@ -54,7 +54,7 @@ export default function MeldingenScherm() {
       {soorten ? (
         <>
           <Groep titel="Deze telefoon" metIcoon={false} voet={toestand === 'geweigerd'
-            ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
+            ? 'Meldingen staan uit voor nu en zo in de instellingen van je telefoon.'
             : 'Je telefoon waarschuwt je als er iets is.'}>
             <SchakelRij titel="Meldingen" waarde={aan} uit={bezig} kies={(v) => void zet(v)} />
             {toestand === 'geweigerd' ? <GroepRij titel="Instellingen openen" onPress={() => void Linking.openSettings()} /> : null}
