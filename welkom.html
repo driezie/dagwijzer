@@ -61,7 +61,8 @@
     </div>
     <div class="stappen">
       <div class="stap nu" id="stapWifi"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Verbinden met wifi</span></div>
-      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen met de Dagwijzer-app</span></div>
+      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Koppelen met de Dagwijzer-app</span></div>
+      <div class="stap" id="stapKlaar"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen afronden in de app</span></div>
     </div>
     <button class="knop" id="knopWifi" hidden>Wifi kiezen</button>
     <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
@@ -124,7 +125,7 @@
       ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
     } catch (e) { ok = false; }
     if (!ok) {
-      rechts(false); stap('stapWifi', 'nu'); stap('stapApp', '');
+      rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
       if (navigator.onLine === false) tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de Dagwijzer-app op je telefoon.');
       else tekst('Dagwijzer is niet bereikbaar', 'Het scherm heeft wifi, maar komt niet bij de Dagwijzer-server. Het probeert het vanzelf opnieuw.');
       $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
@@ -132,7 +133,7 @@
       return;
     }
     $('knopWifi').hidden = true;
-    stap('stapWifi', 'klaar'); stap('stapApp', 'nu');
+    stap('stapWifi', 'klaar'); stap('stapApp', 'nu'); stap('stapKlaar', '');
     // Step 2: our own key (once; kept until the screen is set up)
     if (!sleutel) {
       try {
@@ -165,7 +166,7 @@
       j = await r.json();
       if (!r.ok) throw new Error(j.fout || 'geen code');
     } catch (e) { return begin(); }
-    if (j.gekoppeld) return klaar(j.naam);
+    if (j.gekoppeld) return toonGekoppeld(j);
     tekst('Stel dit scherm in met de app', 'Open de Dagwijzer-app op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
     rechts(true);
     $('code').textContent = j.code;
@@ -180,6 +181,12 @@
       $('geldig').textContent = 'Nog ' + Math.floor(over / 60) + ':' + String(over % 60).padStart(2, '0') + ' geldig';
     };
     aftellen(); tel = setInterval(aftellen, 1000);
+    volgStatus();
+  }
+
+  // Every 3 seconds: did a phone use the code, and did the app finish its setup steps?
+  function volgStatus() {
+    if (peil) return;
     peil = setInterval(async function () {
       try {
         var r = await haal('/api/tablet/aanmelden/status');
@@ -188,15 +195,26 @@
           return begin();
         }
         var s = await r.json();
-        if (s.gekoppeld) klaar(s.naam);
+        if (s.gekoppeld) toonGekoppeld(s);
       } catch (e) { if (navigator.onLine === false) begin(); /* otherwise again in 3 s */ }
     }, 3000);
+  }
+
+  // Paired: the screen waits here until the last steps in the app are done (an older hub sends no 'klaar')
+  function toonGekoppeld(s) {
+    if (s.klaar !== false) return klaar(s.naam);
+    clearInterval(tel); tel = null;
+    rechts(false); $('knopNieuw').hidden = true;
+    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'nu');
+    tekst('Rond het instellen af in de app', (s.naam ? s.naam + ' heeft' : 'Je telefoon heeft')
+      + ' het scherm gekoppeld. Doorloop de laatste stappen op je telefoon, daarna start Dagwijzer hier vanzelf.');
+    volgStatus();
   }
 
   // Set up: the kiosk app keeps the key and starts Dagwijzer
   function klaar(naam) {
     stop(); rechts(false);
-    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar');
+    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'klaar');
     $('knopWifi').hidden = $('knopNieuw').hidden = true;
     tekst(naam ? 'Ingesteld door ' + naam : 'Het scherm is ingesteld', 'Dagwijzer start nu.');
     setTimeout(function () {

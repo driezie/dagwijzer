@@ -221,12 +221,22 @@ function schermVanCode(invoer) {
   }
   return null;
 }
-// naam: who set it up, shown on the screen; null when the phone gave none yet (the app asks it after pairing)
-function koppelScherm(scherm, naam) {
+// naam: who set it up, shown on the screen; null when the phone gave none yet (the app asks it after pairing).
+// apparaatId: that phone. klaar false: the app still walks through its setup steps, and the screen keeps
+// showing the onboarding until that phone calls POST /api/beheer/scherm/klaar.
+function koppelScherm(scherm, naam, apparaatId = null, klaar = true) {
   scherm.gekoppeld = Date.now(); scherm.door = naam || null;
+  scherm.apparaat = apparaatId; scherm.ingesteld = klaar ? Date.now() : 0;
   schermCodes.delete(scherm.id);
   bewaar(); gewijzigd('opdrachten');
-  log(`Nieuw scherm ingesteld${naam ? ` door ${naam}` : ''}`);
+  log(`Nieuw scherm ${klaar ? 'ingesteld' : 'gekoppeld'}${naam ? ` door ${naam}` : ''}`);
+}
+// Screens set up before this step existed have no 'ingesteld': they count as ready
+const schermKlaar = (s) => s.ingesteld !== 0;
+// Name the screen shows: the phone's current name (the app asks it after pairing), else who set it up
+function schermDoor(s) {
+  const a = s.apparaat && staat.apparaten.find((x) => x.id === s.apparaat);
+  return (a && a.naam !== 'Telefoon' ? a.naam : s.door) || null;
 }
 function appVanSleutel(sleutel) {
   sleutel = String(sleutel || '');
@@ -1101,7 +1111,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/tablet/aanmelden/code' || p === '/api/tablet/aanmelden/status') {
         const scherm = aangemeldScherm(bearer(req), true);
         if (!scherm) return stuur(res, 401, { fout: 'onbekend scherm' });
-        if (scherm.gekoppeld) return stuur(res, 200, { gekoppeld: true, naam: scherm.door });
+        if (scherm.gekoppeld) return stuur(res, 200, { gekoppeld: true, klaar: schermKlaar(scherm), naam: schermDoor(scherm) });
         if (p.endsWith('/status')) return stuur(res, 200, { gekoppeld: false, verlopen: !(schermCodes.get(scherm.id)?.verloopt > Date.now()) });
         if (req.method !== 'POST') return stuur(res, 405, { fout: 'alleen POST' });
         const k = schermCode(scherm);
@@ -1406,7 +1416,7 @@ const server = http.createServer(async (req, res) => {
       const naam = tekstVeld(invoer.naam, 40) || (door.startsWith('google:') ? door.slice(7).split('@')[0] : 'Telefoon');
       if (scherm) {
         const nieuw = nieuwApparaat(naam, platform, door, true);
-        koppelScherm(scherm, tekstVeld(invoer.naam, 40));
+        koppelScherm(scherm, tekstVeld(invoer.naam, 40), nieuw.apparaat.id, false);  // ready once the app's setup is done
         return stuur(res, 200, { ...nieuw, nieuwScherm: true });
       }
       return stuur(res, 200, nieuwApparaat(naam, platform, door));
@@ -1495,8 +1505,16 @@ const server = http.createServer(async (req, res) => {
       const { code } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
       const scherm = schermVanCode(code);
       if (!scherm) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 404, { fout: 'Deze code klopt niet of is verlopen.' }); }
-      koppelScherm(scherm, apparaat.naam);
+      koppelScherm(scherm, apparaat.naam, apparaat.id, true);
       return stuur(res, 200, { ok: true });
+    }
+    // The app finished its setup steps: the screens this phone set up leave the onboarding and start Dagwijzer
+    if (p === '/api/beheer/scherm/klaar' && req.method === 'POST') {
+      if (!apparaat) return stuur(res, 403, { fout: 'Alleen vanuit de app.' });
+      const wachtend = staat.schermen.filter((s) => s.gekoppeld && s.ingesteld === 0 && s.apparaat === apparaat.id);
+      for (const s of wachtend) s.ingesteld = Date.now();
+      if (wachtend.length) { bewaar(); log(`Nieuw scherm klaar, ingesteld door ${apparaat.naam}`); }
+      return stuur(res, 200, { ok: true, schermen: wachtend.length });
     }
     // Phones with the app: pairing codes, list, unpair
     if (p === '/api/beheer/koppelcode' && req.method === 'POST') {

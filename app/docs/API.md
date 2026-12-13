@@ -55,10 +55,12 @@ Een scherm zonder ingebouwde sleutel (kiosk-config `"aanmelden": true`) meldt zi
 (`welkom.html`). Diezelfde `POST /api/app/koppel` werkt dan ook met die code:
 → `200 { sleutel, apparaat: { id, naam, eigenaar: true }, nieuwScherm: true }`: deze telefoon heeft het scherm ingesteld
 en is de **eigenaar**. De app vraagt daarna ook voor wie het scherm is (`POST /api/beheer/profiel { naam }`).
+Het scherm blijft de welkomstpagina tonen tot de app na de laatste stap `POST /api/beheer/scherm/klaar` stuurt
+(app-sleutel; geldt voor de schermen die deze telefoon heeft gekoppeld) → `{ ok, schermen }`.
 → `403 { fout: 'Dit scherm kan alleen de eigenaar toevoegen, vanuit de app.' }` als er al een eigenaar is.
 
 Een tweede scherm voegt de eigenaar toe met `POST /api/beheer/scherm/koppelen { code }` (app-sleutel van de eigenaar;
-anderen krijgen 403, een foute code 404).
+anderen krijgen 403, een foute code 404). Zo'n scherm is meteen klaar.
 
 Routes van het scherm zelf (CORS open, geen cookie):
 
@@ -66,7 +68,7 @@ Routes van het scherm zelf (CORS open, geen cookie):
 |---|---|
 | Aanmelden, eigen sleutel krijgen (max 10 per uur) | `POST /api/tablet/aanmelden` `{ model? }` → `{ sleutel: 'dws_...' }` |
 | Code met QR tonen, 30 minuten | `POST /api/tablet/aanmelden/code` (Bearer `dws_`) → `{ code, verloopt, link }` |
-| Al ingesteld? | `GET /api/tablet/aanmelden/status` (Bearer `dws_`) → `{ gekoppeld, naam? }` |
+| Al ingesteld? | `GET /api/tablet/aanmelden/status` (Bearer `dws_`) → `{ gekoppeld, klaar?, naam? }` (`klaar: false`: de app is nog bezig) |
 
 Zodra het scherm is ingesteld, werkt zijn `dws_`-sleutel overal waar de sleutel van de fotolijst werkt. Een scherm dat
 binnen een dag niemand instelt, vergeet de hub. `apparaten` en `/api/app/ik` hebben een veld `eigenaar`.

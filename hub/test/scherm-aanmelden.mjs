@@ -60,7 +60,10 @@ try {
   check('eerste telefoon is eigenaar van een nieuw scherm', kop.j.nieuwScherm === true && kop.j.apparaat.eigenaar === true, JSON.stringify(kop.j));
   const app = bij(kop.j.sleutel);
   const st1 = await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }));
-  check('scherm ziet dat het is ingesteld, en door wie', st1.j.gekoppeld === true && st1.j.naam === 'Jelte', JSON.stringify(st1.j));
+  check('scherm ziet dat het gekoppeld is, en door wie', st1.j.gekoppeld === true && st1.j.naam === 'Jelte', JSON.stringify(st1.j));
+  check('scherm wacht tot de app klaar is met instellen', st1.j.klaar === false, JSON.stringify(st1.j));
+  const cd1 = await json(await post('/api/tablet/aanmelden/code', {}, bij(sleutel)));
+  check('ook na herladen blijft het scherm wachten', cd1.j.gekoppeld === true && cd1.j.klaar === false, JSON.stringify(cd1.j));
   // Without a name (the app asks it after pairing) the screen shows no stand-in name like "Telefoon"
   const zonder = (await json(await post('/api/tablet/aanmelden', {}))).j.sleutel;
   const codeZ = (await json(await post('/api/tablet/aanmelden/code', {}, bij(zonder)))).j.code;
@@ -70,6 +73,15 @@ try {
   check('ingesteld scherm leest foto\'s', (await fetch(BASIS + '/api/tablet/fotos', { headers: bij(sleutel) })).status === 200);
   const status = await json(await fetch(BASIS + '/api/beheer/status', { headers: app }));
   check('app ziet het scherm aan staan', status.j?.lijst?.online === true, JSON.stringify(status.j?.lijst));
+  check('zonder sleutel kan niemand het scherm klaarmelden', (await post('/api/beheer/scherm/klaar', {})).status === 401);
+  check('nog niet klaar: het scherm wacht nog', (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }))).j.klaar === false);
+  await post('/api/app/naam', { naam: 'Jelte C' }, app);
+  const kl = await json(await post('/api/beheer/scherm/klaar', {}, app));
+  const st2 = (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }))).j;
+  check('na de laatste stap in de app is het scherm klaar', kl.j?.schermen === 1 && st2.klaar === true, JSON.stringify({ kl: kl.j, st2 }));
+  check('scherm toont de naam die in de app is gekozen', st2.naam === 'Jelte C', JSON.stringify(st2));
+  check('nog een keer klaarmelden verandert niets', (await json(await post('/api/beheer/scherm/klaar', {}, app))).j?.schermen === 0);
+  await post('/api/app/naam', { naam: 'Jelte' }, app);
   const ik = await json(await fetch(BASIS + '/api/app/ik', { headers: app }));
   check('app weet dat hij eigenaar is', ik.j?.apparaat?.eigenaar === true, JSON.stringify(ik.j));
 
@@ -80,6 +92,7 @@ try {
   const zKop = await json(await post('/api/beheer/scherm/koppelen', { code: codeZ }, app));
   const stZ = (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(zonder) }))).j;
   check('door de eigenaar toegevoegd: het scherm toont de naam van de eigenaar', zKop.status === 200 && stZ.naam === 'Jelte', JSON.stringify(stZ));
+  check('door de eigenaar toegevoegd: meteen klaar, zonder app-stappen', stZ.klaar === true, JSON.stringify(stZ));
   const lijst = await json(await fetch(BASIS + '/api/beheer/apparaten', { headers: app }));
   check('lijst met telefoons toont de eigenaar', lijst.j.apparaten.filter((a) => a.eigenaar).map((a) => a.naam).join() === 'Jelte', JSON.stringify(lijst.j));
   const tweede = (await json(await post('/api/tablet/aanmelden', {}))).j.sleutel;

@@ -64,7 +64,15 @@ export default function Setup() {
     }
   }
 
-  const klaar = () => void werkSessieBij({ ingesteld: true, nieuwScherm: false });
+  async function klaar() {
+    if (nieuw) {
+      // The new screen keeps showing its onboarding until this call; then it starts Dagwijzer
+      setBezig(true); setFout(null);
+      try { await hub('/api/beheer/scherm/klaar', {}); }
+      catch (e) { setFout((e as Error).message); setBezig(false); return; }
+    }
+    await werkSessieBij({ ingesteld: true, nieuwScherm: false });
+  }
   const wie = voorWie.trim() || 'oma';
   const ikNaam = getSessie()?.naam;
 
@@ -103,7 +111,7 @@ export default function Setup() {
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${ikNaam && ikNaam !== 'Telefoon' ? `, ${ikNaam}` : ''}`}
-                tekst="Dit kun je nu doen." />
+                tekst={nieuw ? 'Tik op Beginnen, dan start Dagwijzer op het scherm. Dit kun je daarna doen.' : 'Dit kun je nu doen.'} />
               <View style={st.lijst}>
                 {nieuw ? <Tip icon="phone" tekst="Nodig familie uit, onder Instellingen" /> : null}
                 <Tip icon="chat" tekst={`Stuur ${wie} een bericht, met antwoordknoppen`} />
@@ -132,7 +140,7 @@ export default function Setup() {
               <Overslaan label="Niet nu" onPress={verder} />
             </>
           ) : (
-            <Button label="Beginnen" onPress={klaar} />
+            <Button label="Beginnen" onPress={() => void klaar()} bezig={bezig} />
           )}
         </View>
       </ScrollView>
