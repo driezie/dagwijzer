@@ -1,21 +1,32 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { Melding } from '@/components/ui';
 import { Avatar } from '@/components/ui/avatar';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
-import { uitloggen } from '@/lib/api';
+import { hub, uitloggen } from '@/lib/api';
 import { useSessie } from '@/lib/session';
 
-// Instellingen: oma's card on top, then the photo frame, you, about, and logging out. Grouped rows with
-// plain line icons, like the settings of the Claude app.
+// Instellingen: oma's card on top, then the photo frame, you, about (with the app version and updating
+// the photo frame, as Pootpad has it), and logging out. Grouped rows with plain line icons, like the
+// settings of the Claude app. Help for a photo frame that is off opens from the status card on Vandaag.
 export default function Instellingen() {
   const { sessie } = useSessie();
   const profiel = useProfiel();
   useEffect(() => { void laadProfiel(); }, []);
+  const versie = Constants.expoConfig?.version ?? '';
+  const build = Constants.expoConfig?.ios?.buildNumber;
+  const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
+
+  async function werkLijstBij() {
+    setMelding(null);
+    try { await hub('/api/beheer/lijst/opdracht', { type: 'update' }); setMelding({ tekst: 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.' }); }
+    catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
+  }
 
   function vraagUitloggen() {
     Alert.alert('Uitloggen?', 'Je kunt daarna weer inloggen met een nieuwe code van de fotolijst.', [
@@ -32,15 +43,16 @@ export default function Instellingen() {
       <Groep titel="Fotolijst">
         <GroepRij titel="Kleuren" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
         <GroepRij titel="Afspraken" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
-        <GroepRij titel="Hulp bij de fotolijst" icon="wrench" speel="wiebel" onPress={() => router.push('/onderhoud')} />
       </Groep>
       <Groep titel="Jij">
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />
         <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
       </Groep>
-      <Groep titel="Over Dagwijzer">
-        <GroepRij titel="Versie" icon="info" waarde={Constants.expoConfig?.version ?? ''} />
+      <Groep titel="Over Dagwijzer" voet="Dagwijzer is een app van Driezie Studio uit Ede.">
+        <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} />
+        <GroepRij titel="Fotolijst bijwerken" sub="Hij werkt zichzelf bij. Niet wachten kan ook." icon="download" speel="sprong" onPress={() => void werkLijstBij()} />
       </Groep>
+      <Melding tekst={melding?.tekst} fout={melding?.fout} />
       <Groep voet={sessie?.naam ? `Ingelogd als ${sessie.naam}. De fotolijst blijft gewoon werken.` : 'De fotolijst blijft gewoon werken.'}>
         <GroepRij titel="Uitloggen" icon="logout" gevaar onPress={vraagUitloggen} />
       </Groep>
