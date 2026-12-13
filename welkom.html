@@ -189,7 +189,7 @@
         }
         var s = await r.json();
         if (s.gekoppeld) klaar(s.naam);
-      } catch (e) { /* again in 3 s */ }
+      } catch (e) { if (navigator.onLine === false) begin(); /* otherwise again in 3 s */ }
     }, 3000);
   }
 
@@ -210,6 +210,7 @@
   $('knopWifi').addEventListener('click', function () { if (KIOSK && KIOSK.instellingen) KIOSK.instellingen('wifi'); });
   $('knopNieuw').addEventListener('click', function () { nieuweCode(); });
   // Back from the wifi settings: look again straight away
+  window.addEventListener('offline', function () { if (peil) begin(); });  // wifi gone while the code shows: back to the wifi step
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !peil) begin(); });
   // Fade in once the font is there, so the text does not change letter shape while it appears
   var toon = function () {
