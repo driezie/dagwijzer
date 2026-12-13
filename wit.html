@@ -255,8 +255,7 @@
   .volbericht { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--wit);
                 display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--rand); gap: var(--s5); }
   .volbericht[hidden] { display: none; }
-  /* At night a new message does not jump onto the screen by itself, but tapping Lezen always opens it */
-  html[data-deel="nacht"] .volbericht:not(.hand) { display: none; }
+  /* A new message comes onto the whole screen at night too (white on dark navy, readable on a dimmed screen); only sound and light stay off */
   .volbericht .label { position: absolute; top: var(--rand); left: var(--rand); display: flex; align-items: center; gap: var(--s3); font-size: 3vmin; color: var(--aqua); }
   .volbericht .label svg { width: 3.4vmin; height: 3.4vmin; }
   .volbericht .afzender { width: 18vmin; height: 18vmin; border-radius: 50%; background: var(--aqua); color: var(--navy);
@@ -724,12 +723,12 @@
   }
 
   // ── The family's current message as a fixed card: in Vandaag in full, in Week and one day compact ──
-  // It stays after reading and after answering ("Je antwoordde"), until the family takes it away, its "tot" date
-  // has passed (DW.BERICHT is then empty) or it is night. Answering works the same everywhere, through DW.beantwoord.
+  // It stays after reading and after answering ("Je antwoordde"), until the family takes it away or its "tot" date
+  // has passed (DW.BERICHT is then empty), at night too. Answering works the same everywhere, through DW.beantwoord.
   let vastSleutel = null;
   function vastBerichtNu(d) {
     const b = DW.BERICHT;
-    if (!b || !b.id || !b.tekst || DW.dagdeel(d).key === 'nacht') return null;
+    if (!b || !b.id || !b.tekst) return null;
     const h = DW.berichten().find((x) => x.id === b.id);
     return { id: b.id, van: b.van, tekst: b.tekst, opties: b.opties && b.opties.length ? b.opties : ANTWOORDEN,
       antwoord: (h && h.antwoord) || null, tijd: h && h.tijd };
@@ -914,12 +913,14 @@
   }
   $('volLater').addEventListener('click', () => { stopVolGeluid(); $('volbericht').hidden = true; });
   // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
-  // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered
+  // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered.
+  // A message that arrives at night stays silent, also once the morning starts while it is still open.
   const BERICHT_GELUID_MS = 5 * 60000;
   let volGeluidKlok = null;
   function stopVolGeluid() { clearInterval(volGeluidKlok); volGeluidKlok = null; }
   function startVolGeluid(id) {
     stopVolGeluid();
+    if (DW.dagdeel(DW.nu()).key === 'nacht') return;
     DW.geluid('bericht');
     let herhaald = 0;
     volGeluidKlok = setInterval(() => {

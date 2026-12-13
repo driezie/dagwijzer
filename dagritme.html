@@ -495,7 +495,7 @@
   // Na 2 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
   const TERUG_NA_MS = 2 * 60000;
-  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt nog 3 keer, om de 5 minuten (niet 's nachts)
+  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt nog 3 keer, om de 5 minuten (een bericht van 's nachts blijft stil)
   let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
   let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
   let laatsteAanraking = 0;
@@ -597,12 +597,12 @@
   function geluid(soort, naam) { return DW.geluid(soort, naam); }
 
   // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
-  // Het bericht blijft staan tot oma op een knop tikt (en is 's nachts even uit beeld). Terugkijken kan via "Berichten".
+  // Het bericht blijft staan tot oma op een knop tikt, ook 's nachts (dan zonder geluid). Terugkijken kan via "Berichten".
   let berichtOpen = null, berichtTimer = null;
   try { localStorage.removeItem('dagwijzer-bericht-weggezet'); } catch (e) { /* oud: berichten gingen vroeger vanzelf weg */ }
   function toonBericht(s) {
     const b = DW.BERICHT;
-    const moetZien = b && b.id && !s.nacht && !moment && DW.berichtGelezen() !== b.id;
+    const moetZien = b && b.id && !moment && DW.berichtGelezen() !== b.id;
     if (!moetZien) { if (berichtOpen && (!b || b.id !== berichtOpen)) sluitBericht(); return; }
     if (berichtOpen === b.id) return;
     berichtOpen = b.id;
@@ -632,8 +632,9 @@
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
     // Blijft staan tot oma tikt. Het belletje klinkt nog 3 keer (na 5, 10 en 15 minuten), daarna stil;
-    // het bericht blijft gewoon in beeld. geluid() zwijgt 's nachts.
+    // het bericht blijft gewoon in beeld. 's Nachts klinkt niets, ook niet als het om 7:00 nog open staat.
     clearInterval(berichtTimer);
+    if (s.nacht) return;
     let herhaald = 0;
     berichtTimer = setInterval(() => {
       if (!berichtOpen || herhaald >= 3) { clearInterval(berichtTimer); return; }
