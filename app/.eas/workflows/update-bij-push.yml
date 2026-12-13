@@ -1,0 +1,22 @@
+# Every push to main that changes the app sends an over-the-air update to the installed app (TestFlight and later
+# the stores), channel production. Runs on Expo's servers, so no computer has to be on.
+# Only JavaScript, screens and images travel this way: a new native module, the app icon or permissions need a new
+# build (eas build), and then the app version in app.json goes up so old builds don't get code they can't run.
+name: App-update bij push naar main
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - app/**
+
+jobs:
+  update:
+    name: Update naar de app
+    type: update
+    environment: production
+    params:
+      channel: production
+      platform: all
+      message: ${{ github.commit_message }}
