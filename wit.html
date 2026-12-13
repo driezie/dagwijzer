@@ -1268,11 +1268,13 @@
   // Touch: back to the day overview. ?dia=10 in the URL starts it after 10 seconds (for testing).
   const DIA_NA_MS = (Number(new URLSearchParams(location.search).get('dia')) || 180) * 1000;
   const DIA_WISSEL_MS = 12000;
-  // After an hour of photos the frame goes back to Vandaag and stays there: the slideshow only starts again
-  // with "Nu bekijken" in the profile, or by itself on the next day (?diamax=60 in the URL: after 60 seconds, for testing)
+  // After an hour of photos the frame goes back to Vandaag and stays there: from then on the slideshow only starts
+  // with "Nu bekijken" in the profile, also after a restart (?diamax=60 in the URL: after 60 seconds, for testing)
   const DIA_MAX_MS = (Number(new URLSearchParams(location.search).get('diamax')) || 3600) * 1000;
-  let diaSinds = 0, diaGenoegOp = null;  // the day the hour ran out
-  const diaGenoeg = () => diaGenoegOp === DW.nu().toDateString();
+  const DIA_HANDMATIG = 'dagwijzer-dia-handmatig';
+  let diaSinds = 0;
+  const diaGenoeg = () => { try { return localStorage.getItem(DIA_HANDMATIG) === '1'; } catch (e) { return false; } };
+  const zetDiaGenoeg = () => { try { localStorage.setItem(DIA_HANDMATIG, '1'); } catch (e) { /* no storage */ } };
   const FOTOCACHE = 'dagwijzer-fotos';
   let fotos = [];
   try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
@@ -1482,7 +1484,7 @@
   $('fotosNu').addEventListener('click', async () => {
     if (!fotos.length) await laadFotos();
     if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
-    sluit(); diaGenoegOp = null; diaHand = true; startDia();
+    sluit(); diaHand = true; startDia();
   });
   // Hold a photo 2 seconds: ask whether it may go. While asking, the slideshow stands still on that photo.
   let diaHoud = null, diaGehouden = false, wegFoto = null, wegKlok = null;
@@ -1541,7 +1543,7 @@
   setInterval(() => {
     if (!diaAan && magDia()) startDia();
     else if (diaAan && $('diaWeg').hidden && Date.now() - diaSinds >= DIA_MAX_MS) {
-      diaGenoegOp = DW.nu().toDateString(); stopDia();
+      zetDiaGenoeg(); stopDia();
       if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
     }
     else if (diaAan && (bericht || !$('volbericht').hidden || (!diaHand && DW.dagdeel(DW.nu()).key === 'nacht'))) stopDia();  // a new message or the night goes first
