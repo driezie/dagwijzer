@@ -42,6 +42,9 @@
   body[data-dagdeel="nacht"] { --op-accent: #070A14; }
 
   .scherm { height: 100vh; display: grid; grid-template-columns: 40% 1fr; }
+  /* Another colour theme fades in instead of jumping (html.licht turns this off, see below) */
+  body { transition: background-color .4s ease, color .4s ease; }
+  @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 
   /* Linkerkant: wanneer is het */
   .zij {
@@ -755,6 +758,7 @@
   m('k-sluit').onclick = sluitKleuren;
 
   let eersteRender = true;
+  let vorigBeeld = null;  // view and day of the last drawing (see teken)
   let opstarten = true;  // zolang het opstartscherm er nog staat
   let vorigeTijd = '';
   let vorigNu = '';
@@ -782,9 +786,14 @@
     const tab = weergave === 'dag' ? 'week' : weergave;
     document.querySelectorAll('.tabs button').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.w === tab)));
     const scrollVoor = lijst.scrollTop;
+    // Same view and day, new content (from the hub): only what changed moves (DW.verversLijst). Another view: just redraw.
+    const beeld = [weergave, gekozenDag, DW.datum(d)].join('|');
+    const zelfdeBeeld = beeld === vorigBeeld;
+    vorigBeeld = beeld;
+    const zet = (doel, html) => { if (zelfdeBeeld) DW.verversLijst(doel, html); else doel.innerHTML = html; };
 
     if (weergave === 'dag') {
-      lijst.innerHTML = dagHtml(d, gekozenDag);
+      zet(lijst, dagHtml(d, gekozenDag));
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
       return;
@@ -793,7 +802,7 @@
     if (weergave === 'week') {
       kop('Deze week');
       vastEl.innerHTML = ''; vastEl.dataset.html = '';
-      lijst.innerHTML = weekHtml(d);
+      zet(lijst, weekHtml(d));
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
       return;
@@ -804,24 +813,24 @@
     kop('Vandaag');
     // Wat de hele dag duurt (bv. "Sanne komt logeren") blijft altijd zichtbaar onder "Vandaag"
     const vastHtml = heleDagHtml(s.items.filter((i) => i.heleDag));
-    if (vastEl.dataset.html !== vastHtml) { vastEl.innerHTML = vastHtml; vastEl.dataset.html = vastHtml; }
+    if (vastEl.dataset.html !== vastHtml) { zet(vastEl, vastHtml); vastEl.dataset.html = vastHtml; }
     let lijnGezet = false;
     s.items.filter((i) => !i.heleDag).forEach((i) => {
       if (!s.huidig && !lijnGezet && i.fase === 'straks') {
-        html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+        html += `<div class="nu-lijn" data-k="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
         lijnGezet = true;
       }
-      html += `<div class="rij ${i.fase}">
+      html += `<div class="rij ${i.fase}" data-k="${i.tijd}|${String(i.titel).replace(/"/g, '&quot;')}">
         <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
         <span class="icoon">${i.icoon}</span>
         <span class="titel">${i.titel}<span class="hint">${i.hint}</span></span>
         ${eindLabel(d, i)}
       </div>`;
     });
-    if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+    if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn" data-k="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
     // Lege ruimte onderaan, zodat ook het laatste moment van de dag in het midden kan staan
     html += '<div class="ruimte" aria-hidden="true"></div>';
-    lijst.innerHTML = html;
+    zet(lijst, html);
     // Scrollpositie bewaren bij het verversen, behalve als we naar nu moeten
     if (naarNu || stil) scrollNaarNu(naarNu && scrollVoor === 0 ? 'auto' : 'smooth');
     else lijst.scrollTop = scrollVoor;
@@ -837,7 +846,7 @@
       // Geen inschuif-animatie bij het starten: het opstartscherm vervaagt en alles staat er al
       if (!eersteRender && !opstarten) {
         if (tijd !== vorigeTijd) G.fromTo('#digi', { opacity: 0.35, y: -8 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
-        if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });
+        if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.97 }, { scale: 1, duration: 0.4, ease: 'power2.out' });
       }
     }
     if (!eersteRender && nu && nu !== vorigNu && !s.nacht) geluid('moment');

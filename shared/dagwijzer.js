@@ -474,10 +474,11 @@ const DW = (() => {
     } catch (e) { return undefined; }
   }
 
+  let tekenOpnieuw = null;  // the page's draw function, set in start()
   function voerUit(o) {
     const herlaad = () => setTimeout(() => location.reload(), 1500);  // long enough to see the notice first
     if (o.type === 'herladen') herlaad();
-    else if (o.type === 'ritme') laadAgenda();  // routine changed on the admin page: fetch it now
+    else if (o.type === 'ritme') laadAgenda().then(() => { if (tekenOpnieuw) tekenOpnieuw(); });  // routine changed: fetch it and draw it now
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
@@ -656,6 +657,114 @@ const DW = (() => {
     }
   }
 
+  // ── Calm changes: what comes in or goes away fades, the rest slides into place (FLIP) ──
+  // Short and soft (300 ms, ease-out), never bouncy: it is for someone with dementia. With prefers-reduced-motion,
+  // the light mode for slow hardware ("licht" in the app config) or without the Web Animations API: no motion at all.
+  const RUSTIG = (() => {
+    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (e) { /* old browser */ }
+    try { return !!(window.Kiosk && JSON.parse(window.Kiosk.config()).licht); } catch (e) { return false; }
+  })();
+  if (RUSTIG) document.documentElement.classList.add('dw-rustig');
+  const kanBewegen = () => !RUSTIG && !!(document.body && document.body.animate);
+  const ZACHT = 'cubic-bezier(.2,.8,.2,1)';
+  function beweeg(el, frames, ms, wacht, fill) {
+    if (!kanBewegen() || !el.animate) return null;
+    try { return el.animate(frames, { duration: ms || 300, delay: wacht || 0, easing: ZACHT, fill: fill || 'backwards' }); } catch (e) { return null; }
+  }
+  // An element's key: data-k when the page sets it, otherwise its class and text
+  const sleutelVan = (n) => (n.getAttribute && n.getAttribute('data-k')) || (n.className + '|' + n.textContent).slice(0, 300);
+  function sleutels(lijst) {
+    const tel = {};
+    return lijst.map((n) => { const k = sleutelVan(n); tel[k] = (tel[k] || 0) + 1; return k + '#' + tel[k]; });
+  }
+  // Replace the children of doel with nieuw (nodes, or an HTML string). Unchanged children stay as they are,
+  // new ones fade in, removed ones fade out where they were, and the rest slides to its new place.
+  // Returns true when it animated. Nothing moves when nothing changed.
+  function verversLijst(doel, nieuw) {
+    if (typeof nieuw === 'string') {
+      const t = document.createElement('div'); t.innerHTML = nieuw;
+      nieuw = Array.prototype.filter.call(t.childNodes, (n) => n.nodeType === 1);
+    }
+    const oud = Array.prototype.filter.call(doel.children, (n) => !n.dwWeg);
+    const zet = (lijst) => {
+      Array.prototype.slice.call(doel.childNodes).forEach((n) => { if (!n.dwWeg) doel.removeChild(n); });
+      lijst.forEach((n) => doel.appendChild(n));
+    };
+    if (!kanBewegen() || !oud.length || !doel.getClientRects().length) { zet(nieuw); return false; }
+    const oudK = sleutels(oud), nieuwK = sleutels(nieuw);
+    const perSleutel = {}; oudK.forEach((k, i) => { perSleutel[k] = oud[i]; });
+    const resultaat = nieuw.map((n, i) => { const o = perSleutel[nieuwK[i]]; return o && o.isEqualNode(n) ? o : n; });
+    if (resultaat.length === oud.length && resultaat.every((n, i) => n === oud[i])) return false;  // nothing changed
+    const voor = new Map(oud.map((n) => [n, n.getBoundingClientRect()]));
+    const kader = doel.getBoundingClientRect();
+    if (getComputedStyle(doel).position === 'static') doel.style.position = 'relative';
+    zet(resultaat);
+    // Gone: fade out where it stood, out of the flow, so the rest can slide up meanwhile
+    oud.forEach((o, i) => {
+      if (nieuwK.indexOf(oudK[i]) >= 0) return;
+      const r = voor.get(o);
+      o.dwWeg = true;
+      Object.assign(o.style, { position: 'absolute', margin: '0', pointerEvents: 'none', boxSizing: 'border-box',
+        top: (r.top - kader.top + doel.scrollTop) + 'px', left: (r.left - kader.left + doel.scrollLeft) + 'px',
+        width: r.width + 'px', height: r.height + 'px' });
+      doel.appendChild(o);
+      const a = beweeg(o, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], 260);
+      const weg = () => { if (o.parentNode) o.parentNode.removeChild(o); };
+      if (a) a.onfinish = weg; else weg();
+      if (a) o.style.opacity = '0';
+    });
+    // Stayed or changed: slide from the old place; new: fade in and slide up a little
+    resultaat.forEach((n, i) => {
+      const o = perSleutel[nieuwK[i]];
+      if (!o) { beweeg(n, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 320, 80); return; }
+      const dy = voor.get(o).top - n.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) beweeg(n, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], 320);
+    });
+    return true;
+  }
+  // Show or hide a popup or card calmly: fade with a small shift and scale. The hidden state changes at once
+  // (code may check .hidden straight away); when hiding, a copy fades out on top. opties.hoogte: for an element
+  // in the flow, so what is below closes up smoothly instead of jumping.
+  function inUit(el, ja, opties) {
+    opties = opties || {};
+    const van = { opacity: 0, transform: `translateY(${opties.y == null ? 8 : opties.y}px) scale(${opties.schaal || 0.98})` };
+    if (ja) {
+      if (el.dwSluit) { const a = el.dwSluit; el.dwSluit = null; a.cancel(); return; }  // was closing: stay
+      if (!el.hidden) return;
+      el.hidden = false;
+      if (opties.hoogte && kanBewegen()) {
+        const h = el.offsetHeight, cs = getComputedStyle(el);
+        beweeg(el, [Object.assign({ height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, van),
+          { height: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden', opacity: 1, transform: 'none' }], 300);
+      } else beweeg(el, [van, { opacity: 1, transform: 'none' }], 280);
+      return;
+    }
+    if (el.hidden) return;
+    if (!kanBewegen() || !el.getClientRects().length) { el.hidden = true; return; }
+    if (opties.hoogte) {
+      // In the flow: animate the element itself, then hide it (nothing checks its hidden state meanwhile)
+      const h = el.offsetHeight, cs = getComputedStyle(el);
+      const a = beweeg(el, [{ height: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden', opacity: 1, transform: 'none' },
+        Object.assign({ height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, van)], 280, 0, 'forwards');
+      el.dwSluit = a;
+      if (a) a.onfinish = () => { if (el.dwSluit === a) { el.dwSluit = null; el.hidden = true; a.cancel(); } }; else el.hidden = true;
+      return;
+    }
+    const kopie = el.cloneNode(true);
+    kopie.removeAttribute('id');
+    Array.prototype.forEach.call(kopie.querySelectorAll('[id]'), (n) => n.removeAttribute('id'));
+    kopie.dwWeg = true;
+    kopie.setAttribute('aria-hidden', 'true');
+    kopie.style.pointerEvents = 'none';
+    el.parentNode.insertBefore(kopie, el.nextSibling);
+    el.hidden = true;
+    const a = beweeg(kopie, [{ opacity: 1, transform: 'none' }, van], 260);
+    const weg = () => { if (kopie.parentNode) kopie.parentNode.removeChild(kopie); };
+    if (a) { kopie.style.opacity = '0'; a.onfinish = weg; } else weg();
+  }
+  // Something on screen got new content (a name, a picture): a short soft fade
+  const zachtNieuw = (el) => beweeg(el, [{ opacity: 0.25 }, { opacity: 1 }], 320);
+
   // ── Klok tekenen (SVG, geen secondewijzer: rustiger) ───────────────
   function analogeKlok(el, d) {
     if (!el.dataset.ready) {
@@ -687,6 +796,7 @@ const DW = (() => {
   // zo kan het opstartscherm blijven staan tot alles op zijn plek staat.
   function start(render) {
     const run = () => { render(nu()); stip(); };
+    tekenOpnieuw = run;
     const eerste = [];
     if (BRON.ritme || BRON.bericht) {
       laadCache();
@@ -789,7 +899,7 @@ const DW = (() => {
     } catch (e) { /* no sound possible */ }
   }, { passive: true });
 
-  return { hubFetch, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  return { hubFetch, verversLijst, inUit, zachtNieuw, beweeg, RUSTIG, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; },

@@ -251,6 +251,11 @@
   .knop.zacht { background: var(--rij); color: var(--wit); }
   .knop:disabled { opacity: 0.35; }
   .weektitel { display: flex; align-items: baseline; justify-content: space-between; }
+  /* A new colour choice fades in instead of jumping (not with reduced motion or on slow hardware: html.dw-rustig) */
+  body, .links, .rechts, .rij, .vastkaart, .dagrij, .knop, .vel { transition: background-color 400ms ease, color 400ms ease; }
+  html.dw-rustig body, html.dw-rustig .links, html.dw-rustig .rechts, html.dw-rustig .rij, html.dw-rustig .vastkaart,
+  html.dw-rustig .dagrij, html.dw-rustig .knop, html.dw-rustig .vel { transition: none; }
+  @media (prefers-reduced-motion: reduce) { body, .links, .rechts, .rij, .vastkaart, .dagrij, .knop, .vel { transition: none; } }
   /* ── Fullscreen message ── */
   .volbericht { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--wit);
                 display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--rand); gap: var(--s5); }
@@ -503,19 +508,29 @@
     return v;
   };
   const el = (tag, cls, tekst) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; };
-  let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '';
+  let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '', laatsteBeeld = null;
 
   // Who this Dagwijzer belongs to. Built-in default; the hub may set another name and picture (see laadProfiel below)
   const PROFIEL = { naam: 'Oma', foto: 'img/profiel/oma.jpg' };
   const PROFIELCACHE = 'dagwijzer-profiel';
   function toonNaam(naam) {
+    const anders = $('profielNaam').textContent && $('profielNaam').textContent !== naam;
     $('knopProfiel').textContent = $('profielLetter').textContent = naam.charAt(0).toUpperCase();
     $('profielNaam').textContent = naam;
+    if (anders) [$('knopProfiel'), $('profielLetter'), $('profielNaam')].forEach(DW.zachtNieuw);
   }
   // Profile picture; the initial stays underneath in case the picture does not load
   function toonFoto(url) {
     const f = new Image();
-    f.onload = () => { for (const a of [$('knopProfiel'), $('profielLetter')]) { a.style.backgroundImage = `url("${url}")`; a.classList.add('foto'); } };
+    f.onload = () => {
+      for (const a of [$('knopProfiel'), $('profielLetter')]) {
+        const nieuw = `url("${url}")`;
+        if (a.style.backgroundImage === nieuw) continue;  // the same picture: nothing moves
+        const anders = a.classList.contains('foto');  // a new picture replaces an old one: fade it in softly
+        a.style.backgroundImage = nieuw; a.classList.add('foto');
+        if (anders) DW.zachtNieuw(a);
+      }
+    };
     f.src = url;
   }
   try { const c = JSON.parse(localStorage.getItem(PROFIELCACHE)); if (c && c.naam) PROFIEL.naam = String(c.naam); } catch (e) { /* no cache yet */ }
@@ -670,6 +685,7 @@
     for (const i of uniek(s.items)) {
       const titel = plat(i.titel);
       const r = el('div', 'rij ' + (i.fase === 'nu' ? 'nu' : i.fase === 'klaar' ? 'klaar' : ''));
+      r.dataset.k = `${i.tijd}|${titel}`;
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
@@ -757,25 +773,41 @@
     if (sleutel === vastSleutel) return;
     vastSleutel = sleutel;
     for (const [doel, compact] of [[$('vastBericht'), tab === 'week'], [$('vastBerichtDag'), true]]) {
-      doel.hidden = !v;
-      doel.replaceChildren(...(v ? [vastBerichtKaart(v, compact)] : []));
+      if (!v) { DW.inUit(doel, false, { hoogte: true, y: -8 }); continue; }  // taken away or expired: fades and closes up
+      const oud = doel.firstElementChild;
+      const kaart = vastBerichtKaart(v, compact);
+      doel.replaceChildren(kaart);
+      if (doel.hidden || doel.dwSluit) { DW.inUit(doel, true, { hoogte: true, y: -8 }); continue; }
+      // Answered: the answer fades in; a new text: the whole card
+      if (oud && oud.querySelector('.inhoud').textContent !== v.tekst) DW.zachtNieuw(kaart);
+      else if (oud && oud.querySelector('.antwoorden').textContent !== kaart.querySelector('.antwoorden').textContent) DW.zachtNieuw(kaart.querySelector('.antwoorden'));
     }
   }
 
   // One day in full, opened from the week
+  let dagOpen = null;
   function toonDag(dag, n) {
     $('dagTitel').textContent = n === 0 ? 'Vandaag' : n === 1 ? 'Morgen' : `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
+    dagOpen = dag;
+    $('dagItems').replaceChildren(...dagRijen(dag));
+    open($('velDag'));
+  }
+  // While one day is open, a change from the hub comes in smoothly there too
+  function verversDag() {
+    if (dagOpen && !$('velDag').hidden) DW.verversLijst($('dagItems'), dagRijen(dagOpen));
+  }
+  function dagRijen(dag) {
     const items = uniek(DW.vandaag(dag));
-    $('dagItems').replaceChildren(...(items.length ? items.map((i) => {
+    return items.length ? items.map((i) => {
       const titel = plat(i.titel);
       const r = el('div', 'rij');
+      r.dataset.k = `${i.tijd}|${titel}`;
       const tekst = el('div'); tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
       if (i.hint) tekst.append(el('p', 'hint', plat(i.hint)));
       r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       return r;
-    }) : [el('p', 'leeg', 'Er staat niets op de planning.')]));
-    open($('velDag'));
+    }) : [el('p', 'leeg', 'Er staat niets op de planning.')];
   }
 
   function render(d, animeer) {
@@ -790,20 +822,25 @@
     $('teller').hidden = !bericht;
     // The family took back the message that opened by itself: close it
     const vol = $('volbericht');
-    if (!vol.hidden && vol.dataset.vanzelf && !(b && b.tekst && b.id === vol.dataset.vanzelf)) { stopVolGeluid(); vol.hidden = true; }
+    if (!vol.hidden && vol.dataset.vanzelf && !(b && b.tekst && b.id === vol.dataset.vanzelf)) { stopVolGeluid(); verbergVol(); }
     setTimeout(nieuwBerichtVol, 0);
     $('knopBerichten').classList.toggle('nieuw', !!bericht);
 
     links(d, dd);
     diaTijd(d, dd);
     tekenVastBericht(d);
+    verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
       tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
+      // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
+      const zelfdeBeeld = !animeer && laatsteBeeld === JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
+      laatsteBeeld = JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
       laatsteSleutel = sleutel;
-      l.replaceChildren(...(tab === 'week' ? weekLijst(d) : vandaagLijst(s)));
+      const nieuw = tab === 'week' ? weekLijst(d) : vandaagLijst(s);
+      if (zelfdeBeeld) DW.verversLijst(l, nieuw); else l.replaceChildren(...nieuw);
       if (animeer) {
         l.classList.remove('wissel'); void l.offsetWidth; l.classList.add('wissel');
         clearTimeout(render.klaar); render.klaar = setTimeout(() => l.classList.remove('wissel'), 700);
@@ -865,10 +902,11 @@
   // Sheets: open with a button, close with "Sluiten" or by themselves after two minutes
   let velKlok = null;
   function open(vel) {
-    document.querySelectorAll('.vel').forEach((v) => { v.hidden = v !== vel; });
+    document.querySelectorAll('.vel').forEach((v) => { if (v !== vel) DW.inUit(v, false); });
+    DW.inUit(vel, true);
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
   }
-  function sluit() { document.querySelectorAll('.vel').forEach((v) => { v.hidden = true; }); clearTimeout(velKlok); }
+  function sluit() { document.querySelectorAll('.vel').forEach((v) => { DW.inUit(v, false); }); clearTimeout(velKlok); dagOpen = null; }
   document.querySelectorAll('.vel .sluit').forEach((k) => k.addEventListener('click', sluit));
 
   const wanneer = (t) => {
@@ -905,13 +943,15 @@
     v.hidden = false; v.classList.remove('erin'); void v.offsetWidth; v.classList.add('erin');
     try { localStorage.setItem(GEZIEN, b.id); } catch (e) { /* no storage */ }
   }
+  // Fades out with a small shift (DW.inUit); the 'erin' class goes first, so the fading copy does not slide in again
+  function verbergVol() { $('volbericht').classList.remove('erin'); DW.inUit($('volbericht'), false); }
   function sluitVol() {
     stopVolGeluid();
-    $('volbericht').hidden = true;
+    verbergVol();
     if (bericht) DW.markeerGelezen(bericht.id);
     render(DW.nu());
   }
-  $('volLater').addEventListener('click', () => { stopVolGeluid(); $('volbericht').hidden = true; });
+  $('volLater').addEventListener('click', () => { stopVolGeluid(); verbergVol(); });
   // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
   // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered.
   // A message that arrives at night stays silent, also once the morning starts while it is still open.
@@ -1030,7 +1070,15 @@
     clearTimeout(meldingKlok); meldingKlok = setTimeout(() => $('melding').classList.remove('aan'), 5000);
   }
   addEventListener('dw-opdracht', (e) => { const t = MELDINGEN[e.detail && e.detail.type]; if (t) toonMelding(t); });
-  addEventListener('dw-fotos', () => { laadFotos(); });
+  // New or removed photos: a new one comes next in the slideshow, a removed one is skipped; the change is a crossfade
+  addEventListener('dw-fotos', async () => {
+    const voor = fotos.map((f) => f.id);
+    await laadFotos();
+    const ids = fotos.map((f) => f.id);
+    diaRij = diaRij.filter((f) => ids.indexOf(f.id) >= 0);
+    diaRij.unshift(...fotos.filter((f) => voor.indexOf(f.id) < 0));
+    if (diaAan && diaVorige && ids.indexOf(diaVorige.id) < 0) { if (fotos.length) volgendeFoto(); else stopDia(); }  // the last one gone: the slideshow fades out
+  });
   addEventListener('dw-profiel', () => { laadProfiel(); });
   // After an update: say once that the new version is there
   try {
