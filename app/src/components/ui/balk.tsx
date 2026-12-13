@@ -1,10 +1,10 @@
 // Buttons for the top bar and the floating main action, in the style of the Claude app: round 44 pt
 // buttons, several buttons together in one pill, and one wide button that floats above the tab bar.
-// On iOS 26 the round shapes are real Liquid Glass; elsewhere a flat white shape with a hairline.
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+// Our own flat white shape with a hairline, the same as the pill in the tab bar, on every platform
+// (no Liquid Glass from iOS), so the top and the bottom of a page look like one set.
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { T } from '@/components/ui';
@@ -13,11 +13,8 @@ import { C, MaxWidth, Radius, Size, Space } from '@/constants/theme';
 import { Icon, type IconName } from './icon';
 import { knopTik, type Speel, useIndruk, useSpeel } from './tik';
 
-const glas = () => Platform.OS === 'ios' && isLiquidGlassAvailable();
-
 /** The round or pill-shaped surface behind header buttons. */
 function Vorm({ children, style }: { children: ReactNode; style: object }) {
-  if (glas()) return <GlassView isInteractive glassEffectStyle="regular" style={style}>{children}</GlassView>;
   return <View style={[style, st.plat]}>{children}</View>;
 }
 
