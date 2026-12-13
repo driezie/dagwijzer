@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Keuze, Melding, Rij, Scherm, T, Veldgroep } from '@/components/ui';
-import { Button, Card } from '@/components/ui/kit';
+import { Keuze, Melding, Rij, T, Veldgroep } from '@/components/ui';
+import { RondeKnop } from '@/components/ui/balk';
+import { Card } from '@/components/ui/kit';
+import { OptieMenu } from '@/components/ui/menu';
+import { Pagina } from '@/components/ui/pagina';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C } from '@/constants/theme';
@@ -25,19 +28,24 @@ export default function RitmeScherm() {
     catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
-  function terug() {
-    Alert.alert('Terug naar het standaardritme?', 'Dan blijven alleen avondeten om 17:00 en bedtijd om 22:00 over.', [
-      { text: 'Annuleren', style: 'cancel' },
-      { text: 'Terugzetten', style: 'destructive', onPress: async () => {
-        try { await standaardRitme(); setMelding({ tekst: 'Terug naar het standaardritme.' }); }
-        catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-      } },
-    ]);
+  // Chosen in the options menu, which already says what stays.
+  async function terug() {
+    setMelding(null);
+    try { await standaardRitme(); setMelding({ tekst: 'Terug naar het standaardritme.' }); }
+    catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
   return (
-    <Scherm titel="Dagritme" intro="Vaste momenten op de fotolijst, naast de agenda."
-      vernieuw={() => void laadRitme()} bezig={bezig && !!r}>
+    <Pagina titel="Dagritme" intro="Vaste momenten op de fotolijst, naast de agenda."
+      vernieuw={() => void laadRitme()} bezig={bezig && !!r}
+      actie={r ? { label: 'Moment toevoegen', onPress: () => router.push({ pathname: '/moment', params: { i: '-1' } }) } : undefined}
+      rechts={
+        <OptieMenu label="Opties voor het dagritme" groepen={[[r && !r.standaard && {
+          titel: 'Standaardritme terugzetten', sub: 'Alleen avondeten om 17:00 en bedtijd om 22:00 blijven over', icon: 'refresh', gevaar: true, onPress: () => void terug(),
+        }]]}>
+          {(open) => <RondeKnop icon="more" label="Meer opties" onPress={open} />}
+        </OptieMenu>
+      }>
       {fout && !r ? <Melding tekst={fout} fout /> : null}
       {!r && bezig ? <Card titel="Momenten"><SkeletRijen aantal={4} /></Card> : null}
       {r ? (
@@ -55,7 +63,6 @@ export default function RitmeScherm() {
               )) : <Beweeg key="leeg"><T v="body" kleur={C.muted}>Nog geen vaste momenten.</T></Beweeg>}
               </Lijst>
             </View>
-            <Button label="Moment toevoegen" onPress={() => router.push({ pathname: '/moment', params: { i: '-1' } })} />
           </Card>
 
           <Card titel="Dag en nacht">
@@ -67,10 +74,9 @@ export default function RitmeScherm() {
             </Veldgroep>
           </Card>
 
-          {!r.standaard ? <Button label="Terug naar het standaardritme" stijl="tinted" onPress={terug} /> : null}
         </>
       ) : null}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
-    </Scherm>
+    </Pagina>
   );
 }

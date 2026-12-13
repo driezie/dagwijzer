@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Melding, Rij, Scherm, T } from '@/components/ui';
+import { Melding, Rij, T } from '@/components/ui';
+import { Pagina } from '@/components/ui/pagina';
 import { Button, Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { C } from '@/constants/theme';
@@ -34,7 +35,7 @@ export default function Agenda() {
   }
 
   return (
-    <Scherm titel="Afspraken" kop={false} vernieuw={vernieuw} bezig={bezig && !!a}
+    <Pagina titel="Afspraken" terug vernieuw={vernieuw} bezig={bezig && !!a}
       intro="Uit de agenda, zoals verjaardagen.">
       {!a && bezig ? <Card><SkeletRijen aantal={5} /></Card> : null}
       <Melding tekst={a?.fout ?? (!a ? fout : null)} fout />
@@ -62,6 +63,6 @@ export default function Agenda() {
           ) : <T v="body" kleur={C.muted}>Er staan nog geen afspraken in de agenda.</T>}
         </Card>
       ) : null}
-    </Scherm>
+    </Pagina>
   );
 }

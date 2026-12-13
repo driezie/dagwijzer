@@ -11,15 +11,8 @@ import { startStroom } from '@/lib/stroom';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 void laadSessie();
 
-const detail = {
-  headerShown: true,
-  title: '',
-  headerBackButtonDisplayMode: 'minimal' as const,
-  headerTintColor: C.primary,
-  headerShadowVisible: false,
-  headerStyle: { backgroundColor: C.background },
-  contentStyle: { backgroundColor: C.background },
-};
+// Pages further in draw their own bar (components/ui/pagina.tsx); the stack only slides them in and back.
+const detail = { headerShown: false, contentStyle: { backgroundColor: C.background } };
 const blad = {
   presentation: 'formSheet' as const,
   sheetAllowedDetents: [0.9],
@@ -60,7 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="logboek" options={detail} />
           <Stack.Screen name="onderhoud" options={detail} />
           <Stack.Screen name="telefoons" options={detail} />
-          <Stack.Screen name="meldingen" options={{ ...detail, title: 'Meldingen', headerLargeTitle: true, headerTransparent: true, headerBlurEffect: 'systemChromeMaterial' }} />
+          <Stack.Screen name="meldingen" options={detail} />
         </Stack.Protected>
       </Stack>
     </GestureHandlerRootView>

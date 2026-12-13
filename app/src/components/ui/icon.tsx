@@ -5,11 +5,15 @@ import { C, type Kleur } from '@/constants/theme';
 /** One name per icon: SF Symbol on iOS, Material Symbol on Android and web (same set-up as Pootpad). */
 export const ICONS = {
   home: { ios: 'house', md: 'home' },
+  homeVol: { ios: 'house.fill', md: 'home' },
   person: { ios: 'person.crop.circle', md: 'account_circle' },
   photo: { ios: 'photo.on.rectangle', md: 'photo_library' },
+  photoVol: { ios: 'photo.fill.on.rectangle.fill', md: 'photo_library' },
   camera: { ios: 'camera.fill', md: 'photo_camera' },
   clock: { ios: 'clock', md: 'schedule' },
+  clockVol: { ios: 'clock.fill', md: 'schedule' },
   gear: { ios: 'gearshape', md: 'settings' },
+  gearVol: { ios: 'gearshape.fill', md: 'settings' },
   chat: { ios: 'bubble.left', md: 'chat_bubble' },
   live: { ios: 'play.rectangle', md: 'smart_display' },
   scherm: { ios: 'display', md: 'desktop_windows' },
@@ -43,6 +47,8 @@ export const ICONS = {
   info: { ios: 'info.circle', md: 'info' },
   refresh: { ios: 'arrow.clockwise', md: 'refresh' },
   close: { ios: 'xmark', md: 'close' },
+  more: { ios: 'ellipsis', md: 'more_horiz' },
+  camera2: { ios: 'camera', md: 'photo_camera' },
 } satisfies Record<string, { ios: SFSymbol; md: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;

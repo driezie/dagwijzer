@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Melding, T } from '@/components/ui';
 import { Beweeg, Lijst } from '@/components/ui/motion';
@@ -8,7 +9,9 @@ import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Button, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
 import { SkeletHeld, SkeletKaart } from '@/components/ui/skelet';
-import { HeaderButton, HeroScreen } from '@/components/ui/screen';
+import { GroepKnop, KnopGroep } from '@/components/ui/balk';
+import { HeroScreen } from '@/components/ui/screen';
+import { kiesTik, useSpeel } from '@/components/ui/tik';
 import { C, Radius, Space } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { geleden, uur } from '@/lib/format';
@@ -67,10 +70,12 @@ export default function Vandaag() {
       foto={fotos[0] ? beeldBron(`/api/beheer/foto/${fotos[0].id}.jpg`) : null}
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
-      rechts={<>
-        <HeaderButton icon="chat" label="Bericht sturen" onPress={() => router.push('/bericht')} />
-        <HeaderButton icon="bell" label="Meldingen" onPress={() => router.push('/meldingen')} />
-      </>}
+      rechts={
+        <KnopGroep>
+          <GroepKnop icon="chat" label="Bericht sturen" speel="sprong" onPress={() => router.push('/bericht')} />
+          <GroepKnop icon="bell" label="Meldingen" speel="wiebel" onPress={() => router.push('/meldingen')} />
+        </KnopGroep>
+      }
       overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
           accessibilityLabel={`${profiel.naam}. ${groet(nu)}, ${vandaagTekst(nu)}`} accessibilityHint="Naam en foto aanpassen" style={st.held}>
@@ -163,12 +168,13 @@ export default function Vandaag() {
   );
 }
 
-/** A big, plain button with an icon: the four main things to do. */
+/** A big, plain button with an icon: the four main things to do. The icon plays a little move when tapped. */
 function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
+  const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera' ? 'kantel' : 'sprong');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titel}
-      style={({ pressed }) => [st.actie, pressed && { opacity: 0.7 }]}>
-      <IconTile icon={icon} size={48} />
+    <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
+      style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} size={48} /></Animated.View>
       <T v="headline">{titel}</T>
     </Pressable>
   );

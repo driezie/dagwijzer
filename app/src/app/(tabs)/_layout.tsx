@@ -1,29 +1,17 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Tabs } from 'expo-router/tabs';
 
+import { TabBalk } from '@/components/ui/tabbalk';
 import { C } from '@/constants/theme';
 
-// Four tabs, one-word labels; native tab bar (Liquid Glass on iOS 26, Material on Android).
-export default function Tabs() {
-  const scherm = { contentStyle: { backgroundColor: C.background }, disableAutomaticContentInsets: true } as const;
+// Four tabs with our own tab bar (components/ui/tabbalk.tsx): the same on iOS, Android and the web.
+export default function TabsLayout() {
   return (
-    <NativeTabs tintColor={C.primary} iconColor={{ default: C.muted, selected: C.primary }} backgroundColor={C.surface}
-      labelStyle={{ default: { color: C.muted }, selected: { color: C.primary } }}>
-      <NativeTabs.Trigger name="index" {...scherm}>
-        <NativeTabs.Trigger.Label>Vandaag</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="fotos" {...scherm}>
-        <NativeTabs.Trigger.Label>Foto&apos;s</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'photo.on.rectangle', selected: 'photo.on.rectangle.angled' }} md="photo_library" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="ritme" {...scherm}>
-        <NativeTabs.Trigger.Label>Dagritme</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'clock', selected: 'clock.fill' }} md="schedule" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="meer" {...scherm}>
-        <NativeTabs.Trigger.Label>Instellingen</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} md="settings" />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs tabBar={(p) => <TabBalk {...p} />}
+      screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: C.background } }}>
+      <Tabs.Screen name="index" options={{ title: 'Vandaag' }} />
+      <Tabs.Screen name="fotos" options={{ title: "Foto's" }} />
+      <Tabs.Screen name="ritme" options={{ title: 'Dagritme' }} />
+      <Tabs.Screen name="meer" options={{ title: 'Instellingen' }} />
+    </Tabs>
   );
 }

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 
-import { Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { Melding, Rij, T, Veld } from '@/components/ui';
+import { OptieMenu, RijMeer } from '@/components/ui/menu';
+import { Pagina } from '@/components/ui/pagina';
 import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { Beweeg, Lijst } from '@/components/ui/motion';
-import { C, Size, Space } from '@/constants/theme';
+import { C, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
 import { wisSessie } from '@/lib/session';
@@ -35,19 +37,16 @@ export default function Telefoons() {
     catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
-  function ontkoppel(a: Apparaat) {
-    Alert.alert(`${a.naam} weghalen?`, a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer, tot er een nieuwe code is gebruikt.', [
-      { text: 'Annuleren', style: 'cancel' },
-      { text: 'Weghalen', style: 'destructive', onPress: async () => {
-        try { await hub('/api/beheer/apparaten/weg', { id: a.id }); if (a.ikzelf) await wisSessie(); else void vernieuw(); }
-        catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-      } },
-    ]);
+  // Chosen in the options menu of that phone, which already says what happens.
+  async function ontkoppel(a: Apparaat) {
+    setMelding(null);
+    try { await hub('/api/beheer/apparaten/weg', { id: a.id }); if (a.ikzelf) await wisSessie(); else { void vernieuw(); setMelding({ tekst: `${a.naam} is weggehaald.` }); } }
+    catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
   const min = Math.floor(over / 60000), sec = Math.floor((over % 60000) / 1000);
   return (
-    <Scherm titel="Familie toevoegen" kop={false} vernieuw={vernieuw} bezig={bezig && !!data}>
+    <Pagina titel="Familie toevoegen" terug vernieuw={vernieuw} bezig={bezig && !!data}>
       <Card titel="Nog iemand toevoegen">
         <T v="body" kleur={C.muted}>Stuur een code naar een familielid. Die typt hem in de app. De code werkt 10 minuten.</T>
         {code && !verlopen ? (
@@ -80,10 +79,12 @@ export default function Telefoons() {
             titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
             sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
             rechts={
-              <Pressable accessibilityRole="button" accessibilityLabel={`${a.naam} weghalen`} onPress={() => ontkoppel(a)}
-                style={{ minHeight: Size.tap, minWidth: Size.tap, justifyContent: 'center', paddingHorizontal: Space.sm }}>
-                <T v="subhead" kleur={C.badInk} style={{ fontWeight: '600' }}>Weghalen</T>
-              </Pressable>
+              <OptieMenu label={`Opties voor ${a.naam}`} groepen={[[{
+                titel: 'Weghalen', icon: 'trash', gevaar: true, onPress: () => void ontkoppel(a),
+                sub: a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer.',
+              }]]}>
+                {(open) => <RijMeer label={`Opties voor ${a.naam}`} onPress={open} />}
+              </OptieMenu>
             } />
           </Beweeg>
         ))}
@@ -92,6 +93,6 @@ export default function Telefoons() {
         ) : null}
       </Card>
       <Melding tekst={melding?.tekst ?? (!data ? fout : null)} fout={melding ? melding.fout : true} />
-    </Scherm>
+    </Pagina>
   );
 }

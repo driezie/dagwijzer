@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Melding, Scherm, T } from '@/components/ui';
+import { Melding, T } from '@/components/ui';
+import { Pagina } from '@/components/ui/pagina';
 import { Button, Card, Knoppen } from '@/components/ui/kit';
 import { SkeletKaart } from '@/components/ui/skelet';
 import { C, Space } from '@/constants/theme';
@@ -29,7 +30,7 @@ export default function Hulp() {
   }
 
   return (
-    <Scherm titel="Hulp bij de fotolijst" kop={false} vernieuw={vernieuw}>
+    <Pagina titel="Hulp bij de fotolijst" terug vernieuw={vernieuw}>
       {aan === null ? <SkeletKaart /> : (
       <Card titel={aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
         <T v="body" kleur={C.muted}>
@@ -67,6 +68,6 @@ export default function Hulp() {
         </Card>
       ) : null}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
-    </Scherm>
+    </Pagina>
   );
 }

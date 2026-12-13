@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
 import { Linking } from 'react-native';
 
-import { lijstModifiers } from '@/components/lijst-stijl';
-import { Scherm } from '@/components/ui';
+import { Melding } from '@/components/ui';
+import { Groep, GroepRij, SchakelRij } from '@/components/ui/groep';
+import { Pagina } from '@/components/ui/pagina';
 import { SkeletGroep } from '@/components/ui/skelet';
-import { C } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
 import type { Meldingen } from '@/lib/types';
@@ -48,40 +47,27 @@ export default function MeldingenScherm() {
     } finally { setBezig(false); }
   }
 
-  // Until the hub has answered: a skeleton in the shape of the list, so nothing pops in afterwards.
-  if (!soorten && !melding) return <Scherm kop={false}><SkeletGroep rijen={[1, 4]} /></Scherm>;
-
-  // Native Form (SwiftUI on iOS) with real toggles; the explanation sits in the section footers.
   return (
-    <Host style={{ flex: 1, backgroundColor: C.background }} colorScheme="light">
-      <FieldGroup modifiers={lijstModifiers}>
-        <FieldGroup.Section title="Deze telefoon">
-          <Switch label="Meldingen" value={aan} disabled={bezig || !soorten} onValueChange={(v) => void zet(v)} />
-          <FieldGroup.SectionFooter>
-            <Text>{toestand === 'geweigerd'
-              ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
-              : 'Je telefoon waarschuwt je als er iets is.'}</Text>
-          </FieldGroup.SectionFooter>
-        </FieldGroup.Section>
-        {toestand === 'geweigerd' ? (
-          <FieldGroup.Section>
-            <ListItem onPress={() => void Linking.openSettings()}>Instellingen openen</ListItem>
-          </FieldGroup.Section>
-        ) : null}
-        {soorten ? (
-          <FieldGroup.Section title="Waarvoor">
+    <Pagina titel="Meldingen" terug>
+      {/* Until the hub has answered: a skeleton in the shape of the list, so nothing pops in afterwards. */}
+      {!soorten && !melding ? <SkeletGroep rijen={[1, 4]} /> : null}
+      {soorten ? (
+        <>
+          <Groep titel="Deze telefoon" metIcoon={false} voet={toestand === 'geweigerd'
+            ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
+            : 'Je telefoon waarschuwt je als er iets is.'}>
+            <SchakelRij titel="Meldingen" waarde={aan} uit={bezig} kies={(v) => void zet(v)} />
+            {toestand === 'geweigerd' ? <GroepRij titel="Instellingen openen" onPress={() => void Linking.openSettings()} /> : null}
+          </Groep>
+          <Groep titel="Waarvoor" metIcoon={false}>
             {SOORTEN.map((s) => (
-              <Switch key={s.key} label={s.titel} value={soorten[s.key] ?? true} disabled={bezig || !aan}
-                onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
+              <SchakelRij key={s.key} titel={s.titel} waarde={soorten[s.key] ?? true} uit={bezig || !aan}
+                kies={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
             ))}
-          </FieldGroup.Section>
-        ) : null}
-        {melding ? (
-          <FieldGroup.Section>
-            <Text textStyle={{ color: melding.fout ? C.badInk : C.okInk }}>{melding.tekst}</Text>
-          </FieldGroup.Section>
-        ) : null}
-      </FieldGroup>
-    </Host>
+          </Groep>
+        </>
+      ) : null}
+      <Melding tekst={melding?.tekst} fout={melding?.fout} />
+    </Pagina>
   );
 }

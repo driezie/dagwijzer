@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { Melding, Rij, Scherm } from '@/components/ui';
+import { Melding, Rij } from '@/components/ui';
+import { Pagina } from '@/components/ui/pagina';
 import { Card } from '@/components/ui/kit';
 import { SkeletRijen } from '@/components/ui/skelet';
 import { useHub } from '@/lib/api';
@@ -10,7 +11,7 @@ import type { Status } from '@/lib/types';
 export default function Logboek() {
   const { data: s, fout, bezig, vernieuw } = useHub<Status>('/api/beheer/status', 20000);
   return (
-    <Scherm titel="Logboek" kop={false} vernieuw={vernieuw} bezig={bezig && !!s}>
+    <Pagina titel="Logboek" terug vernieuw={vernieuw} bezig={bezig && !!s}>
       {!s && bezig ? <Card><SkeletRijen aantal={6} /></Card> : null}
       {!s ? <Melding tekst={fout} fout /> : null}
       {s ? (
@@ -20,6 +21,6 @@ export default function Logboek() {
           </View>
         </Card>
       ) : null}
-    </Scherm>
+    </Pagina>
   );
 }

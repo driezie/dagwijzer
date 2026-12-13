@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Melding, Scherm, T } from '@/components/ui';
+import { Melding, T } from '@/components/ui';
+import { Pagina } from '@/components/ui/pagina';
 import { C, Radius, Space } from '@/constants/theme';
 import { opdracht, useHub } from '@/lib/api';
 import type { Status } from '@/lib/types';
@@ -38,7 +39,7 @@ export default function Thema() {
   }
 
   return (
-    <Scherm titel="Kleuren" kop={false} intro="Tik op een kleur voor de fotolijst.">
+    <Pagina titel="Kleuren" terug intro="Tik op een kleur voor de fotolijst.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;
@@ -57,7 +58,7 @@ export default function Thema() {
         })}
       </View>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
-    </Scherm>
+    </Pagina>
   );
 }
 
