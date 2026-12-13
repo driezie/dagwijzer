@@ -18,9 +18,9 @@ Stand: 13 december 2026.
 ## Nog te doen
 
 1. ✓ Jelte is ingelogd bij Google en Cloudflare in de browser van Claude.
-2. ✓ Domeinproperty `nuenzo.nl` staat in Search Console (nog niet geverifieerd).
+2. ✓ Domeinproperty `nuenzo.nl` staat in Search Console en is geverifieerd (13 december 2026).
 3. ✓ TXT-regel `google-site-verification=…` staat in Cloudflare op `nuenzo.nl` (naam `@`, DNS only). Verder is er geen DNS gewijzigd.
-4. **Nog open**: verifiëren. De eerste poging gaf "Kan je domein niet vinden", omdat de .nl-registry de domeinnaam nog niet doorgeeft (Cloudflare meldt de zone ook nog als pending). Probeer het over een paar uur opnieuw via Search Console, property nuenzo.nl, Verifiëren.
+4. ✓ Geverifieerd via de TXT-regel. Laat die regel in Cloudflare staan, anders vervalt de verificatie.
 5. **Jelte beslist**: wat er op nuenzo.nl komt. Een eenvoudige homepage (wat is het, voor wie, app downloaden, contact) plus privacy en support, die de App Store ook vraagt. Waar draait het: Cloudflare Workers static assets ligt voor de hand.
 6. **Claude**: de bestanden uit `site/` in die homepage zetten, plus `og.png` (1200 x 630), `favicon.svg` en `apple-touch-icon.png` uit `brand/nuenzo`.
 7. **Jelte**: lokale preview bekijken en "deploy" zeggen.
