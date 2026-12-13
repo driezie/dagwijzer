@@ -326,6 +326,18 @@
   .instelling .label { font-size: 3.2vmin; }
   /* Family settings: one quiet button at the bottom, opens the rest */
   .familieknop[hidden] { display: none; }
+  .koppelknop { align-self: stretch; min-height: 44px; height: 9vmin; border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 3.2vmin; font-weight: 600; }
+  .koppelknop[hidden] { display: none; }
+  .vel .koppel { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s7); min-height: 0; }
+  .vel .koppel .qr { width: 58vmin; height: 58vmin; background: #FFFFFF; border-radius: 4vmin; padding: var(--s3); display: grid; place-items: center; }
+  .vel .koppel .qr svg { width: 100%; height: 100%; display: block; }
+  .vel .koppel .qr.uit { opacity: 0.15; }
+  .vel .koppeltekst { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
+  .vel .koppeltekst .uitleg { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
+  .vel .koppeltekst .code { font-size: 9vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .vel .koppeltekst .geldig { font-size: 3vmin; color: var(--grijs); min-height: 1.4em; }
+  .vel .koppeltekst .knop { height: 10vmin; padding: 0 var(--s7); font-size: 3.4vmin; font-weight: 600; }
+  .vel .koppeltekst .knop[hidden] { display: none; }
   .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
                  color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
   .familie { display: flex; flex-direction: column; gap: var(--s4); }
@@ -431,6 +443,7 @@
           <img class="achter" alt="">
           <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
         </button>
+        <button class="koppelknop" id="knopKoppel">Telefoon koppelen</button>
         <div class="instelling" hidden><!-- not for oma: more room for the photos -->
           <p class="label">Letters</p>
           <div class="keuzes groot" id="keuzeTekst">
@@ -488,6 +501,19 @@
     <button class="knop later" id="volLater">Later lezen</button>
   </section>
 
+  <section class="vel" id="velKoppel" hidden aria-labelledby="koppelTitel">
+    <header><h2 id="koppelTitel">Telefoon koppelen</h2><button class="knop sluit">Sluiten</button></header>
+    <div class="koppel">
+      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de Dagwijzer-app te koppelen"></div>
+      <div class="koppeltekst">
+        <p class="uitleg">Scan met de camera van je telefoon, of open de Dagwijzer-app en typ deze code.</p>
+        <p class="code" id="koppelCode">····-····</p>
+        <p class="geldig" id="koppelGeldig" aria-live="polite"></p>
+        <button class="knop" id="koppelNieuw" hidden>Nieuwe code</button>
+      </div>
+    </div>
+  </section>
+
   <section class="vel" id="velJarig" hidden>
     <header><h2>Verjaardag</h2><button class="knop sluit">Sluiten</button></header>
     <div class="feest">
@@ -516,6 +542,7 @@
 
 <script>window.DW_GEEN_THEMA = true; // this page has its own design, never load a tablet theme</script>
 <script src="shared/dagwijzer.js"></script>
+<script src="shared/qrcode.js"></script><!-- QR Code Generator, Kazuhiko Arase, MIT -->
 <script>
   const $ = (id) => document.getElementById(id);
   // Titles come from the schedule as (escaped) HTML; turn them back into plain text
@@ -925,6 +952,7 @@
   }, 180000);
   setInterval(() => {
     if (Date.now() - laatsteAanraking < TERUG_NA_MS) return;
+    if (!$('velKoppel').hidden) return;  // linking a phone (downloading the app) can take a while
     if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
     if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
     if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
@@ -1298,6 +1326,64 @@
       for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
     }, 900);
   }
+  // ── Link a phone: a short code + QR (made here, no outside service), valid 10 minutes ──
+  // The hub gives the code (POST /api/tablet/koppelcode); every 3 s we ask whether a phone used it.
+  let koppel = null, koppelPeil = null, koppelTel = null;
+  function stopKoppel() { clearInterval(koppelPeil); clearInterval(koppelTel); koppelPeil = koppelTel = null; koppel = null; }
+  function koppelMelding(t) { $('koppelGeldig').textContent = t; }
+  function tekenQr(link) {
+    const q = qrcode(0, 'M');  // version picked automatically, error correction M
+    q.addData(link); q.make();
+    const n = q.getModuleCount(), rand = 4;  // the quiet border a scanner needs
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + rand} ${y + rand}h1v1h-1z`;
+    $('koppelQr').innerHTML = `<svg viewBox="0 0 ${n + 2 * rand} ${n + 2 * rand}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#000"/></svg>`;
+  }
+  async function nieuweKoppelcode() {
+    stopKoppel();
+    $('koppelNieuw').hidden = true; $('koppelQr').classList.add('uit'); $('koppelCode').textContent = '····-····';
+    koppelMelding('Even geduld…');
+    let j;
+    try {
+      const r = await DW.hubFetch('/api/tablet/koppelcode', { method: 'POST', body: '{}' });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.code || !j.link) { koppelMelding(j.fout || 'Dat lukte nu niet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
+    } catch (e) { koppelMelding('Geen verbinding met internet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
+    koppel = { code: j.code, kaal: j.code.replace(/[^A-Z0-9]/gi, ''), verloopt: j.verloopt };
+    $('koppelCode').textContent = j.code;
+    tekenQr(j.link); $('koppelQr').classList.remove('uit');
+    const tel = () => {
+      const over = Math.max(0, Math.round((koppel.verloopt - Date.now()) / 1000));
+      if (!over) { verlopen(); return; }
+      koppelMelding(`Nog ${Math.floor(over / 60)}:${String(over % 60).padStart(2, '0')} geldig`);
+    };
+    const verlopen = () => { stopKoppel(); $('koppelQr').classList.add('uit'); koppelMelding('Deze code is verlopen.'); $('koppelNieuw').hidden = false; };
+    tel(); koppelTel = setInterval(tel, 1000);
+    koppelPeil = setInterval(async () => {
+      if ($('velKoppel').hidden) { stopKoppel(); return; }  // closed: stop asking
+      if (!koppel) return;
+      try {
+        const r = await DW.hubFetch(`/api/tablet/koppelcode/status?code=${encodeURIComponent(koppel.kaal)}`);
+        if (!r.ok) return;
+        const s = await r.json();
+        if (s.gebruikt) {
+          stopKoppel(); $('koppelQr').classList.add('uit');
+          koppelMelding(''); $('koppelCode').textContent = s.naam ? `Gekoppeld met ${s.naam}` : 'Gekoppeld';
+          $('koppelCode').style.fontSize = '6vmin'; $('koppelCode').style.letterSpacing = '0';
+          setTimeout(() => { if (!$('velKoppel').hidden) sluit(); }, 5000);
+        } else if (s.verlopen) verlopen();
+      } catch (e) { /* try again in 3 s */ }
+    }, 3000);
+  }
+  $('knopKoppel').addEventListener('click', () => {
+    $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
+    open($('velKoppel'));
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);  // as long as the code is valid
+    nieuweKoppelcode();
+  });
+  $('koppelNieuw').addEventListener('click', nieuweKoppelcode);
+  if (!DW.HUB) $('knopKoppel').hidden = true;
+
   // A different family photo behind each widget, every time the profile opens
   let widgetBeurt = 0;
   async function widgetFotos() {
