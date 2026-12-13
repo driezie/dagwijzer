@@ -111,7 +111,10 @@ Een Dagwijzer-testlijst werkt zich daarmee zelf bij. Thuisscherm (map `denver`) 
 
 Een scherm zonder ingebouwde sleutel. Bij de eerste start toont het `welkom.html`: eerst wifi, dan een code met QR.
 Wie die code in de Dagwijzer-app gebruikt, wordt eigenaar. De app bewaart dan de eigen sleutel van het scherm en start
-Dagwijzer opnieuw op. Voor nu tegen de lokale hub op deze pc (zie hub/README.md, "Lokale hub in Docker").
+Dagwijzer opnieuw op. Het scherm blijft op die pagina tot de app klaar is met instellen.
+
+Twee configs: `config.nieuw.json` tegen de lokale hub op deze pc (zie hub/README.md, "Lokale hub in Docker") en
+`config.nuenzo.json` tegen de nieuwe hub op https://api.nuenzo.nl (leeg, los van oma's hub).
 
 ```
 python bouw.py --config config.nieuw.json
