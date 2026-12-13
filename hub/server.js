@@ -190,7 +190,7 @@ function appVanSleutel(sleutel) {
 function nieuwApparaat(naam, platform, door) {
   const sleutel = 'dwa_' + crypto.randomBytes(32).toString('base64url');
   const a = { id: crypto.randomBytes(8).toString('hex'), naam, platform, hash: sha256(sleutel), gemaakt: Date.now(), laatst: Date.now(), door,
-    push: null, meldingen: { antwoord: true, storing: true, batterij: true, foto: true } };
+    push: null, meldingen: { antwoord: true, gelezen: true, storing: true, batterij: true, foto: true } };
   staat.apparaten.push(a);
   bewaar();
   log(`Telefoon gekoppeld: ${naam} (${platform})`);
@@ -283,7 +283,10 @@ const ruimOp = (m) => { const nu = Date.now(); for (const [k, v] of m) if (v.ver
 const appTerugMag = (t) => t.startsWith('dagwijzer://') || (CFG.appDev && t.startsWith('exp://'));
 const metVraag = (adres, q) => `${adres}${adres.includes('?') ? '&' : '?'}${new URLSearchParams(q)}`;
 const PLATFORMS = new Set(['ios', 'android', 'web']);
-const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, meldingen: a.meldingen, push: !!a.push });
+// Notification types; a type missing on an older phone counts as on (see push())
+const MELDINGSOORTEN = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto'];
+const meldingenVan = (a) => Object.fromEntries(MELDINGSOORTEN.map((s) => [s, !a.meldingen || a.meldingen[s] !== false]));
+const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, meldingen: meldingenVan(a), push: !!a.push });
 
 // ── E-mail via Resend ─────────────────────────────────────────────────
 async function mail(onderwerp, tekst) {
@@ -755,7 +758,11 @@ function verwerkBerichtStatus(info, door) {
     b.afgeleverd = { ...(b.afgeleverd || {}), [door]: Date.now() }; anders = true;
   }
   const g = info.berichtGelezen;
-  if (g && String(g.id) === b.id && !b.gelezen) { b.gelezen = { tijd: Math.min(Number(g.tijd) || Date.now(), Date.now()), door }; anders = true; }
+  if (g && String(g.id) === b.id && !b.gelezen) {
+    b.gelezen = { tijd: Math.min(Number(g.tijd) || Date.now(), Date.now()), door }; anders = true;
+    // Once per message (b.gelezen is set only once); an answer already in goes first, it had its own notification
+    if (!(staat.antwoord && staat.antwoord.id === b.id)) push('gelezen', 'Oma heeft je bericht gelezen', `"${String(b.tekst || '').slice(0, 60)}"`, '/');
+  }
   if (anders) { bewaar(); meldBericht(); }
 }
 
@@ -1182,10 +1189,10 @@ const server = http.createServer(async (req, res) => {
         if (token !== null && !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/.test(String(token))) return stuur(res, 400, { fout: 'ongeldig pushtoken' });
         apparaat.push = token;
         if (meldingen && typeof meldingen === 'object') {
-          for (const s of ['antwoord', 'storing', 'batterij', 'foto']) if (typeof meldingen[s] === 'boolean') apparaat.meldingen[s] = meldingen[s];
+          for (const s of MELDINGSOORTEN) if (typeof meldingen[s] === 'boolean') apparaat.meldingen[s] = meldingen[s];
         }
         bewaar();
-        return stuur(res, 200, { ok: true, meldingen: apparaat.meldingen });
+        return stuur(res, 200, { ok: true, meldingen: meldingenVan(apparaat) });
       }
       return stuur(res, 404, { fout: 'onbekend' });
     }
