@@ -67,9 +67,10 @@ $env:EXPO_PUBLIC_HUB_URL = "http://192.168.0.172:5280"; npx expo start --go --la
 
 Het scherm zelf: `kiosk/config.nieuw.json`, zie kiosk/README.md. Test: `node hub/test/scherm-aanmelden.mjs`.
 
-Nieuwe schermen kunnen zich alleen aanmelden met `NIEUWE_SCHERMEN=aan` (de lokale hub zet dat aan). Zonder die
-instelling, zoals op oma's hub, weigert de hub nieuwe schermen en geeft hij een scherm dat nog niemand instelde geen
-code. Wie zo'n scherm instelt, komt namelijk in het gezin van die hub. Schermen die al zijn ingesteld werken gewoon.
+Nieuwe schermen kunnen zich alleen aanmelden met `NIEUWE_SCHERMEN=aan` (de lokale hub en oma's hub zetten dat aan).
+Zonder die instelling weigert de hub nieuwe schermen en geeft hij een scherm dat nog niemand instelde geen code.
+Aan is veilig zodra de hub een eigenaar heeft: dan koppelt alleen de eigenaar een nieuw scherm, een code alleen is
+niet genoeg. Zolang er geen eigenaar is, wordt wie als eerste een scherm instelt de eigenaar van dat gezin.
 
 ## Live stroom: `/stroom` (WebSocket)
 
