@@ -19,6 +19,10 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.Gravity;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.TextView;
 import android.widget.FrameLayout;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
@@ -286,6 +290,7 @@ public class Hoofd extends Activity {
     protected void onResume() {
         super.onResume();
         opScherm = true;
+        verbergTerugKnop();
         verbergBalken();
         if (dpm.isDeviceOwnerApp(getPackageName()) && !inOnderhoud()) {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
@@ -398,8 +403,61 @@ public class Hoofd extends Activity {
     @Override
     protected void onPause() {
         opScherm = false;
+        if (inOnderhoud()) hand.postDelayed(this::toonTerugKnop, 600);  // settings open on top: offer a way back
         if (web != null) web.onPause();
         super.onPause();
+    }
+
+    // ── Way back from Android settings: the Frameo has no navigation bar, so during maintenance a
+    // floating button sits over other apps. TYPE_TOAST needs no permission on Android 6 and takes touches.
+    private TextView terugKnop;
+
+    private void toonTerugKnop() {
+        if (opScherm || terugKnop != null || !inOnderhoud()) return;
+        try {
+            float dp = getResources().getDisplayMetrics().density;
+            TextView k = new TextView(getApplicationContext());
+            k.setText("Terug naar Dagwijzer");
+            k.setTextColor(0xFFFFFFFF);
+            k.setTextSize(22);
+            k.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            int px = (int) (28 * dp), py = (int) (16 * dp);
+            k.setPadding(px, py, px, py);
+            k.setMinHeight((int) (56 * dp));
+            k.setGravity(Gravity.CENTER);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(opstartAchter(this));
+            bg.setCornerRadius(40 * dp);
+            bg.setStroke((int) (2 * dp), 0xFFFFFFFF);
+            k.setBackground(bg);
+            k.setOnClickListener(v -> terugNaarDagwijzer());
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_TOAST,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            lp.y = (int) (24 * dp);
+            ((WindowManager) getApplicationContext().getSystemService(Context.WINDOW_SERVICE)).addView(k, lp);
+            terugKnop = k;
+        } catch (Exception e) {
+            Log.e(TAG, "Terugknop tonen mislukt", e);
+        }
+    }
+
+    private void verbergTerugKnop() {
+        if (terugKnop == null) return;
+        try { ((WindowManager) getApplicationContext().getSystemService(Context.WINDOW_SERVICE)).removeView(terugKnop); }
+        catch (Exception ignored) { }
+        terugKnop = null;
+    }
+
+    /** Back to the frame and lock it again right away (maintenance ends). */
+    private void terugNaarDagwijzer() {
+        verbergTerugKnop();
+        prefs().edit().putLong("onderhoudTot", 0).apply();
+        if (dpm.isDeviceOwnerApp(getPackageName())) richtApparaatIn();
+        startActivity(new Intent(this, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
     /** Host and path of a URL, without query, for short error messages. */
