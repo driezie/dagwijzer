@@ -4,9 +4,9 @@
 // background, with `overlay` (dark text) in that fade. The photo sits behind the page: scrolling down it
 // moves up at half speed while the page slides over it (parallax), and pulling down stretches it. With
 // Reduce Motion on, the photo simply scrolls along. A fixed bar holds the title on the left and round
-// buttons on the right. Over the photo the bar is clear with a white title; once the photo has scrolled
-// under it, the bar switches instantly to white with a hairline and a dark title. The bar never changes
-// height.
+// buttons on the right. Over the photo the bar is clear with a white title; as the faded part of the
+// photo scrolls under it, the bar fades along with the scroll into the same bar the other tabs have (page
+// background, dark title, a soft fade under it). The bar never changes height.
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
@@ -15,7 +15,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import {
   type NativeScrollEvent, type NativeSyntheticEvent, RefreshControl, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
-import Animated, { useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollOffset } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
@@ -41,9 +41,12 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
   const boven = insets.top;
   const bar = boven + Space.sm + BAR_RIJ + Space.sm;
   const beeld = hoogte + boven;
-  // White only once the faded part of the photo (about two thirds down) reaches the bar, so the photo
-  // stays in view a while; still before oma's name scrolls under it.
-  const drempel = Math.max(Space.sm, Math.round(beeld * 0.65) - bar);
+  // The bar turns white gradually, following the scroll: it starts when the photo is a bit over half way
+  // under the bar and is fully white once the faded part has passed, so the photo stays in view a while.
+  const witVan = Math.max(Space.sm, Math.round(beeld * 0.55) - bar);
+  const witTot = Math.max(witVan + Space.xxl, Math.round(beeld * 0.85) - bar);
+  // Status bar text switches half way.
+  const drempel = (witVan + witTot) / 2;
   const [vol, setVol] = useState(false);
   const rustig = useReducedMotion();
   const ref = useAnimatedRef<Animated.ScrollView>();
@@ -58,6 +61,8 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
     }
     return { transform: [{ translateY: -v * (rustig ? 1 : PARALLAX) }, { scale: 1 }] };
   });
+  const witStijl = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [witVan, witTot], [0, 1], 'clamp') }));
+  const lichtStijl = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [witVan, witTot], [1, 0], 'clamp') }));
   const opScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const nu = e.nativeEvent.contentOffset.y >= drempel;
     if (nu !== vol) setVol(nu);
@@ -99,10 +104,21 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
       </Animated.ScrollView>
       <LinearGradient colors={['rgba(244,241,234,0)', C.background]} style={s.fadeOnder} pointerEvents="none" />
 
-      <View style={[s.bar, { height: bar }, vol && s.barVol]} pointerEvents="box-none">
+      {/* The soft fade under the bar, as on the other tabs (Pagina) */}
+      <Animated.View style={[s.fadeBar, { top: bar }, witStijl]} pointerEvents="none">
+        <LinearGradient colors={[C.background, 'rgba(244,241,234,0)']} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <View style={[s.bar, { height: bar }]} pointerEvents="box-none">
+        <Animated.View style={[StyleSheet.absoluteFill, s.barVol, witStijl]} pointerEvents="none" />
         <View style={[s.barRij, { marginTop: boven + Space.sm }]} pointerEvents="box-none">
+          {/* White title over the photo and dark title on white, crossfading with the bar */}
           <View style={s.vul} pointerEvents="none">
-            <T v="title" kleur={vol ? C.ink : C.onPrimary} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
+            <Animated.View style={lichtStijl} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <T v="title" kleur={C.onPrimary} numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
+            </Animated.View>
+            <Animated.View style={[s.titelDonker, witStijl]}>
+              <T v="title" accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4}>{titel}</T>
+            </Animated.View>
           </View>
           {rechts ? <View style={s.barKnoppen}>{rechts}</View> : null}
         </View>
@@ -121,8 +137,10 @@ const s = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.lg, paddingBottom: Space.lg },
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', gap: Space.xs },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: Space.lg },
-  barVol: { backgroundColor: C.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.separator },
+  barVol: { backgroundColor: C.background },
+  fadeBar: { position: 'absolute', left: 0, right: 0, height: Space.lg },
   barRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md, height: BAR_RIJ, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
+  titelDonker: { position: 'absolute', top: 0, left: 0, right: 0 },
   barKnoppen: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   fadeOnder: { position: 'absolute', left: 0, right: 0, bottom: 0, height: Space.lg },
 });
