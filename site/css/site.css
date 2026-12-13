@@ -271,7 +271,7 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 @media (max-width: 900px) { .familie-in { grid-template-columns: minmax(0, 1fr); } .telefoon-plek { margin-top: var(--s5); } }
 
 /* ── Rustig ontworpen ── */
-.rustig { background: var(--wit); }
+.rustig { background: var(--creme); }
 .rustig-in { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--s8); align-items: start; }
 .rustig .kop-blok { margin-bottom: 0; position: sticky; top: calc(var(--nav-h) + var(--s7)); }
 .regels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s6); }
@@ -508,3 +508,32 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 .hero-feiten { list-style: none; margin: var(--s5) 0 0; padding: 0; display: grid; gap: var(--s2); color: var(--wit); font-weight: 700; font-size: 17px; }
 .hero-feiten li { display: flex; align-items: center; gap: var(--s3); }
 .hero-feiten li::before { content: ''; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--geel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='%23133248' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
+
+/* Trust strip at the foot of the hero */
+.hero-vertrouwen { position: relative; z-index: 1; list-style: none; margin: var(--s9) 0 0; padding: var(--s5) 0 0; border-top: 1px solid rgba(212, 228, 232, .28);
+  display: flex; flex-wrap: wrap; gap: var(--s3) var(--s7); color: var(--licht-op-navy); font-weight: 700; font-size: 16px; }
+.hero-vertrouwen li { display: flex; align-items: center; gap: var(--s2); }
+.hero-vertrouwen li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--geel); }
+
+/* Voor wie: three questions, each with the answer on the screen */
+.herken { background: var(--wit); }
+.proces { background: var(--wit); }
+.herken-lijst { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); }
+.herken-kaart { position: relative; isolation: isolate; overflow: hidden; padding: var(--s6) var(--s6) var(--s7); border-radius: var(--r-m); background: var(--creme); border: 2px solid transparent; transition: border-color .3s ease; }
+.herken-kaart::after { content: ''; position: absolute; z-index: -1; width: 140%; aspect-ratio: 1; right: -70%; top: 100%; border-radius: 50%; background: var(--geel-zacht); transition: transform .7s cubic-bezier(.2,.7,.2,1); }
+.herken-kaart:hover { border-color: var(--navy); }
+.herken-kaart:hover::after { transform: translateY(-42%); }
+.herken-kaart:hover .kaart-ico { background: var(--geel); color: var(--navy); transform: rotate(-8deg); }
+.herken-kaart:hover .kaart-wijzer { transform: rotate(360deg); }
+.herken-vraag { position: relative; display: inline-block; margin: 0 0 var(--s6); padding: var(--s3) var(--s4); border-radius: 18px 18px 18px 4px; background: var(--navy); color: var(--wit); font-weight: 800; font-size: 18px; line-height: 1.35; }
+.herken-kaart h3 { font-size: 22px; margin-top: var(--s5); }
+.herken-kaart p:not(.herken-vraag) { margin-top: var(--s3); color: var(--ink-2); font-size: 17px; }
+
+/* Verhaal: one line pulled out large */
+.verhaal-citaat { margin: var(--s5) 0 var(--s5); padding-left: var(--s5); border-left: 4px solid var(--geel); }
+.verhaal .verhaal-citaat p { margin: 0; font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; line-height: 1.25; color: var(--navy); text-wrap: balance; }
+
+@media (max-width: 960px) {
+  .herken-lijst { grid-template-columns: minmax(0, 1fr); }
+  .hero-vertrouwen { margin-top: var(--s8); gap: var(--s2) var(--s5); }
+}
