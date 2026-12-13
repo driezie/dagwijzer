@@ -19,7 +19,7 @@ export const normaliseerHub = (adres: string) => {
 };
 
 async function klaar(hub: string, j: KoppelAntwoord) {
-  await bewaarSessie({ hub, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam });
+  await bewaarSessie({ hub, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam, ingesteld: false });
 }
 
 export async function koppelMetCode(hub: string, code: string, naam: string) {

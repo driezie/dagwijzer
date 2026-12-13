@@ -7,7 +7,8 @@ import { useSyncExternalStore } from 'react';
 
 export const STANDAARD_HUB = (process.env.EXPO_PUBLIC_HUB_URL || 'https://dagwijzer.driezie.studio').replace(/\/$/, '');
 
-export type Session = { hub: string; sleutel: string; id: string; naam: string };
+/** `ingesteld: false` right after pairing: the short setup (name, notifications) still has to run. Older sessions have none. */
+export type Session = { hub: string; sleutel: string; id: string; naam: string; ingesteld?: boolean };
 type State = { geladen: boolean; sessie: Session | null };
 
 const KEY = 'dagwijzer.sessie';
@@ -48,6 +49,12 @@ export async function wisSessie() {
 }
 
 export const getSessie = () => state.sessie;
+
+/** Changes fields of the stored session (name after setup, setup done). */
+export async function werkSessieBij(deel: Partial<Session>) {
+  if (!state.sessie) return;
+  await bewaarSessie({ ...state.sessie, ...deel });
+}
 
 export function useSessie() {
   return useSyncExternalStore(

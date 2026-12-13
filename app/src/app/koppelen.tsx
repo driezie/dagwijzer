@@ -15,7 +15,6 @@ import { STANDAARD_HUB } from '@/lib/session';
 // its link (lands here with ?koppel=…&hub=…) or by typing the code. No sign-in and no server address to fill in.
 export default function Koppelen() {
   const params = useLocalSearchParams<{ koppel?: string; hub?: string }>();
-  const [naam, setNaam] = useState('');
   const [code, setCode] = useState('');
   const adres = STANDAARD_HUB;
   const [bezig, setBezig] = useState<'code' | null>(null);
@@ -37,7 +36,7 @@ export default function Koppelen() {
     setBezig(soort);
     try {
       const hub = normaliseerHub(metAdres);
-      await koppelMetCode(hub, metCode, naam.trim());
+      await koppelMetCode(hub, metCode, '');
       // The root layout sees the new session and shows the tabs.
     } catch (e) {
       setFout((e as Error).message);
@@ -139,9 +138,6 @@ export default function Koppelen() {
               autoCorrect={false} autoComplete="off" maxLength={9} returnKeyType="go" onSubmitEditing={() => void doe('code')}
               uitleg="De code staat onder de QR-code op het scherm. Iemand die al gekoppeld is, kan er ook een maken onder Meer en dan Telefoons."
               style={{ fontSize: 24, letterSpacing: 4, fontVariant: ['tabular-nums'] }} />
-            <Veld label="Je naam (mag leeg)" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoComplete="given-name"
-              textContentType="givenName" maxLength={40} returnKeyType="go" onSubmitEditing={() => void doe('code')}
-              uitleg="Zo zien anderen welke telefoon dit is." />
             <Button label="Koppelen" onPress={() => void doe('code')} bezig={bezig === 'code'} uit={!!bezig} />
           </Animated.View>
         ) : null}

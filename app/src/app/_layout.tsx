@@ -37,6 +37,7 @@ export default function RootLayout() {
   useEffect(() => (sleutel ? startStroom() : undefined), [sleutel]);
   if (!geladen) return null;
   const gekoppeld = !!sessie;
+  const instellen = sessie?.ingesteld === false;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.background }}>
       <StatusBar style="dark" />
@@ -44,7 +45,10 @@ export default function RootLayout() {
         <Stack.Protected guard={!gekoppeld}>
           <Stack.Screen name="koppelen" />
         </Stack.Protected>
-        <Stack.Protected guard={gekoppeld}>
+        <Stack.Protected guard={instellen}>
+          <Stack.Screen name="setup" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={gekoppeld && !instellen}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="bericht" options={blad} />
           <Stack.Screen name="moment" options={blad} />
