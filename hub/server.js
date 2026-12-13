@@ -423,6 +423,51 @@ async function haalGoogleAgenda() {
   return items;
 }
 
+// ── Google push: Google calls the hub as soon as an appointment changes, so the screens update within seconds.
+// A channel lasts at most a week; the hub renews it a day before it ends. The minute check stays as a backup.
+const KANAAL_DUUR = 7 * 24 * 3600e3;
+async function stopKanaal(k) {
+  try {
+    await fetch('https://www.googleapis.com/calendar/v3/channels/stop', {
+      method: 'POST', headers: { Authorization: `Bearer ${await googleToegang()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: k.id, resourceId: k.resourceId }), signal: AbortSignal.timeout(10000),
+    });
+  } catch { /* the channel ends by itself within a week */ }
+}
+async function stopKanalen() {
+  if (!google || !Array.isArray(google.kanalen)) return;
+  for (const k of google.kanalen) await stopKanaal(k);
+  google.kanalen = []; bewaarGoogle();
+}
+let kanalenBezig = false;
+async function houdKanalenBij() {
+  if (kanalenBezig || !google || !google.refresh_token || !/^https:\/\//.test(CFG.publiekeUrl)) return;
+  kanalenBezig = true;
+  try {
+    if (!google.kanaalToken) google.kanaalToken = crypto.randomBytes(24).toString('base64url');
+    const ids = google.agendas && google.agendas.length ? google.agendas : ['primary'];
+    const nu = Date.now(), houden = [];
+    for (const k of google.kanalen || []) {
+      if (ids.includes(k.agenda) && k.verloopt > nu + 24 * 3600e3) houden.push(k); else await stopKanaal(k);
+    }
+    for (const id of ids) {
+      if (houden.some((k) => k.agenda === id)) continue;
+      try {
+        const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events/watch`, {
+          method: 'POST', headers: { Authorization: `Bearer ${await googleToegang()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: crypto.randomUUID(), type: 'web_hook', address: `${CFG.publiekeUrl}/google/agenda-melding`,
+            token: google.kanaalToken, params: { ttl: String(KANAAL_DUUR / 1000) } }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+        houden.push({ agenda: id, id: j.id, resourceId: j.resourceId, verloopt: Number(j.expiration) || nu + KANAAL_DUUR });
+      } catch (e) { log(`Directe agenda-meldingen niet gelukt voor ${id}: ${e.message}`); }
+    }
+    google.kanalen = houden; bewaarGoogle();
+  } finally { kanalenBezig = false; }
+}
+
 // ── Google Agenda (geheime iCal-link, als reserve als Google niet gekoppeld is) ──
 let agenda = { items: [], bijgewerkt: 0, fout: null };
 
@@ -558,10 +603,20 @@ function lokaal(t) {
 }
 
 // Fetch the agenda; the screens hear it at once when the appointments changed
+// One fetch at a time; a request during a fetch runs once more right after it, so nobody gets stale data.
+let agendaBezig = null, agendaNogEens = false, laatsteAgenda = 0;
 async function haalAgenda() {
-  const voor = JSON.stringify(agenda.items);
-  await haalAgendaNu();
-  if (JSON.stringify(agenda.items) !== voor) gewijzigd('agenda');
+  if (agendaBezig) { agendaNogEens = true; return agendaBezig; }
+  agendaBezig = (async () => {
+    do {
+      agendaNogEens = false;
+      const voor = JSON.stringify(agenda.items);
+      await haalAgendaNu();
+      laatsteAgenda = Date.now();
+      if (JSON.stringify(agenda.items) !== voor) gewijzigd('agenda');
+    } while (agendaNogEens);
+  })();
+  try { await agendaBezig; } finally { agendaBezig = null; }
 }
 async function haalAgendaNu() {
   if (google && google.refresh_token) {
@@ -628,7 +683,10 @@ async function haalAgendaNu() {
   }
 }
 haalAgenda();
-setInterval(haalAgenda, 5 * 60e3);
+// Google is asked every minute (push makes it faster still); the iCal link every 5 minutes, since Google refreshes that link slowly anyway
+setInterval(() => { if ((google && google.refresh_token) || Date.now() - laatsteAgenda >= 5 * 60e3 - 5000) haalAgenda(); }, 60e3);
+houdKanalenBij();
+setInterval(houdKanalenBij, 3600e3);
 
 // ── Scherm op afstand: doorgeefluik tussen tablet (droidVNC-NG) en jouw browser (noVNC) ──
 // De tablet verbindt zelf naar buiten ("repeater"-modus van droidVNC-NG), dus er hoeft bij oma niets open in de router.
@@ -1084,6 +1142,14 @@ const server = http.createServer(async (req, res) => {
         'Set-Cookie': `dw_state=${state}.${doel}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${veilig}` });
       return res.end();
     }
+    // Google says an appointment changed: fetch the agenda again. Always 200, so Google does not keep retrying.
+    if (p === '/google/agenda-melding' && req.method === 'POST') {
+      const kanaal = String(req.headers['x-goog-channel-id'] || '');
+      const echt = google && google.kanaalToken && gelijk(req.headers['x-goog-channel-token'] || '', google.kanaalToken)
+        && (google.kanalen || []).some((k) => k.id === kanaal);
+      if (echt && req.headers['x-goog-resource-state'] !== 'sync') haalAgenda();
+      res.writeHead(200); return res.end();
+    }
     // …en weer terug van Google
     if (p === '/auth/google/terug' && GOOGLE_AAN) {
       const m = /(?:^|;\s*)dw_state=([^.;]+)\.(login|agenda|app)/.exec(req.headers.cookie || '');
@@ -1126,7 +1192,7 @@ const server = http.createServer(async (req, res) => {
         google = { email, refresh_token: t.refresh_token, access_token: t.access_token, verloopt: Date.now() + (t.expires_in || 3600) * 1000, agendas: ['primary'] };
         bewaarGoogle();
         log(`Google Agenda gekoppeld: ${email}`);
-        haalAgenda();
+        haalAgenda(); houdKanalenBij();
         res.writeHead(303, { Location: '/?agenda=gekoppeld', 'Set-Cookie': wisState }); return res.end();
       } catch (e) {
         log(`Google mislukt: ${e.message}`);
@@ -1339,10 +1405,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/beheer/google/agendas' && req.method === 'POST' && google) {
       const { ids } = JSON.parse((await leesBody(req, 20000)).toString());
       google.agendas = Array.isArray(ids) && ids.length ? ids.map(String).slice(0, 20) : ['primary'];
-      bewaarGoogle(); await haalAgenda();
+      bewaarGoogle(); await haalAgenda(); houdKanalenBij();
       return stuur(res, 200, { ok: true, aantal: agenda.items.length });
     }
     if (p === '/api/beheer/google/ontkoppel' && req.method === 'POST') {
+      await stopKanalen();
       if (google && google.refresh_token) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(google.refresh_token)}`, { method: 'POST' }).catch(() => {});
       log(`Google Agenda ontkoppeld${google ? `: ${google.email}` : ''}`);
       google = null; bewaarGoogle(); await haalAgenda();

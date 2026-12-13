@@ -4,7 +4,8 @@ Kleine server (Node, draait op Coolify) tussen het scherm bij oma en jou (in de 
 
 - **Hartslag**: het scherm meldt zich elke 30 seconden (wat er nu is, versie, thema). Het scherm hangt altijd aan de stroom; batterijvelden in de hartslag worden nergens meer getoond.
 - **E-mail** (via Resend) als het scherm `OFFLINE_MINUTEN` stil blijft en als het weer online komt.
-- **Google Agenda** via de geheime iCal-link: herhalingen, verzette en geschrapte afspraken en hele dagen, in Nederlandse tijd. Wordt elke 5 minuten ververst.
+- **Google Agenda** via de geheime iCal-link: herhalingen, verzette en geschrapte afspraken en hele dagen, in Nederlandse tijd. Wordt elke 5 minuten ververst (Google ververst die link zelf ook traag).
+- **Google Agenda gekoppeld via Google-inlog**: Google seint de hub bij elke wijziging (`POST /google/agenda-melding`, kanaal per agenda, een week geldig en elke dag nagekeken), dus een nieuwe afspraak staat binnen een paar seconden op het scherm. Daarnaast vraagt de hub elke minuut zelf. Werkt alleen met een https-adres in `PUBLIEKE_URL`.
 - **Beheerpagina** (wachtwoord): status, screenshot, pagina herladen, bericht sturen, thema en helderheid, onderhoud, updates, logboek.
 - **Scherm live overnemen**: het scherm (droidVNC-NG) verbindt zelf naar buiten met poort `VNC_POORT`. Jouw browser (noVNC) verbindt via `/vnc`. Bij oma hoeft niets in de router.
 - **Updates zonder USB**: `kiosk/publiceer.py` zet een nieuwe `www.zip` of `kiosk.apk` klaar, en het scherm haalt die op.

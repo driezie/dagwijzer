@@ -538,6 +538,11 @@ try {
   const beheerHtml = await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text();
   check('beheerpagina toont "pagina gezien"', beheerHtml.includes('pagina gezien'));
 
+  console.log('Google agenda-melding');
+  const gm = await fetch(BASIS + '/google/agenda-melding', { method: 'POST', headers: { 'X-Goog-Channel-Id': 'onbekend', 'X-Goog-Channel-Token': 'fout', 'X-Goog-Resource-State': 'exists' } });
+  check('onbekende agenda-melding krijgt 200 en verder niets', gm.status === 200);
+  check('hub draait door na een agenda-melding', (await fetch(BASIS + '/api/inlog-opties')).status === 200);
+
   console.log('Bestaand gedrag');
   check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);
   check('fotolijst-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: '{}' })).status === 200);
