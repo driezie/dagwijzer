@@ -32,6 +32,10 @@
   .stap.klaar { color: var(--wit); }
   .stap.klaar .bol { background: var(--aqua); border-color: var(--aqua); color: var(--navy); }
   .stap.klaar .bol svg { display: block; }
+  /* Busy: wifi works, the screen keeps trying to reach the hub. The ring of the current step turns. */
+  .stap.bezig { color: var(--wit); font-weight: 700; }
+  .stap.bezig .bol { border-color: rgba(182, 240, 243, 0.25); border-top-color: var(--aqua); animation: draai 900ms linear infinite; }
+  @keyframes draai { to { transform: rotate(360deg); } }
   .knop { min-height: 44px; height: 10vmin; padding: 0 var(--s7); border-radius: 5vmin; border: 0; background: var(--wit); color: var(--navy);
           font: 600 3.4vmin 'Figtree', system-ui, sans-serif; }
   .knop[hidden] { display: none; }
@@ -44,19 +48,22 @@
   .qr { width: 40vmin; height: 40vmin; background: #FFFFFF; border-radius: 3vmin; padding: var(--s3); display: grid; place-items: center; transition: opacity 300ms ease; }
   .qr svg { width: 100%; height: 100%; display: block; }
   .qr.uit { opacity: 0.12; }
+  .qr.laden { animation: laden 1600ms ease-in-out infinite; }
+  @keyframes laden { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.22; } }
   .code { font-size: 6vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
   .geldig { font-size: 2.6vmin; color: var(--grijs); min-height: 1.4em; }
   /* A new title and text come in softly instead of jumping */
   .erin { animation: erin 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   @keyframes erin { from { opacity: 0; transform: translateY(1.5vmin); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { main, .rechts, .rechts.zicht, .qr { transition: none; } .erin { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { main, .rechts, .rechts.zicht, .qr { transition: none; } .erin, .qr.laden { animation: none; }
+    .stap.bezig .bol { animation-duration: 2400ms; } }
 </style>
 </head>
 <body>
 <main id="main">
   <section class="tekst">
     <div id="kop" aria-live="polite" style="display: grid; row-gap: var(--s4);">
-      <h1 id="titel">Welkom bij nu en zo</h1>
+      <h1 id="titel">Welkom bij nu&nbsp;en&nbsp;zo</h1>
       <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
     </div>
     <div class="stappen">
@@ -89,16 +96,36 @@
   var OPSLAG = 'dagwijzer.aanmelding';  // the key while the screen is not set up yet, so a restart keeps the same screen
   var sleutel = '';
   try { sleutel = localStorage.getItem(OPSLAG) || ''; } catch (e) { /* no storage */ }
-  var peil = null, tel = null, volgende = null, verloopt = 0;
+  var peil = null, tel = null, volgende = null, aftel = null, verloopt = 0, pogingen = 0;
 
+  // Never one word alone on the last line: the old WebView on the frame ignores text-wrap, so the last two words stay together
+  var heel = function (s) { return String(s).replace(/nu en zo/g, 'nu\u00a0en\u00a0zo').replace(/ (\S+)$/, '\u00a0$1'); };
   function tekst(titel, uitleg) {
+    titel = heel(titel); uitleg = heel(uitleg);
     if ($('titel').textContent === titel && $('uitleg').textContent === uitleg) return;
     $('titel').textContent = titel; $('uitleg').textContent = uitleg;
     var kop = $('kop'); kop.classList.remove('erin'); void kop.offsetWidth; kop.classList.add('erin');  // restart the soft entrance
   }
   function stap(id, stand) { $(id).className = 'stap' + (stand ? ' ' + stand : ''); }
   function rechts(aan) { $('rechts').classList.toggle('zicht', aan); }
-  function stop() { clearInterval(peil); clearInterval(tel); clearTimeout(volgende); peil = tel = volgende = null; }
+  function stop() { clearInterval(peil); clearInterval(tel); clearTimeout(volgende); clearInterval(aftel); peil = tel = volgende = aftel = null; }
+
+  // Wifi works, but the hub does not answer (yet). Wifi stays ticked; the page keeps loading and shows every try,
+  // so you can see it is still busy. It never sends you back to the wifi step for this.
+  function blijfProberen(ms) {
+    rechts(true); $('qr').className = 'qr uit laden'; $('code').textContent = '····-····';
+    stap('stapWifi', 'klaar'); stap('stapApp', 'bezig'); stap('stapKlaar', '');
+    $('knopWifi').hidden = true; $('knopNieuw').hidden = true;
+    tekst('Verbinden met de server', 'Het scherm heeft wifi en zoekt de server van nu en zo. Het blijft het vanzelf proberen, je hoeft niets te doen.');
+    pogingen++;
+    var tot = Date.now() + ms;
+    var zet = function () {
+      var s = Math.max(1, Math.ceil((tot - Date.now()) / 1000));
+      $('geldig').textContent = 'Poging ' + pogingen + ', opnieuw over ' + s + (s === 1 ? ' seconde' : ' seconden');
+    };
+    zet(); aftel = setInterval(zet, 250);
+    volgende = setTimeout(begin, ms);
+  }
 
   function haal(pad, opties, ms) {
     var ac = new AbortController();
@@ -120,18 +147,20 @@
     stop();
     if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van nu en zo is. Neem contact op met wie je het scherm gaf.'); return; }
     var ok = false;
+    if (pogingen) $('geldig').textContent = 'Poging ' + (pogingen + 1) + ', bezig met verbinden';
     try {  // a simple request without headers, so no preflight is needed
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
       ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
     } catch (e) { ok = false; }
-    if (!ok) {
-      rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
-      if (navigator.onLine === false) tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app nu en zo op je telefoon.');
-      else tekst('De server is niet bereikbaar', 'Het scherm heeft wifi, maar komt niet bij de server van nu en zo. Het probeert het vanzelf opnieuw.');
+    if (!ok && navigator.onLine !== false) return blijfProberen(5000);
+    if (!ok) {  // no wifi: that step first
+      pogingen = 0; rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
+      tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app nu en zo op je telefoon.');
       $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
       volgende = setTimeout(begin, 5000);
       return;
     }
+    pogingen = 0;
     $('knopWifi').hidden = true;
     stap('stapWifi', 'klaar'); stap('stapApp', 'nu'); stap('stapKlaar', '');
     // Step 2: our own key (once; kept until the screen is set up)
@@ -144,9 +173,7 @@
         sleutel = j.sleutel;
         try { localStorage.setItem(OPSLAG, sleutel); } catch (e) { /* kept in memory only */ }
       } catch (e) {
-        tekst('Dat lukte nu niet', 'Het scherm kon zich niet aanmelden. Het probeert het zo opnieuw.');
-        volgende = setTimeout(begin, 10000);
-        return;
+        return blijfProberen(5000);  // the hub answered but the sign-up failed: keep loading and try again
       }
     }
     nieuweCode();
