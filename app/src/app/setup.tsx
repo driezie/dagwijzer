@@ -65,13 +65,13 @@ export default function Setup() {
         <Animated.View key={stap} entering={binnen} exiting={weg} style={st.inhoud}>
           {stap === 0 ? (
             <>
-              <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met het scherm van oma. Nog twee korte vragen." />
+              <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met de fotolijst van oma. Nog twee korte vragen." />
               <Veld label="Hoe heet je?" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoFocus
                 autoComplete="given-name" textContentType="givenName" maxLength={40} returnKeyType="next"
                 onSubmitEditing={() => void bewaarNaam()} uitleg="Zo ziet oma van wie een bericht komt." style={{ fontSize: 20 }} />
             </>
           ) : stap === 1 ? (
-            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als het scherm offline gaat." />
+            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als de fotolijst niet bereikbaar is." />
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${getSessie()?.naam && getSessie()?.naam !== 'Telefoon' ? `, ${getSessie()?.naam}` : ''}`}
@@ -110,7 +110,7 @@ function Kop({ icon, titel, tekst, kleur = 'primary', bg = 'primarySoft' }: {
   icon: IconName; titel: string; tekst: string; kleur?: 'primary' | 'okInk'; bg?: 'primarySoft' | 'okBg';
 }) {
   return (
-    <View style={{ gap: Space.sm, marginBottom: Space.xl }}>
+    <View style={{ gap: Space.sm }}>
       <Animated.View entering={FadeIn.delay(120).duration(300).reduceMotion(ReduceMotion.System)}>
         <IconTile icon={icon} kleur={kleur} bg={bg} size={64} />
       </Animated.View>
@@ -141,7 +141,7 @@ const st = StyleSheet.create({
   pagina: { flexGrow: 1, paddingHorizontal: Space.xl, maxWidth: 560, width: '100%', alignSelf: 'center' },
   voortgang: { flexDirection: 'row', gap: Space.xs },
   streep: { flex: 1, height: 4, borderRadius: 2 },
-  inhoud: { flex: 1, marginTop: Space.xxl },
+  inhoud: { flex: 1, marginTop: Space.xxl, gap: Space.xl },
   lijst: { backgroundColor: C.surface, borderRadius: Radius.lg, paddingHorizontal: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   tip: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.md },
   tipLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.separator },

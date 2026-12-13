@@ -6,7 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
 import { C, Radius, Size, Space } from '@/constants/theme';
+import { useHub } from '@/lib/api';
+import { geleden } from '@/lib/format';
 import { getSessie } from '@/lib/session';
+import type { Status } from '@/lib/types';
 
 const TEKENS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function naarBase64(buf: ArrayBuffer) {
@@ -30,8 +33,9 @@ export default function Live() {
   const [maat, setMaat] = useState<{ w: number; h: number } | null>(null);
   const [vak, setVak] = useState<{ w: number; h: number }>({ w: 1, h: 1 });
   const [tekst, setTekst] = useState('Verbinden met de fotolijst…');
-  const [fps, setFps] = useState('');
   const druk = useRef<{ x: number; y: number } | null>(null);
+  const { data: status } = useHub<Status>('/api/beheer/status');
+  const uit = !beeld && status && !status.lijst.online;
 
   useEffect(() => {
     const s = getSessie();
@@ -42,15 +46,13 @@ export default function Live() {
     const w = new Sock(url, undefined, { headers: { Authorization: `Bearer ${s.sleutel}` } });
     w.binaryType = 'arraybuffer';
     ws.current = w;
-    let geopend = false, tijden: number[] = [];
+    let geopend = false;
     const wachtKlok = setTimeout(() => setTekst('De fotolijst reageert nog niet. Staat hij aan en heeft hij internet?'), 35000);
     w.onopen = () => { geopend = true; setTekst('Wachten op het eerste beeld van de fotolijst (tot een halve minuut)…'); };
     w.onmessage = (e) => {
       if (typeof e.data === 'string') return;
       clearTimeout(wachtKlok);
       setBeeld(`data:image/jpeg;base64,${naarBase64(e.data as ArrayBuffer)}`);
-      const nu = Date.now(); tijden = [...tijden.filter((t) => nu - t < 5000), nu];
-      setFps(`${(tijden.length / 5).toFixed(1).replace('.', ',')} beelden per seconde`);
     };
     w.onclose = () => {
       clearTimeout(wachtKlok);
@@ -76,7 +78,7 @@ export default function Live() {
   return (
     <View style={[st.scherm, { paddingTop: insets.top + Space.sm, paddingBottom: insets.bottom + Space.sm }]}>
       <View style={st.kop}>
-        <T v="headline" kleur="#FFFFFF">Fotolijst live</T>
+        <T v="headline" kleur="#FFFFFF">Meekijken</T>
         <Pressable accessibilityRole="button" accessibilityLabel="Sluiten" onPress={() => router.back()} style={st.sluit}>
           <T v="headline" kleur="#FFFFFF">Sluiten</T>
         </Pressable>
@@ -97,14 +99,12 @@ export default function Live() {
           <Image source={{ uri: beeld }} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} cachePolicy="none"
             onLoad={(e) => { if (!maat || maat.w !== e.source.width) setMaat({ w: e.source.width, h: e.source.height }); }} />
         ) : (
-          <T v="body" kleur="#FFFFFF" style={{ textAlign: 'center', padding: Space.xl }}>{tekst}</T>
+          <T v="body" kleur="#FFFFFF" style={{ textAlign: 'center', padding: Space.xl }}>{uit ? `De fotolijst is nu niet bereikbaar${status.lijst.laatst ? ` (laatst gezien ${geleden(status.lijst.laatst)})` : ''}. Kijk of hij aan staat en wifi heeft.` : tekst}</T>
         )}
       </View>
-      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? `Live, ${fps}` : ' '}</T>
+      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? 'Tik op het beeld om op de fotolijst te tikken.' : ' '}</T>
 
       <View style={st.knoppen}>
-        <LiveKnop label="Omhoog" uit={!beeld} onPress={() => stuur({ soort: 'veeg', x: 0.72, y: 0.3, x2: 0.72, y2: 0.75, ms: 600 })} />
-        <LiveKnop label="Omlaag" uit={!beeld} onPress={() => stuur({ soort: 'veeg', x: 0.72, y: 0.75, x2: 0.72, y2: 0.3, ms: 600 })} />
         <LiveKnop label="Terug" uit={!beeld} onPress={() => stuur({ soort: 'toets', code: 4 })} />
         <LiveKnop label="Scherm aan" uit={!beeld} onPress={() => stuur({ soort: 'toets', code: 224 })} />
         <LiveKnop label="Zachter" uit={!beeld} onPress={() => stuur({ soort: 'toets', code: 25 })} />
@@ -129,5 +129,5 @@ const st = StyleSheet.create({
   sluit: { minHeight: Size.tap, minWidth: Size.tap, justifyContent: 'center', alignItems: 'flex-end' },
   vak: { flex: 1, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: '#000000', justifyContent: 'center' },
   knoppen: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  knop: { flexGrow: 1, flexBasis: '30%', minHeight: Size.tap, borderRadius: Radius.md, backgroundColor: '#3A352D', alignItems: 'center', justifyContent: 'center' },
+  knop: { flexGrow: 1, flexBasis: '45%', minHeight: Size.tap, borderRadius: Radius.md, backgroundColor: '#3A352D', alignItems: 'center', justifyContent: 'center' },
 });

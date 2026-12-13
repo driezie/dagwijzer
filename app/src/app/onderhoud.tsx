@@ -1,103 +1,71 @@
-import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Kaart, Keuze, Knop, Knoppen, Melding, Scherm, T } from '@/components/ui';
-import { C, Radius, Space } from '@/constants/theme';
-import { beeldBron, hub, opdracht, useHub } from '@/lib/api';
+import { Melding, Scherm, T } from '@/components/ui';
+import { Button, Card, Knoppen } from '@/components/ui/kit';
+import { SkeletKaart } from '@/components/ui/skelet';
+import { C, Space } from '@/constants/theme';
+import { hub, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
-import { tabletInGebruik, type Status } from '@/lib/types';
-import { router } from 'expo-router';
+import type { Status } from '@/lib/types';
 
-const VOLUME = [0, 20, 40, 60, 80, 100].map((v) => ({ waarde: v, label: v === 0 ? 'Uit' : `${v}%` }));
-const HELDER = [25, 50, 75, 100].map((v) => ({ waarde: v, label: `${v}%` }));
-const GELUIDEN = [
-  { waarde: 'belletje', label: 'Belletje' }, { waarde: 'dingdong', label: 'Ding-dong' }, { waarde: 'klok', label: 'Klok' },
-  { waarde: 'marimba', label: 'Marimba' }, { waarde: 'hard', label: 'Hard' },
+const STAPPEN = [
+  'Kijk of de stekker van de fotolijst in het stopcontact zit en het scherm aan is.',
+  'Kijk of de wifi thuis werkt, bijvoorbeeld op je eigen telefoon.',
+  'Haal de stekker van de fotolijst er tien seconden uit en doe hem er weer in.',
 ];
 
-// Maintenance: the photo frame (reload, update, live view) and, while it is still in use, the old tablet
-// (sound, brightness, reload, screenshot, unlock for 10 minutes, look for an update).
-// Removing the kiosk lock for good stays on the admin page on purpose.
-export default function Onderhoud() {
+// Help with the photo frame: is it on, what to try when it is not, and two remote fixes (reload, look for an update).
+export default function Hulp() {
   const { data: s, vernieuw } = useHub<Status>('/api/beheer/status', 10000);
-  const [volume, setVolume] = useState(60);
-  const [helder, setHelder] = useState(100);
-  const [geluid, setGeluid] = useState('belletje');
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
-  const [wachtShot, setWachtShot] = useState(false);
+  const aan = s ? s.lijst.online : null;
 
-  async function doe(type: string, waarde: unknown, klaar: string) {
-    setMelding(null);
-    try { await opdracht(type, waarde); setMelding({ tekst: klaar }); }
-    catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-  }
   async function lijst(type: 'herladen' | 'update', klaar: string) {
     setMelding(null);
     try { await hub('/api/beheer/lijst/opdracht', { type }); setMelding({ tekst: klaar }); }
     catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
-  const tablet = !!s && tabletInGebruik(s);
-
-  async function shot() {
-    setWachtShot(true);
-    await doe('screenshot', null, 'Het scherm maakt binnen een minuut een nieuwe schermafbeelding.');
-    setTimeout(() => { setWachtShot(false); void vernieuw(); }, 70000);
-  }
 
   return (
-    <Scherm titel="Onderhoud" kop={false} vernieuw={vernieuw}>
-      <Kaart titel="Fotolijst">
+    <Scherm titel="Hulp bij de fotolijst" kop={false} vernieuw={vernieuw}>
+      {aan === null ? <SkeletKaart /> : (
+      <Card titel={aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}>
         <T v="body" kleur={C.muted}>
-          {s ? (s.lijst.online ? `Online${s.lijst.versie ? `, versie ${s.lijst.versie}` : ''}.` : s.lijst.laatst ? `Offline, gezien ${geleden(s.lijst.laatst)}.` : 'Offline.') : 'Laden…'}
+          {aan ? 'Gaat er iets mis op het scherm, laad hem dan opnieuw.'
+            : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Berichten en foto's komen aan zodra hij weer online is.`}
         </T>
-        <Knoppen>
-          <Knop label="Live meekijken" onPress={() => router.push('/live')} />
-          <Knop label="Fotolijst herladen" soort="zacht" onPress={() => void lijst('herladen', 'De fotolijst herlaadt binnen een minuut.')} />
-          <Knop label="Nu zoeken naar een update" soort="zacht" onPress={() => void lijst('update', 'De fotolijst zoekt binnen een minuut naar een update.')} />
-        </Knoppen>
-      </Kaart>
+        {aan ? (
+          <Knoppen>
+            <Button label="Meekijken" onPress={() => router.push('/live')} />
+            <Button label="Opnieuw laden" stijl="tinted" onPress={() => void lijst('herladen', 'De fotolijst laadt binnen een minuut opnieuw.')} />
+          </Knoppen>
+        ) : null}
+      </Card>
+      )}
 
-      {tablet ? (<>
-      <Kaart titel="Tablet: op het scherm">
-        {s?.screenshotTijd ? (
-          <View style={{ gap: Space.xs }}>
-            <Image source={beeldBron(`/api/beheer/screenshot?t=${s.screenshotTijd}`)} contentFit="contain" transition={0}
-              style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: Radius.md, backgroundColor: C.black }}
-              accessibilityLabel="Schermafbeelding van het scherm" />
-            <T v="footnote" kleur={C.muted}>Gemaakt {geleden(s.screenshotTijd)}</T>
+      {aan === false ? (
+        <Card titel="Wat kun je doen?">
+          <View style={{ gap: Space.md }}>
+            {STAPPEN.map((tekst, i) => (
+              <View key={tekst} style={{ flexDirection: 'row', gap: Space.sm }}>
+                <T v="headline">{i + 1}.</T>
+                <T v="body" style={{ flex: 1 }}>{tekst}</T>
+              </View>
+            ))}
           </View>
-        ) : <T v="body" kleur={C.muted}>Nog geen schermafbeelding.</T>}
-        <Knoppen>
-          <Knop label={wachtShot ? 'Wacht op het scherm…' : 'Nieuwe schermafbeelding'} onPress={() => void shot()} uit={wachtShot} />
-          <Knop label="Pagina herladen" soort="zacht" onPress={() => void doe('herladen', null, 'Het scherm laadt Dagwijzer opnieuw.')} />
-        </Knoppen>
-      </Kaart>
+        </Card>
+      ) : null}
 
-      <Kaart titel="Tablet: geluid">
-        <Keuze label="Volume" opties={VOLUME} waarde={volume} kies={setVolume} />
-        <Knoppen><Knop label="Volume toepassen" onPress={() => void doe('volume', volume, `Het volume gaat naar ${volume}%.`)} /></Knoppen>
-        <T v="subhead" style={{ fontWeight: '600', marginTop: Space.lg, marginBottom: Space.xs }}>Soort geluid</T>
-        <Keuze label="Soort geluid" opties={GELUIDEN} waarde={geluid} kies={setGeluid} />
-        <Knoppen>
-          <Knop label="Laat horen op het scherm" soort="zacht" onPress={() => void doe('geluid', { naam: geluid }, 'Het scherm speelt het geluid af.')} />
-          <Knop label="Dit geluid gebruiken" onPress={() => void doe('geluid', { naam: geluid, kies: true }, 'Het scherm gebruikt voortaan dit geluid.')} />
-        </Knoppen>
-      </Kaart>
-
-      <Kaart titel="Tablet: helderheid">
-        <Keuze label="Helderheid" opties={HELDER} waarde={helder} kies={setHelder} />
-        <Knoppen><Knop label="Helderheid toepassen" onPress={() => void doe('helderheid', helder, `De helderheid gaat naar ${helder}%.`)} /></Knoppen>
-      </Kaart>
-
-      <Kaart titel="Tablet: vergrendeling en updates">
-        <T v="body" kleur={C.muted}>Het scherm zit op slot, zodat oma alleen Dagwijzer ziet. Moet je er even bij, bijvoorbeeld voor de wifi?</T>
-        <Knoppen>
-          <Knop label="10 minuten openzetten" soort="zacht" onPress={() => void doe('onderhoud', 10, 'De vergrendeling staat 10 minuten open.')} />
-          <Knop label="Nu zoeken naar een update" soort="zacht" onPress={() => void doe('update', null, 'Het scherm zoekt binnen een minuut naar een update.')} />
-        </Knoppen>
-      </Kaart>
-      </>) : null}
+      {aan ? (
+        <Card titel="Nieuwe versie">
+          <T v="body" kleur={C.muted}>De fotolijst werkt zichzelf bij. Niet wachten kan ook.</T>
+          <Knoppen>
+            <Button label="Nu bijwerken" stijl="tinted" onPress={() => void lijst('update', 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.')} />
+          </Knoppen>
+        </Card>
+      ) : null}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
     </Scherm>
   );

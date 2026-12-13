@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Melding, Scherm, T } from '@/components/ui';
 import { C, Radius, Space } from '@/constants/theme';
-import { opdracht } from '@/lib/api';
+import { opdracht, useHub } from '@/lib/api';
+import type { Status } from '@/lib/types';
 
 // The photo frame's own colours (wit.html, KLEUREN): light side and dark side of the screen.
 const KLEUREN = [
@@ -11,11 +12,18 @@ const KLEUREN = [
   { id: 'zand', naam: 'Zand', links: '#FBF5EA', rechts: '#3A2414' },
   { id: 'bos', naam: 'Bos', links: '#F1F7EF', rechts: '#16361F' },
   { id: 'lavendel', naam: 'Lavendel', links: '#F6F3FB', rechts: '#271C49' },
+  { id: 'roos', naam: 'Roos', links: '#FCF3F5', rechts: '#3F1424' },
+  { id: 'oker', naam: 'Oker', links: '#FCF8EC', rechts: '#33260A' },
+  { id: 'mint', naam: 'Mint', links: '#EFF8F6', rechts: '#0F3530' },
+  { id: 'leisteen', naam: 'Leisteen', links: '#F3F5F7', rechts: '#1C2631' },
   { id: 'contrast', naam: 'Contrast', links: '#FFFFFF', rechts: '#000000' },
 ];
 
 export default function Thema() {
-  const [gekozen, setGekozen] = useState<string | null>(null);
+  // The hub remembers the last choice; until it answers, nothing is marked (no guessing).
+  const { data: s } = useHub<Status>('/api/beheer/status');
+  const [eigen, setEigen] = useState<string | null>(null);
+  const gekozen = eigen ?? s?.thema ?? null;
   const [bezig, setBezig] = useState<string | null>(null);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
 
@@ -23,14 +31,14 @@ export default function Thema() {
     setBezig(id); setMelding(null);
     try {
       await opdracht('thema', id);
-      setGekozen(id);
+      setEigen(id);
       setMelding({ tekst: `${naam} staat binnen een minuut op de fotolijst.` });
     } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
     finally { setBezig(null); }
   }
 
   return (
-    <Scherm titel="Kleurthema" kop={false} intro="De kleuren van de fotolijst. Elke kleur heeft overal hoog contrast; alleen de sfeer verschilt.">
+    <Scherm titel="Kleuren" kop={false} intro="Tik op een kleur voor de fotolijst.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;

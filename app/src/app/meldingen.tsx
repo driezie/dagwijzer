@@ -3,16 +3,19 @@ import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
 import { Linking } from 'react-native';
 
 import { lijstModifiers } from '@/components/lijst-stijl';
+import { Scherm } from '@/components/ui';
+import { SkeletGroep } from '@/components/ui/skelet';
 import { C } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/push';
 import type { Meldingen } from '@/lib/types';
 
-const SOORTEN: { key: keyof Meldingen; titel: string; sub: string }[] = [
-  { key: 'antwoord', titel: 'Oma antwoordt', sub: 'Als oma op een antwoordknop tikt' },
-  { key: 'gelezen', titel: 'Oma heeft gelezen', sub: 'Als oma je bericht op het scherm gelezen heeft' },
-  { key: 'storing', titel: 'Scherm offline', sub: 'Scherm of fotolijst offline, en weer online' },
-  { key: 'foto', titel: 'Nieuwe foto', sub: 'Iemand stuurde een foto via de familielink' },
+const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
+  { key: 'antwoord', titel: 'Oma antwoordt' },
+  { key: 'gelezen', titel: 'Oma heeft gelezen' },
+  { key: 'storing', titel: 'Fotolijst offline' },
+  { key: 'foto', titel: 'Nieuwe foto' },
+  { key: 'agenda', titel: 'Afspraak verstopt' },
 ];
 
 // Push notifications for this phone. The hub keeps the choice per phone (docs/API.md §6).
@@ -45,6 +48,9 @@ export default function MeldingenScherm() {
     } finally { setBezig(false); }
   }
 
+  // Until the hub has answered: a skeleton in the shape of the list, so nothing pops in afterwards.
+  if (!soorten && !melding) return <Scherm kop={false}><SkeletGroep rijen={[1, 4]} /></Scherm>;
+
   // Native Form (SwiftUI on iOS) with real toggles; the explanation sits in the section footers.
   return (
     <Host style={{ flex: 1, backgroundColor: C.background }} colorScheme="light">
@@ -54,7 +60,7 @@ export default function MeldingenScherm() {
           <FieldGroup.SectionFooter>
             <Text>{toestand === 'geweigerd'
               ? 'Meldingen staan uit voor Dagwijzer in de instellingen van je telefoon.'
-              : 'Je telefoon waarschuwt je als er iets is. De e-mails van de server blijven gewoon komen.'}</Text>
+              : 'Je telefoon waarschuwt je als er iets is.'}</Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
         {toestand === 'geweigerd' ? (
@@ -68,9 +74,6 @@ export default function MeldingenScherm() {
               <Switch key={s.key} label={s.titel} value={soorten[s.key] ?? true} disabled={bezig || !aan}
                 onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
             ))}
-            <FieldGroup.SectionFooter>
-              <Text>{SOORTEN.map((s) => `${s.titel}: ${s.sub.charAt(0).toLowerCase()}${s.sub.slice(1)}.`).join(' ')}</Text>
-            </FieldGroup.SectionFooter>
           </FieldGroup.Section>
         ) : null}
         {melding ? (

@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -6,16 +5,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Melding, T } from '@/components/ui';
 import { Beweeg, Lijst } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
-import { Icon } from '@/components/ui/icon';
-import { Button, ButtonRij, Card, Chip, Group, IconTile, LinkButton, Row, Section } from '@/components/ui/kit';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { Button, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
+import { SkeletHeld, SkeletKaart } from '@/components/ui/skelet';
 import { HeaderButton, HeroScreen } from '@/components/ui/screen';
 import { C, Radius, Space } from '@/constants/theme';
-import { beeldBron, hub, opdracht, useHub } from '@/lib/api';
+import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { geleden, uur } from '@/lib/format';
-import { laadProfiel, useProfiel } from '@/lib/profiel';
+import { laadProfiel, useProfiel, useProfielGeladen } from '@/lib/profiel';
 import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
-import { tabletInGebruik, type Fotos, type Moment, type Status } from '@/lib/types';
+import type { Fotos, Moment, Status } from '@/lib/types';
 
 const tz = 'Europe/Amsterdam';
 function groet(nu: Date) {
@@ -42,18 +42,18 @@ export default function Vandaag() {
   const { data: f, vernieuw: fotosVernieuw } = useHub<Fotos>('/api/beheer/fotos');
   const { ritme } = useRitme();
   const profiel = useProfiel();
+  const profielKlaar = useProfielGeladen();
   const nu = useNu();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
   useFocusEffect(useCallback(() => { if (!ritme) void laadRitme(); void laadProfiel(); }, [ritme]));
 
-  const t = s?.tablet ?? {};
   const lb = s?.laatsteBericht;
   const aw = s?.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
-  // Read on the photo frame (on the message itself) or on the old tablet
-  const gelezen = lb ? (lb.gelezen ?? (t.berichtGelezen?.id === lb.id ? t.berichtGelezen : null)) : null;
+  const gelezen = lb?.gelezen ?? null;
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme, nu);
-  const allesGoed = s ? s.lijst.online && (!tabletInGebruik(s) || s.online) : null;
+  const aan = s ? s.lijst.online : null;
+  const statusTekst = aan === null ? 'Laden' : aan ? 'De fotolijst staat aan. Tik om mee te kijken.' : 'De fotolijst is niet bereikbaar. Tik voor hulp.';
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
     setMelding(null);
@@ -71,7 +71,7 @@ export default function Vandaag() {
         <HeaderButton icon="chat" label="Bericht sturen" onPress={() => router.push('/bericht')} />
         <HeaderButton icon="bell" label="Meldingen" onPress={() => router.push('/meldingen')} />
       </>}
-      overlay={
+      overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
           accessibilityLabel={`${profiel.naam}. ${groet(nu)}, ${vandaagTekst(nu)}`} accessibilityHint="Naam en foto aanpassen" style={st.held}>
           <Avatar profiel={profiel} size={88} ring />
@@ -80,34 +80,36 @@ export default function Vandaag() {
             <T v="subhead" kleur={C.muted}>{groet(nu)}, {vandaagTekst(nu)}</T>
           </View>
         </Pressable>
-      }>
+      )}>
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
-      <Section titel="Bij oma" actie={allesGoed === null ? null : <Chip soort={allesGoed ? 'ok' : 'mis'} label={allesGoed ? 'Alles werkt' : 'Let op'} />}>
-        <Group>
-          <Row
-            icon="frame" tegel={{ bg: 'tegelGroen' }}
-            titel="Fotolijst"
-            sub={s ? (s.lijst.online ? `Online${s.lijst.nu ? `, toont ${s.lijst.nu}` : ''}` : s.lijst.laatst ? `Offline, gezien ${geleden(s.lijst.laatst)}` : 'Offline') : 'Laden…'}
-            onPress={() => router.push('/live')}
-            hint="Live meekijken op de fotolijst"
-          />
-          {s && tabletInGebruik(s) ? (
-            <Row
-              icon="scherm" tegel={{ bg: 'tegelBlauw' }}
-              titel="Tablet"
-              sub={s.online ? `Online${t.nu ? `, toont ${t.nu}` : ''}` : `Offline, gezien ${geleden(s.laatsteHartslag)}`}
-              onPress={() => router.push('/onderhoud')}
-              hint="Opent onderhoud van de tablet"
-            />
-          ) : null}
-        </Group>
-      </Section>
+      <Beweeg key={aan === null ? 'laden' : aan ? 'aan' : 'uit'}>
+        {aan === null ? <SkeletKaart /> : (
+        <Card toon={aan === false ? 'warnBg' : 'surface'} onPress={() => router.push(aan === false ? '/onderhoud' : '/live')}
+          label={statusTekst} hint={aan === false ? 'Opent hulp bij problemen' : 'Kijk mee op de fotolijst'}>
+          <View style={st.rij}>
+            <IconTile icon={aan ? 'frame' : 'wifiOff'} kleur={aan ? 'okInk' : 'warnInk'} bg={aan ? 'okBg' : 'warnBg'} />
+            <View style={st.tekst}>
+              <T v="headline">{aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}</T>
+              <T v="subhead" kleur={C.muted}>{aan ? 'Tik om mee te kijken' : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
+            </View>
+            <Icon name="chevron" size={14} kleur="muted" />
+          </View>
+        </Card>
+        )}
+      </Beweeg>
 
-      <Section titel="Bericht voor oma" actie={<LinkButton label="Nieuw" onPress={() => router.push('/bericht')} />}>
+      <View style={st.acties}>
+        <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/bericht')} />
+        <Actie icon="camera" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
+        <Actie icon="live" titel="Meekijken" onPress={() => router.push('/live')} />
+        <Actie icon="clock" titel="Dagritme" onPress={() => router.push('/ritme')} />
+      </View>
+
+      <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/bericht')} /> : undefined}>
         <Lijst>
-        <Beweeg key={lb?.id ?? 'geen-bericht'}>
-        {lb ? (
+        <Beweeg key={!s ? 'laden' : lb?.id ?? 'geen-bericht'}>
+        {!s ? <SkeletKaart /> : lb ? (
           <Card>
             <View style={st.rij}>
               <IconTile icon="chat" />
@@ -121,18 +123,15 @@ export default function Vandaag() {
                 : gelezen ? <Chip soort="ok" label={`Gelezen om ${uur(gelezen.tijd)}`} />
                 : <Chip soort="neutraal" label="Nog niet gelezen" />}
             </Beweeg>
-            <ButtonRij>
-              <Button label="Nieuw bericht" stijl="tinted" onPress={() => router.push('/bericht')} />
-              <Button label="Weghalen" stijl="bordered" onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van het scherm.')} />
-            </ButtonRij>
+            <Button label="Weghalen" stijl="bordered" klein onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
           </Card>
         ) : (
-          <Card onPress={() => router.push('/bericht')} label="Er staat geen bericht op het scherm. Bericht sturen" hint="Opent een nieuw bericht">
+          <Card onPress={() => router.push('/bericht')} label="Er staat geen bericht op de fotolijst. Bericht sturen" hint="Opent een nieuw bericht">
             <View style={st.rij}>
               <IconTile icon="chat" />
               <View style={st.tekst}>
-                <T v="headline">Geen bericht op het scherm</T>
-                <T v="subhead" kleur={C.muted}>Stuur oma een groet of een vraag met antwoordknoppen.</T>
+                <T v="headline">Geen bericht op de fotolijst</T>
+                <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T>
               </View>
               <Icon name="chevron" size={14} kleur="muted" />
             </View>
@@ -159,44 +158,27 @@ export default function Vandaag() {
         </Beweeg>
       ) : null}
 
-      <Section titel="Foto's" onPress={() => router.push('/fotos')} actie={<LinkButton label="Alle" onPress={() => router.push('/fotos')} />}>
-        {fotos.length ? (
-          <Lijst>
-          <View style={st.strip}>
-            {[...fotos.slice(0, 4), ...Array(Math.max(0, 4 - fotos.length)).fill(null)].map((x: (typeof fotos)[number] | null, i) => x ? (
-              <Beweeg key={x.id} style={st.vak}>
-                <Pressable onPress={() => router.push('/fotos')} accessibilityRole="button"
-                  accessibilityLabel={x.tekst ? `Foto: ${x.tekst}` : `Foto${x.van ? ` van ${x.van}` : ''}`} style={st.beeld}>
-                  <Image source={beeldBron(`/api/beheer/foto/${x.id}.jpg`)} style={st.beeld} contentFit="cover" transition={200} />
-                </Pressable>
-              </Beweeg>
-            ) : <Beweeg key={`leeg${i}`} style={[st.vak, st.leeg]}>{null}</Beweeg>)}
-          </View>
-          </Lijst>
-        ) : null}
-        <Button label="Foto toevoegen" stijl="tinted" icon="camera" onPress={() => router.push('/fotos')} />
-      </Section>
-
-      <Section titel="Snel">
-        <Group>
-          <Row icon="live" tegel={{ bg: 'tegelGroen' }} titel="Live meekijken" sub="Zie en bedien de fotolijst" onPress={() => router.push('/live')} />
-          <Row icon="refresh" tegel={{ bg: 'tegelGrijs' }} titel="Fotolijst herladen" chevron={false}
-            onPress={() => void doe(() => hub('/api/beheer/lijst/opdracht', { type: 'herladen' }), 'De fotolijst herlaadt binnen een minuut.')} />
-          <Row icon="palette" tegel={{ bg: 'tegelPaars' }} titel="Kleurthema" sub="Kleuren van de fotolijst" onPress={() => router.push('/thema')} />
-        </Group>
-      </Section>
-
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
     </HeroScreen>
   );
 }
 
+/** A big, plain button with an icon: the four main things to do. */
+function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titel}
+      style={({ pressed }) => [st.actie, pressed && { opacity: 0.7 }]}>
+      <IconTile icon={icon} size={48} />
+      <T v="headline">{titel}</T>
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
+  acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: Space.lg, gap: Space.sm, borderRadius: Radius.xl,
+    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },
-  strip: { flexDirection: 'row', gap: Space.sm },
-  vak: { flex: 1, aspectRatio: 1, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: C.soft },
-  beeld: { width: '100%', height: '100%' },
-  leeg: { backgroundColor: C.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, borderStyle: 'dashed' },
 });

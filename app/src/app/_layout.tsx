@@ -53,6 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="bericht" options={blad} />
           <Stack.Screen name="moment" options={blad} />
           <Stack.Screen name="profiel" options={blad} />
+          <Stack.Screen name="foto" options={blad} />
           <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.black } }} />
           <Stack.Screen name="thema" options={detail} />
           <Stack.Screen name="agenda" options={detail} />

@@ -13,6 +13,8 @@ export type Status = {
   laatsteBericht: { id: string; tijd: number; van: string; tekst: string; opties?: string[]; tot?: string | null; gelezen?: { tijd: number; door?: string } | null } | null;
   antwoord: { id: string; tekst: string; tijd: number } | null;
   log: { tijd: number; tekst: string }[];
+  /** Last colour theme chosen for the photo frame; missing on hubs from before this field. */
+  thema?: string | null;
 };
 
 export type Foto = { id: string; tekst: string; van: string; tijd: number };
@@ -22,13 +24,13 @@ export type Moment = { tijd: string; duur: number; titel: string; icoon: string;
 export type Dagdelen = { ochtend: number; middag: number; avond: number; nacht: number };
 export type Ritme = { ritme: Moment[]; dagdelen: Dagdelen; standaard: boolean };
 
-export type AgendaItem = { titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null };
+export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null;
+  /** Hidden on the screens (held on the photo frame); can be put back. */
+  verstopt?: boolean };
 export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean };
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
-export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean };
+export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 
-/** The old tablet (dagritme.html) only counts while it has been seen in the past week; the photo frame is the main screen. */
-export const tabletInGebruik = (s: Status) => !!s.laatsteHartslag && Date.now() - s.laatsteHartslag < 7 * 24 * 3600e3;

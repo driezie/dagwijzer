@@ -1,9 +1,10 @@
-// Pootpad-style building blocks: white cards with a hairline (no shadows), sections with a title and a
-// link, Apple button styles, chips that always pair an icon with a word, and the grouped settings list.
-// Every size comes from the 4 pt tokens in constants/theme.ts.
+// The one set of components for every screen: white cards with a hairline (no shadows), sections with a
+// title and a link, Apple button styles, and chips that always pair an icon with a word. Screens, text and
+// form fields live in components/ui.tsx. Every size comes from the 4 pt tokens in constants/theme.ts.
+// Spacing between blocks comes from the screen (gap); components never add outer margins.
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { T } from '@/components/ui';
 import { C, type Kleur, Radius, Size, Space } from '@/constants/theme';
@@ -13,13 +14,27 @@ import { Icon, type IconName } from './icon';
 const tik = () => void Haptics.selectionAsync().catch(() => {});
 
 /* ---------- Card ---------- */
-export function Card({ children, toon = 'surface', style, onPress, label, hint }: {
+export function Card({ children, toon = 'surface', style, onPress, label, hint, titel, rechts }: {
   children: ReactNode; toon?: Kleur; style?: ViewStyle; onPress?: () => void;
   /** One label for the whole card (VoiceOver reads it as one element). */
   label?: string; hint?: string;
+  /** Small header inside the card, with something on the right (a word or a link). */
+  titel?: string; rechts?: ReactNode;
 }) {
   const binnen = [s.card, toon === 'surface' && s.cardLijn, { backgroundColor: C[toon] }, style];
-  if (!onPress) return <View style={binnen}>{children}</View>;
+  if (!onPress) {
+    return (
+      <View style={binnen}>
+        {titel ? (
+          <View style={s.cardKop}>
+            <T v="headline" accessibilityRole="header" style={{ flexShrink: 1 }}>{titel}</T>
+            {rechts}
+          </View>
+        ) : null}
+        {children}
+      </View>
+    );
+  }
   return (
     <Pressable onPress={() => { tik(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
       style={({ pressed }) => [...binnen, pressed && { opacity: 0.88 }]}>
@@ -86,6 +101,11 @@ export function ButtonRij({ children }: { children: ReactNode }) {
   return <View style={s.knopRij}>{children}</View>;
 }
 
+/** Full-width buttons under each other: the main action first. */
+export function Knoppen({ children }: { children: ReactNode }) {
+  return <View style={s.knoppen}>{children}</View>;
+}
+
 /** Text-only link in a section header ("Alle"). */
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -124,57 +144,11 @@ export function IconTile({ icon, kleur = 'primary', bg = 'primarySoft', size = S
   );
 }
 
-/* ---------- Grouped list (iOS settings style) ---------- */
-export function Group({ children }: { children: ReactNode }) {
-  const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
-  return (
-    <View style={s.group}>
-      {items.map((kind, i) => (
-        <View key={i}>
-          {kind}
-          {i < items.length - 1 ? <View style={s.lijn} /> : null}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function Row({ titel, sub, icon, tegel, onPress, schakelaar, rechts, chevron = !!onPress, gevaar, hint }: {
-  titel: string; sub?: string;
-  /** Plain icon on the left; `tegel` draws it in a coloured tile like the iOS Settings app. */
-  icon?: IconName; tegel?: { bg: Kleur; kleur?: Kleur };
-  onPress?: () => void; schakelaar?: { aan: boolean; zet: (v: boolean) => void; uit?: boolean };
-  rechts?: ReactNode; chevron?: boolean; gevaar?: boolean; hint?: string;
-}) {
-  const label = [titel, sub].filter(Boolean).join(', ');
-  const inhoud = (
-    <>
-      {icon ? (tegel ? <IconTile icon={icon} bg={tegel.bg} kleur={tegel.kleur ?? 'onPrimary'} size={32} />
-        : <Icon name={icon} size={20} kleur={gevaar ? 'badInk' : 'ink'} />) : null}
-      <View style={s.rijTekst}>
-        <T v="body" kleur={gevaar ? C.badInk : C.ink}>{titel}</T>
-        {sub ? <T v="footnote" kleur={C.muted}>{sub}</T> : null}
-      </View>
-      {rechts}
-      {schakelaar ? (
-        <Switch value={schakelaar.aan} onValueChange={schakelaar.zet} disabled={schakelaar.uit}
-          trackColor={{ true: C.primary, false: C.separator }} accessibilityLabel={titel} />
-      ) : null}
-      {chevron ? <Icon name="chevron" size={14} kleur="muted" /> : null}
-    </>
-  );
-  if (!onPress) return <View style={s.rij} accessible={!schakelaar} accessibilityLabel={schakelaar ? undefined : label}>{inhoud}</View>;
-  return (
-    <Pressable onPress={() => { tik(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
-      style={({ pressed }) => [s.rij, pressed && { backgroundColor: C.surfaceMuted }]}>
-      {inhoud}
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   card: { borderRadius: Radius.xl, padding: Space.lg, gap: Space.md, overflow: 'hidden' },
   cardLijn: { borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
+  cardKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm },
+  knoppen: { gap: Space.sm, alignSelf: 'stretch' },
   section: { gap: Space.md },
   sectionKop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.md, minHeight: Size.tap },
   knop: {
@@ -186,12 +160,8 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.sm,
   },
   knopTekst: { fontWeight: '600', textAlign: 'center' },
-  knopRij: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  knopRij: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm, alignSelf: 'stretch' },
   link: { minHeight: Size.tap, justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, paddingHorizontal: Space.sm, minHeight: 24, borderRadius: Radius.pill, alignSelf: 'flex-start' },
   tile: { alignItems: 'center', justifyContent: 'center' },
-  group: { backgroundColor: C.surface, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, overflow: 'hidden' },
-  lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginLeft: Space.lg },
-  rij: { minHeight: Size.row, paddingHorizontal: Space.lg, paddingVertical: Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  rijTekst: { flex: 1, gap: 2 },
 });

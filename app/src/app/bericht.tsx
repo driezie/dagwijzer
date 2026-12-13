@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Keuze, Knop, Melding, Scherm, T, Veld } from '@/components/ui';
-import { C, Space } from '@/constants/theme';
+import { Keuze, Melding, Scherm, Veld, Veldgroep } from '@/components/ui';
+import { Button, Knoppen } from '@/components/ui/kit';
 import { opdracht } from '@/lib/api';
 import { getSessie } from '@/lib/session';
 
@@ -14,7 +14,8 @@ const plusDagen = (n: number) => {
 
 // Message for the screen, with optional answer buttons (same as the admin page).
 export default function Bericht() {
-  const [van, setVan] = useState(getSessie()?.naam ?? '');
+  const van = getSessie()?.naam ?? '';
+  const [knoppen, setKnoppen] = useState<'geen' | 'janee' | 'eigen'>('geen');
   const [tekst, setTekst] = useState('');
   const [opties, setOpties] = useState('');
   const [staan, setStaan] = useState<'vandaag' | 'morgen' | 'week' | 'altijd'>('vandaag');
@@ -30,7 +31,7 @@ export default function Bericht() {
         van: van.trim() || 'Familie',
         tekst: tekst.trim(),
         tot,
-        opties: opties.split(',').map((o) => o.trim()).filter(Boolean).slice(0, 4).map((o) => o.slice(0, 30)),
+        opties: knoppen === 'janee' ? ['Ja', 'Nee'] : knoppen === 'eigen' ? opties.split(',').map((o) => o.trim()).filter(Boolean).slice(0, 4).map((o) => o.slice(0, 30)) : [],
       });
       router.back();
     } catch (e) {
@@ -41,22 +42,28 @@ export default function Bericht() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Scherm titel="Bericht sturen" kop={false} intro="Binnen een minuut verschijnt het bericht over het hele scherm bij oma, met een zacht belletje. Oma kan meteen antwoorden.">
+      <Scherm titel="Bericht sturen" blad intro="Staat binnen een minuut op de fotolijst.">
         <Veld label="Bericht" value={tekst} onChangeText={setTekst} multiline maxLength={200} placeholder="Hoi oma! Ik kom morgen om 3 uur." autoFocus />
-        <Veld label="Van" value={van} onChangeText={setVan} maxLength={40} placeholder="Je naam" />
-        <Veld label="Antwoordknoppen (mag leeg)" value={opties} onChangeText={setOpties} maxLength={80} placeholder="Ja, Nee"
-          uitleg="Scheid ze met een komma. Oma kan erop tikken en jij krijgt het antwoord." />
-        <View style={{ gap: Space.xs, marginBottom: Space.lg }}>
-          <T v="subhead" style={{ fontWeight: '600' }}>Laten staan</T>
-          <Keuze label="Laten staan" waarde={staan} kies={setStaan} opties={[
+        <Veldgroep label="Mag oma antwoorden?">
+          <Keuze label="Mag oma antwoorden?" waarde={knoppen} kies={setKnoppen} opties={[
+            { waarde: 'geen', label: 'Nee' }, { waarde: 'janee', label: 'Ja of nee' }, { waarde: 'eigen', label: 'Eigen knoppen' },
+          ]} />
+        </Veldgroep>
+        {knoppen === 'eigen' ? (
+          <Veld label="Knoppen" value={opties} onChangeText={setOpties} maxLength={80} placeholder="Koffie, Thee"
+            uitleg="Zet een komma tussen de knoppen. Hooguit vier." />
+        ) : null}
+        <Veldgroep label="Hoe lang blijft het staan?">
+          <Keuze label="Hoe lang blijft het staan?" waarde={staan} kies={setStaan} opties={[
             { waarde: 'vandaag', label: 'Vandaag' }, { waarde: 'morgen', label: 'Tot morgen' },
             { waarde: 'week', label: 'Een week' }, { waarde: 'altijd', label: 'Tot ik het weghaal' },
           ]} />
-          <T v="footnote" kleur={C.muted}>{staan === 'altijd' ? 'Het bericht blijft staan tot iemand het weghaalt.' : 'Daarna verdwijnt het bericht vanzelf.'}</T>
-        </View>
-        <Knop label="Versturen" onPress={() => void stuur()} bezig={bezig} />
-        <Knop label="Annuleren" soort="zacht" onPress={() => router.back()} style={{ marginTop: Space.sm }} />
+        </Veldgroep>
         <Melding tekst={fout} fout />
+        <Knoppen>
+          <Button label="Versturen" onPress={() => void stuur()} bezig={bezig} />
+          <Button label="Annuleren" stijl="tinted" onPress={() => router.back()} />
+        </Knoppen>
       </Scherm>
     </KeyboardAvoidingView>
   );

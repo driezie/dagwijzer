@@ -11,8 +11,15 @@ let geladen = false;
 const luisteraars = new Set<() => void>();
 const zet = (p: Profiel) => { profiel = p; geladen = true; luisteraars.forEach((f) => f()); };
 
+const abonneer = (f: () => void) => { luisteraars.add(f); return () => { luisteraars.delete(f); }; };
+
 export function useProfiel() {
-  return useSyncExternalStore((f) => { luisteraars.add(f); return () => luisteraars.delete(f); }, () => profiel);
+  return useSyncExternalStore(abonneer, () => profiel);
+}
+
+/** False until the hub has answered once, so screens can show a skeleton instead of the default "Oma". */
+export function useProfielGeladen() {
+  return useSyncExternalStore(abonneer, () => geladen);
 }
 
 export async function laadProfiel(opnieuw = false) {
