@@ -1,6 +1,6 @@
 // Our own tab bar, like the Claude app: only icons, and a pill behind the active one that slides to the
-// tab you tap. Each icon has its own little move when tapped (the house hops, the photo tilts, the clock
-// goes round, the gear turns). The names are there for screen readers.
+// tab you tap. Each icon has its own little move when tapped (the house hops, the photo tilts, the speech
+// bubble hops, the clock goes round, the gear turns). The names are there for screen readers.
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ import { kiesTik, type Speel, useSpeel } from './tik';
 const TABS: Record<string, { titel: string; icon: IconName; vol: IconName; speel: Speel }> = {
   index: { titel: 'Vandaag', icon: 'home', vol: 'homeVol', speel: 'sprong' },
   fotos: { titel: "Foto's", icon: 'photo', vol: 'photoVol', speel: 'kantel' },
+  berichten: { titel: 'Berichten', icon: 'chat', vol: 'chatVol', speel: 'sprong' },
   ritme: { titel: 'Dagritme', icon: 'clock', vol: 'clockVol', speel: 'rond' },
   meer: { titel: 'Instellingen', icon: 'gear', vol: 'gearVol', speel: 'draai' },
 };

@@ -3,18 +3,19 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { BerichtKaart } from '@/components/bericht-kaart';
 import { Melding, T } from '@/components/ui';
-import { Beweeg, Lijst } from '@/components/ui/motion';
+import { Beweeg } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { Button, Card, Chip, IconTile, LinkButton, Section } from '@/components/ui/kit';
+import { Card, IconTile, LinkButton, Section } from '@/components/ui/kit';
 import { SkeletHeld, SkeletKaart } from '@/components/ui/skelet';
-import { GroepKnop, KnopGroep } from '@/components/ui/balk';
+import { RondeKnop } from '@/components/ui/balk';
 import { HeroScreen } from '@/components/ui/screen';
 import { kiesTik, useSpeel } from '@/components/ui/tik';
 import { C, Radius, Space } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
-import { geleden, uur } from '@/lib/format';
+import { geleden } from '@/lib/format';
 import { laadProfiel, useProfiel, useProfielGeladen } from '@/lib/profiel';
 import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
@@ -51,8 +52,6 @@ export default function Vandaag() {
   useFocusEffect(useCallback(() => { if (!ritme) void laadRitme(); void laadProfiel(); }, [ritme]));
 
   const lb = s?.laatsteBericht;
-  const aw = s?.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
-  const gelezen = lb?.gelezen ?? null;
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme, nu);
   const aan = s ? s.lijst.online : null;
@@ -71,10 +70,7 @@ export default function Vandaag() {
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
       rechts={
-        <KnopGroep>
-          <GroepKnop icon="chat" label="Bericht sturen" speel="sprong" onPress={() => router.push('/bericht')} />
-          <GroepKnop icon="bell" label="Meldingen" speel="wiebel" onPress={() => router.push('/meldingen')} />
-        </KnopGroep>
+        <RondeKnop icon="bell" label="Meldingen" speel="wiebel" onPress={() => router.push('/meldingen')} />
       }
       overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
@@ -112,38 +108,7 @@ export default function Vandaag() {
       </View>
 
       <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/bericht')} /> : undefined}>
-        <Lijst>
-        <Beweeg key={!s ? 'laden' : lb?.id ?? 'geen-bericht'}>
-        {!s ? <SkeletKaart /> : lb ? (
-          <Card>
-            <View style={st.rij}>
-              <IconTile icon="chat" />
-              <View style={st.tekst}>
-                <T v="headline">&ldquo;{lb.tekst}&rdquo;</T>
-                <T v="footnote" kleur={C.muted}>Van {lb.van}, {geleden(lb.tijd)}</T>
-              </View>
-            </View>
-            <Beweeg key={aw ? 'antwoord' : gelezen ? 'gelezen' : 'ongelezen'}>
-              {aw ? <Chip soort="ok" icon="heart" label={`Oma antwoordde "${aw.tekst}" om ${uur(aw.tijd)}`} />
-                : gelezen ? <Chip soort="ok" label={`Gelezen om ${uur(gelezen.tijd)}`} />
-                : <Chip soort="neutraal" label="Nog niet gelezen" />}
-            </Beweeg>
-            <Button label="Weghalen" stijl="bordered" klein onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
-          </Card>
-        ) : (
-          <Card onPress={() => router.push('/bericht')} label="Er staat geen bericht op de fotolijst. Bericht sturen" hint="Opent een nieuw bericht">
-            <View style={st.rij}>
-              <IconTile icon="chat" />
-              <View style={st.tekst}>
-                <T v="headline">Geen bericht op de fotolijst</T>
-                <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T>
-              </View>
-              <Icon name="chevron" size={14} kleur="muted" />
-            </View>
-          </Card>
-        )}
-        </Beweeg>
-        </Lijst>
+        <BerichtKaart s={s} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
       </Section>
 
       {volgende ? (
