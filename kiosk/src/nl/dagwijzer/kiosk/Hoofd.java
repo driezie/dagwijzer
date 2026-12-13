@@ -22,6 +22,10 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
+import android.webkit.SslErrorHandler;
+import android.net.http.SslError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -87,11 +91,27 @@ public class Hoofd extends Activity {
                 String u = r.getUrl().toString();
                 return !(u.startsWith("file:///android_asset/www/") || u.startsWith("file://" + getFilesDir().getAbsolutePath() + "/www-"));
             }
+            // Network errors of the page (hub, weather) go to the hub's admin page, so we can see why the page loses contact
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                Afstand.paginaFout("Pagina: laadfout " + e.getErrorCode() + " " + e.getDescription() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                Afstand.paginaFout("Pagina: HTTP " + e.getStatusCode() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+                Afstand.paginaFout("Pagina: certificaatfout " + e.getPrimaryError() + " bij " + kort(e.getUrl()));
+                super.onReceivedSslError(v, h, e);   // still refuse: never accept a bad certificate
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    Afstand.paginaFout("Pagina: " + m.message() + " (" + kort(m.sourceId()) + ":" + m.lineNumber() + ")");
                 return true;
             }
         });
@@ -366,5 +386,13 @@ public class Hoofd extends Activity {
         opScherm = false;
         if (web != null) web.onPause();
         super.onPause();
+    }
+
+    /** Host and path of a URL, without query, for short error messages. */
+    static String kort(String u) {
+        if (u == null) return "?";
+        int q = u.indexOf('?'); if (q >= 0) u = u.substring(0, q);
+        if (u.startsWith("file://")) { int w = u.lastIndexOf('/'); return u.substring(w + 1); }
+        return u.replaceFirst("^https?://", "");
     }
 }
