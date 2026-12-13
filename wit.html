@@ -1084,11 +1084,10 @@
   const FOTOCACHE = 'dagwijzer-fotos';
   let fotos = [];
   try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
-  const kop = () => ({ Authorization: 'Bearer ' + DW.HUB.token });
   async function laadFotos() {
     if (!DW.HUB) return;
     try {
-      const r = await fetch(DW.HUB.url + '/api/tablet/fotos', { headers: kop() });
+      const r = await DW.hubFetch('/api/tablet/fotos');
       if (!r.ok) return;
       fotos = (await r.json()).fotos || [];
       localStorage.setItem(FOTOCACHE, JSON.stringify(fotos));
@@ -1103,13 +1102,13 @@
   async function laadProfiel() {
     if (!DW.HUB) return;
     try {
-      const r = await fetch(DW.HUB.url + '/api/tablet/profiel', { headers: kop() });
+      const r = await DW.hubFetch('/api/tablet/profiel');
       if (!r.ok) return;
       const p = await r.json();
       if (p.versie === profielVersie) return;
       if (p.naam) { toonNaam(String(p.naam)); localStorage.setItem(PROFIELCACHE, JSON.stringify({ naam: p.naam })); }
       if (p.foto) {
-        const b = await fetch(`${DW.HUB.url}/api/tablet/profiel.jpg?v=${p.versie}`, { headers: kop() });
+        const b = await DW.hubFetch(`/api/tablet/profiel.jpg?v=${p.versie}`);
         if (!b.ok) return;
         const url = URL.createObjectURL(await b.blob());
         toonFoto(url);
@@ -1138,7 +1137,7 @@
   }
   // Photos come with the hub key, so fetch them as a blob (the WebView keeps them in its cache: they never change)
   async function laadBeeld(f, img) {
-    const r = await fetch(`${DW.HUB.url}/api/tablet/foto/${f.id}.jpg`, { headers: kop() });
+    const r = await DW.hubFetch(`/api/tablet/foto/${f.id}.jpg`);
     if (!r.ok) throw new Error('foto ' + r.status);
     const url = URL.createObjectURL(await r.blob());
     const vorige = img.dataset.url;

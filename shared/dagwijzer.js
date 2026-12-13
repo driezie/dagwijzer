@@ -418,9 +418,34 @@ const DW = (() => {
     });
   }
 
-  const hubFetch = (pad, opties) => fetch(HUB.url + pad, Object.assign({}, opties, {
-    headers: { Authorization: 'Bearer ' + HUB.token, 'Content-Type': 'application/json' },
-  }));
+  // Every request to the hub has a time limit. A request that hangs (the connection stays open but nothing comes,
+  // e.g. while the hub moves to another server) would otherwise stay forever; after six of them the WebView queues
+  // everything else for that host. Without AbortController (old WebView) there is no limit.
+  // opties.ctrl: pass your own AbortController to be able to stop the request yourself.
+  let laatsteHubSucces = Date.now();
+  function hubFetch(pad, opties, ms) {
+    opties = opties || {};
+    const ctrl = opties.ctrl || (window.AbortController ? new AbortController() : null);
+    const headers = { Authorization: 'Bearer ' + HUB.token };
+    if (opties.body) headers['Content-Type'] = 'application/json';
+    // The timer stays on while the body is read too; aborting a finished request does nothing
+    if (ctrl) setTimeout(() => ctrl.abort(), ms || 20000);
+    const o = { method: opties.method || 'GET', headers, body: opties.body, signal: ctrl ? ctrl.signal : undefined };
+    if (opties.cache) o.cache = opties.cache;  // photos may come from the WebView cache: they never change
+    return fetch(/^https?:/.test(pad) ? pad : HUB.url + pad, o).then((r) => { laatsteHubSucces = Date.now(); return r; });
+  }
+
+  // Safety net: no hub request has worked for 5 minutes, while there is a hub. The network stack of the WebView may be
+  // stuck, so reload the page. At most once per 30 minutes, not at night and not while a message is open on screen.
+  const HERLAAD = 'dagwijzer-herladen';
+  function vangnet() {
+    if (!HUB || Date.now() - laatsteHubSucces < 5 * 60000) return;
+    if (dagdeel(nu()).key === 'nacht' || document.querySelector('[role="dialog"]:not([hidden])')) return;
+    const vorige = Number(localStorage.getItem(HERLAAD)) || 0;
+    if (Date.now() - vorige < 30 * 60000) return;
+    localStorage.setItem(HERLAAD, String(Date.now()));
+    location.reload();
+  }
 
   async function laadAgenda() {
     if (!HUB) return;
@@ -513,12 +538,22 @@ const DW = (() => {
     hartslag();
   }
 
-  // Elke 10 seconden: "ik leef nog", en meteen de opdrachten van de beheerpagina ophalen
+  // Elke 10 seconden: "ik leef nog", en meteen de opdrachten van de beheerpagina ophalen.
+  // Never two at once: a heartbeat that still runs is left alone, and stopped once it takes longer than 20 seconds.
+  let hartslagBezig = null;
   async function hartslag(naRun) {
     if (!HUB) return;
+    if (hartslagBezig) {
+      if (Date.now() - hartslagBezig.begin < 20000) return;
+      if (hartslagBezig.ctrl) hartslagBezig.ctrl.abort();
+    }
+    const deze = { begin: Date.now(), ctrl: window.AbortController ? new AbortController() : null };
+    hartslagBezig = deze;
+    let nogEens = false;
     const s = status(nu());
     try {
       const r = await hubFetch('/api/tablet/hartslag', {
+        ctrl: deze.ctrl,
         method: 'POST',
         body: JSON.stringify({
           versie: HUB.versie, thema: document.documentElement.dataset.thema,
@@ -536,9 +571,11 @@ const DW = (() => {
         (j.opdrachten || []).forEach((o) => { voerUit(o); window.dispatchEvent(new CustomEvent('dw-opdracht', { detail: o })); });
         if ((j.opdrachten || []).length && naRun) naRun();
         // A new message: tell the hub at once that it arrived (berichtOntvangen), not 10 seconds later
-        if ((j.opdrachten || []).some((o) => o.type === 'bericht')) hartslag();
+        nogEens = (j.opdrachten || []).some((o) => o.type === 'bericht');
       }
     } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
+    if (hartslagBezig === deze) hartslagBezig = null;
+    if (nogEens) hartslag();
   }
 
   // ── Changes from the hub straight away: the live stream (WebSocket /stroom), or the long poll at /api/tablet/wacht ──
@@ -602,11 +639,8 @@ const DW = (() => {
       if (stroomOpen) { await slaap(5000); continue; }
       const begin = Date.now();
       try {
-        // Give up on a request that hangs (wifi gone without the connection closing)
-        const ctrl = window.AbortController ? new AbortController() : null;
-        const klok = ctrl ? setTimeout(() => ctrl.abort(), 35000) : null;
-        const r = await fetch(`${HUB.url}/api/tablet/wacht?sinds=${sinds}`, { headers: { Authorization: 'Bearer ' + HUB.token }, cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
-        clearTimeout(klok);
+        // Give up on a request that hangs (wifi gone without the connection closing); the hub answers within 25 s
+        const r = await hubFetch(`/api/tablet/wacht?sinds=${sinds}`, { cache: 'no-store' }, 35000);
         // An older hub without this route (404), or a wrong key: try again much later, the intervals keep working
         if (r.status === 404 || r.status === 401) { await slaap(5 * 60000); continue; }
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -669,6 +703,7 @@ const DW = (() => {
       setInterval(() => hartslag(run), 10000);
       stroomLus(run);
       wachtLus(run);
+      setInterval(vangnet, 30000);
     }
     run();
     setInterval(run, 10000);
@@ -754,7 +789,7 @@ const DW = (() => {
     } catch (e) { /* no sound possible */ }
   }, { passive: true });
 
-  return { nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  return { hubFetch, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; },
