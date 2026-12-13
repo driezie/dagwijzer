@@ -326,6 +326,12 @@
   .instelling .label { font-size: 3.2vmin; }
   /* Family settings: one quiet button at the bottom, opens the rest */
   .familieknop[hidden] { display: none; }
+  .onderhoud { flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: var(--s3); min-height: 0; }
+  .onderhoudknoppen { display: flex; flex-direction: column; gap: var(--s2); }
+  .onderhoudknoppen .groteknop { flex: 1; }
+  .onderhoudinfo { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s3); align-content: start; font-size: 3vmin; color: var(--wit); }
+  .onderhoudinfo dt { font-weight: 600; color: var(--zacht); }
+  .onderhoudinfo dd { margin: 0; text-wrap: pretty; }
   .koppelknop { align-self: stretch; min-height: 44px; height: 9vmin; border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 3.2vmin; font-weight: 600; }
   .koppelknop[hidden] { display: none; }
   .vel .koppel { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s7); min-height: 0; }
@@ -532,6 +538,23 @@
     <img alt=""><img alt="">
     <div class="vak wanneer"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
     <div class="vak bijschrift" id="diaTekst"></div>
+  </section>
+
+  <!-- Maintenance: hold the clock for 5 seconds. Not for oma, for family setting up wifi. -->
+  <section class="vel" id="velOnderhoud" hidden aria-labelledby="onderhoudTitel">
+    <header><h2 id="onderhoudTitel">Onderhoud</h2><button class="knop sluit">Sluiten</button></header>
+    <div class="onderhoud">
+      <div class="onderhoudknoppen">
+        <button class="groteknop" id="knopWifi"><span><b>Wifi instellen</b><small>Kies een netwerk en vul het wachtwoord in</small></span></button>
+        <button class="groteknop" id="knopAndroid"><span><b>Alle instellingen</b><small>De instellingen van Android</small></span></button>
+        <button class="groteknop" id="knopHerlaad"><span><b>Opnieuw laden</b><small>Laadt het scherm opnieuw</small></span></button>
+      </div>
+      <dl class="onderhoudinfo">
+        <dt>Internet</dt><dd id="ohNet">Even kijken…</dd>
+        <dt>Versie</dt><dd id="ohVersie">-</dd>
+        <dt>Terug</dt><dd>Druk in de instellingen op terug. Na 10 minuten gaat het scherm vanzelf weer op slot.</dd>
+      </dl>
+    </div>
   </section>
 
   <section class="vel" id="velDag" hidden>
@@ -1379,6 +1402,29 @@
       } catch (e) { /* try again in 3 s */ }
     }, 3000);
   }
+  // Maintenance sheet: hold the clock 5 s. Opens Android's wifi settings through the kiosk bridge
+  // (unlocks the kiosk for 10 minutes; Hoofd locks it again on return after that).
+  (() => {
+    const klok = $('klok'); let houd = null;
+    const los = () => { clearTimeout(houd); houd = null; };
+    klok.addEventListener('pointerdown', () => { los(); houd = setTimeout(() => { houd = null; openOnderhoud(); }, 5000); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((e) => klok.addEventListener(e, los));
+    klok.addEventListener('contextmenu', (e) => e.preventDefault());
+    const kiosk = () => window.Kiosk && Kiosk.instellingen;
+    async function openOnderhoud() {
+      open($('velOnderhoud'));
+      $('knopWifi').disabled = $('knopAndroid').disabled = !kiosk();
+      try { $('ohVersie').textContent = (window.Kiosk && Kiosk.wwwVersie && Kiosk.wwwVersie()) || '-'; } catch (e) { /* old app */ }
+      $('ohNet').textContent = 'Even kijken…';
+      let ok = false;
+      try { const r = await DW.hubFetch('/gezond', { cache: 'no-store' }, 6000); ok = !!(r && r.ok); } catch (e) { ok = false; }
+      $('ohNet').textContent = ok ? 'Verbonden met de Dagwijzer-server' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
+    }
+    $('knopWifi').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('wifi'); });
+    $('knopAndroid').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('alles'); });
+    $('knopHerlaad').addEventListener('click', () => location.reload());
+  })();
+
   $('knopKoppel').addEventListener('click', () => {
     $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
     open($('velKoppel'));
