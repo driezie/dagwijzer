@@ -313,3 +313,19 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 .woord { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
 .woord > span { display: inline-block; }
 @media (prefers-reduced-motion: reduce) { .js .rv { opacity: 1; transform: none; } }
+
+/* ── Text pages (privacy, support) ── */
+.tekst-pagina { padding: var(--s9) 0 var(--s10); }
+.tekst-wrap { max-width: calc(720px + 2 * var(--s6)); }
+.tekst-pagina h1 { font-size: clamp(36px, 4.4vw, 52px); margin-bottom: var(--s5); }
+.tekst-pagina h2 { font-size: 26px; margin: var(--s7) 0 var(--s3); }
+.tekst-pagina h3 { font-size: 21px; margin: var(--s6) 0 var(--s2); }
+.tekst-pagina p { margin-bottom: var(--s4); }
+.tekst-pagina ul { list-style: disc; padding-left: var(--s5); margin-bottom: var(--s4); }
+.tekst-pagina li { margin-bottom: var(--s2); }
+.tekst-pagina li::marker { color: var(--navy); }
+.tekst-pagina a:not(.knop) { color: var(--navy); font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.tekst-pagina .inleiding { font-size: clamp(19px, 1.8vw, 22px); color: var(--ink-2); }
+.tekst-kaart { margin: var(--s7) 0; padding: var(--s6); border-radius: var(--r-m); background: var(--wit); border: 1px solid var(--lijn); }
+.tekst-kaart h2 { margin-top: 0; }
+.tekst-kaart .knop { margin-top: var(--s2); }

@@ -182,7 +182,7 @@
   // ── GSAP layer ──
   if (G && !reduce) {
     const heroKop = $('.hero-kop');
-    G.timeline({ defaults: { ease: 'power3.out' } })
+    if (heroKop) G.timeline({ defaults: { ease: 'power3.out' } })
       .from('.logo-hand', { rotation: -360, svgOrigin: '250 250', duration: 1.6, ease: 'power2.inOut' }, 0)
       .from($$('.woord > span', heroKop), { yPercent: 110, duration: .9, stagger: .06 }, .1)
       .from(['.hero-boven', '.hero-lead', '.hero-knoppen'], { y: 20, autoAlpha: 0, duration: .8, stagger: .08 }, .35)
@@ -196,7 +196,7 @@
         scrollTrigger: { trigger: h, start: 'top 88%', once: true } });
     });
     // The two arcs of the box rise a little as the contact band comes in
-    if (window.ScrollTrigger) {
+    if (window.ScrollTrigger && $('.contact')) {
       G.from(['.contact-boog-blauw', '.contact-boog-geel'], { yPercent: 10, duration: 1.4, stagger: .1, ease: 'power2.out',
         scrollTrigger: { trigger: '.contact', start: 'top 80%', once: true } });
     }
