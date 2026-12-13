@@ -12,7 +12,7 @@ Alles hieronder komt erbij.
 - De hub bewaart **alleen de sha256** van de sleutel, in `staat.apparaten`:
   ```js
   { id, naam, platform, hash, gemaakt, laatst, door, push: null | 'ExponentPushToken[...]',
-    meldingen: { antwoord: true, storing: true, batterij: true, foto: true } }
+    meldingen: { antwoord: true, storing: true, batterij: true, foto: true, agenda: true } }
   ```
   `id` = 8 willekeurige bytes hex. `door` = hoe gekoppeld (`'koppelcode'` of `'google:<email>'`). `laatst` wordt
   bij elk verzoek bijgewerkt (hooguit eens per minuut wegschrijven).
@@ -85,7 +85,7 @@ De beheerpagina krijgt een kaart **Telefoons met de app**: lijst, knop "Ontkoppe
 
 ## 6. Pushmeldingen
 
-- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto } }`
+- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto, agenda } }`
   → `{ ok: true, meldingen }`. `token: null` = geen meldingen meer naar deze telefoon.
   Token moet passen op `/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/`.
 - De hub stuurt via `POST https://exp.host/--/api/v2/push/send` (array van berichten, max 100 per verzoek).
@@ -116,7 +116,8 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Foto weghalen | `POST /api/beheer/fotos/weg` `{ id }` |
 | Nieuwe familielink | `POST /api/beheer/familielink/nieuw` |
 | Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
-| Agenda | `GET /api/beheer/agenda` |
+| Agenda (verstopte afspraken met `verstopt: true`, elke afspraak met `id`) | `GET /api/beheer/agenda` |
+| Verstopte afspraak weer op de schermen | `POST /api/beheer/agenda/terug` `{ id }` |
 | Screenshot van de tablet | `GET /api/beheer/screenshot` |
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
 | Live meekijken fotolijst | WebSocket `/live`: binaire berichten = JPEG-beelden; zelf sturen: JSON `{ soort: 'tik', x, y }`, `{ soort: 'veeg', x, y, x2, y2, ms }`, `{ soort: 'toets', code }` met x/y als fractie 0..1 |

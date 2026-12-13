@@ -15,6 +15,7 @@ const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
   { key: 'gelezen', titel: 'Oma heeft gelezen' },
   { key: 'storing', titel: 'Fotolijst offline' },
   { key: 'foto', titel: 'Nieuwe foto' },
+  { key: 'agenda', titel: 'Afspraak verstopt' },
 ];
 
 // Push notifications for this phone. The hub keeps the choice per phone (docs/API.md §6).

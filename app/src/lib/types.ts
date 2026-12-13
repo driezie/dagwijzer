@@ -24,11 +24,13 @@ export type Moment = { tijd: string; duur: number; titel: string; icoon: string;
 export type Dagdelen = { ochtend: number; middag: number; avond: number; nacht: number };
 export type Ritme = { ritme: Moment[]; dagdelen: Dagdelen; standaard: boolean };
 
-export type AgendaItem = { titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null };
+export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null;
+  /** Hidden on the screens (held on the photo frame); can be put back. */
+  verstopt?: boolean };
 export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean };
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
-export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean };
+export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 
