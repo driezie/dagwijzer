@@ -313,7 +313,15 @@
   .groteknop b { font-size: 4.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
   .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
   .groteknop small:empty { display: none; }
-  .groteknop[hidden] { display: none; }
+  .groteknop[hidden], .instelling[hidden] { display: none; }
+  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; padding: var(--s5) var(--s6);
+                      background: var(--blauw); color: var(--wit); isolation: isolate; }
+  .groteknop.widget .achter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 600ms ease; }
+  .groteknop.widget .achter.zicht { opacity: 1; }
+  .groteknop.widget::after { content: ''; position: absolute; inset: 0; z-index: -1;
+                             background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.72) 100%); }
+  .groteknop.widget b { font-size: 4.8vmin; }
+  .groteknop.widget small { color: var(--wit); opacity: .92; font-size: 3vmin; }
   .keuzes.groot .knop { height: 10vmin; font-size: 3.8vmin; font-weight: 600; }
   .instelling .label { font-size: 3.2vmin; }
   /* Family settings: one quiet button at the bottom, opens the rest */
@@ -414,13 +422,13 @@
       </div>
       <!-- For oma: a few big buttons. Settings for the family sit behind one small button at the bottom. -->
       <div class="instellingen">
-        <button class="groteknop" id="fotosNu">
-          <!-- Font Awesome Free 6.7.2 image (regular), CC BY 4.0, https://fontawesome.com/license/free -->
-          <svg class="beeld" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M448 80c8.8 0 16 7.2 16 16l0 319.8-5-6.5-136-176c-4.5-5.9-11.6-9.3-19-9.3s-14.4 3.4-19 9.3L202 340.7l-30.5-42.7C167 291.7 159.8 288 152 288s-15 3.7-19.5 10.1l-80 112L48 416.3l0-.3L48 96c0-8.8 7.2-16 16-16l384 0zM64 32C28.7 32 0 60.7 0 96L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-320c0-35.3-28.7-64-64-64L64 32zm80 192a48 48 0 1 0 0-96 48 48 0 1 0 0 96z"/></svg>
+        <!-- Two big photo widgets: a family photo behind, a dark gradient at the bottom, the words on top -->
+        <button class="groteknop widget" id="fotosNu">
+          <img class="achter" alt="">
           <span><b>Foto's bekijken</b><small id="fotosNuTekst">Van de familie</small></span>
         </button>
-        <button class="groteknop" id="knopJarig">
-          <img class="beeld" src="img/ill/verjaardag.png" alt="">
+        <button class="groteknop widget" id="knopJarig">
+          <img class="achter" alt="">
           <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
         </button>
         <div class="instelling">
@@ -430,7 +438,7 @@
             <button class="knop" data-waarde="groot">Groot</button>
           </div>
         </div>
-        <div class="instelling" id="instellingLicht">
+        <div class="instelling" id="instellingLicht" hidden><!-- not for oma: the light is set on the admin page -->
           <p class="label">Licht van het scherm</p>
           <div class="keuzes groot" id="keuzeLicht">
             <button class="knop" data-waarde="35">Zacht</button>
@@ -1145,6 +1153,7 @@
     $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
     $('profielOver').textContent = over + (DW.HUB ? ', verbonden met de agenda' : '');
     open($('velProfiel'));
+    widgetFotos();
   });
 
   // The frame's light: steady, in the colour of the chosen theme (all LEDs share one colour). No waves: the LED flickers on every step.
@@ -1279,6 +1288,19 @@
       if (diaAan) return;
       for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
     }, 900);
+  }
+  // A different family photo behind each widget, every time the profile opens
+  let widgetBeurt = 0;
+  async function widgetFotos() {
+    if (!fotos.length) return;
+    const beelden = [$('fotosNu'), $('knopJarig')].map((k) => k.querySelector('.achter'));
+    for (let n = 0; n < beelden.length; n++) {
+      const f = fotos[(widgetBeurt + n) % fotos.length], img = beelden[n];
+      if (img.dataset.id === String(f.id)) continue;
+      img.classList.remove('zicht');
+      try { await laadBeeld(f, img); img.dataset.id = f.id; img.classList.add('zicht'); } catch (e) { /* keep the colour */ }
+    }
+    widgetBeurt = (widgetBeurt + 2) % Math.max(1, fotos.length);
   }
   $('fotosNu').addEventListener('click', async () => {
     if (!fotos.length) await laadFotos();
