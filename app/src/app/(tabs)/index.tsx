@@ -12,20 +12,21 @@ import { C, Radius, Space } from '@/constants/theme';
 import { beeldBron, hub, opdracht, useHub } from '@/lib/api';
 import { geleden, uur } from '@/lib/format';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
+import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
 import type { Fotos, Moment, Status } from '@/lib/types';
 
 const tz = 'Europe/Amsterdam';
-function groet() {
-  const h = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+function groet(nu: Date) {
+  const h = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(nu));
   return h < 6 ? 'Goedenacht' : h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond';
 }
-const vandaagTekst = () => new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+const vandaagTekst = (nu: Date) => new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(nu);
 
 /** The next moment of the daily routine still to come today (Amsterdam time). */
-function volgendMoment(ritme: Moment[] | undefined) {
+function volgendMoment(ritme: Moment[] | undefined, nuDatum: Date) {
   if (!ritme?.length) return null;
-  const d = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const d = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(nuDatum);
   const dag = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(d.find((p) => p.type === 'weekday')?.value ?? '');
   const nu = `${d.find((p) => p.type === 'hour')?.value}:${d.find((p) => p.type === 'minute')?.value}`;
   return [...ritme]
@@ -40,6 +41,7 @@ export default function Vandaag() {
   const { data: f, vernieuw: fotosVernieuw } = useHub<Fotos>('/api/beheer/fotos');
   const { ritme } = useRitme();
   const profiel = useProfiel();
+  const nu = useNu();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
   useFocusEffect(useCallback(() => { if (!ritme) void laadRitme(); void laadProfiel(); }, [ritme]));
 
@@ -48,7 +50,7 @@ export default function Vandaag() {
   const aw = s?.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
   const gelezen = lb && t.berichtGelezen?.id === lb.id ? t.berichtGelezen : null;
   const fotos = f?.fotos ?? [];
-  const volgende = volgendMoment(ritme?.ritme);
+  const volgende = volgendMoment(ritme?.ritme, nu);
   const allesGoed = s ? s.online && s.lijst.online : null;
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
@@ -69,11 +71,11 @@ export default function Vandaag() {
       </>}
       overlay={
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
-          accessibilityLabel={`${profiel.naam}. ${groet()}, ${vandaagTekst()}`} accessibilityHint="Naam en foto aanpassen" style={st.held}>
+          accessibilityLabel={`${profiel.naam}. ${groet(nu)}, ${vandaagTekst(nu)}`} accessibilityHint="Naam en foto aanpassen" style={st.held}>
           <Avatar profiel={profiel} size={88} ring />
           <View style={st.tekst}>
             <T v="largeTitle" numberOfLines={1}>{profiel.naam}</T>
-            <T v="subhead" kleur={C.muted}>{groet()}, {vandaagTekst()}</T>
+            <T v="subhead" kleur={C.muted}>{groet(nu)}, {vandaagTekst(nu)}</T>
           </View>
         </Pressable>
       }>
