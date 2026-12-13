@@ -1,6 +1,6 @@
 import { Kaart, Laden, Melding, Rij, Scherm, T } from '@/components/ui';
 import { C } from '@/constants/theme';
-import { datumKort, geleden } from '@/lib/format';
+import { datumKort } from '@/lib/format';
 import { useHub } from '@/lib/api';
 import type { Agenda as AgendaData } from '@/lib/types';
 
@@ -9,8 +9,8 @@ export default function Agenda() {
   const { data: a, fout, bezig, vernieuw } = useHub<AgendaData>('/api/beheer/agenda');
   const items = (a?.items ?? []).slice(0, 40);
   return (
-    <Scherm titel="Agenda" kop={false} vernieuw={vernieuw} bezig={bezig && !!a}
-      intro={a ? `${a.bron ? `Uit ${a.bron}, ` : ''}bijgewerkt ${geleden(a.bijgewerkt)}. Koppelen doe je op de beheerpagina.` : undefined}>
+    <Scherm titel="Afspraken" kop={false} vernieuw={vernieuw} bezig={bezig && !!a}
+      intro="Wat de fotolijst uit de agenda haalt, zoals verjaardagen.">
       {!a && bezig ? <Laden /> : null}
       <Melding tekst={a?.fout ?? (!a ? fout : null)} fout />
       {a ? (
@@ -18,7 +18,7 @@ export default function Agenda() {
           {items.length ? items.map((i, n) => (
             <Rij key={`${i.datum}-${i.tijd}-${n}`} laatste={n === items.length - 1} titel={i.titel}
               sub={`${datumKort(i.datum)}, ${i.heleDag ? 'hele dag' : `${i.tijd}${i.eindTijd ? ` tot ${i.eindTijd}` : ''}`}${i.locatie ? `, ${i.locatie}` : ''}`} />
-          )) : <T v="body" kleur={C.muted}>Geen afspraken gevonden.</T>}
+          )) : <T v="body" kleur={C.muted}>Er staan nog geen afspraken in de agenda.</T>}
         </Kaart>
       ) : null}
     </Scherm>

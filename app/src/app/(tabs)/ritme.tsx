@@ -34,7 +34,7 @@ export default function RitmeScherm() {
   }
 
   return (
-    <Scherm titel="Dagritme" intro="Vaste momenten van de dag, naast de afspraken uit de agenda. Geldt voor het scherm en de fotolijst."
+    <Scherm titel="Dagritme" intro="Vaste momenten van de dag, naast de afspraken uit de agenda. Ze staan op de fotolijst."
       vernieuw={() => void laadRitme()} bezig={bezig && !!r}>
       {!r && bezig ? <Laden /> : null}
       {fout && !r ? <Melding tekst={fout} fout /> : null}

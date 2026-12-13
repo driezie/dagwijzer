@@ -65,13 +65,13 @@ export default function Setup() {
         <Animated.View key={stap} entering={binnen} exiting={weg} style={st.inhoud}>
           {stap === 0 ? (
             <>
-              <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met het scherm van oma. Nog twee korte vragen." />
+              <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met de fotolijst van oma. Nog twee korte vragen." />
               <Veld label="Hoe heet je?" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoFocus
                 autoComplete="given-name" textContentType="givenName" maxLength={40} returnKeyType="next"
                 onSubmitEditing={() => void bewaarNaam()} uitleg="Zo ziet oma van wie een bericht komt." style={{ fontSize: 20 }} />
             </>
           ) : stap === 1 ? (
-            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als het scherm offline gaat." />
+            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als de fotolijst niet bereikbaar is." />
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${getSessie()?.naam && getSessie()?.naam !== 'Telefoon' ? `, ${getSessie()?.naam}` : ''}`}

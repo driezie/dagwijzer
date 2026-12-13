@@ -30,5 +30,3 @@ export type Apparaat = { id: string; naam: string; platform: string; gemaakt: nu
 export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 
-/** The old tablet (dagritme.html) only counts while it has been seen in the past week; the photo frame is the main screen. */
-export const tabletInGebruik = (s: Status) => !!s.laatsteHartslag && Date.now() - s.laatsteHartslag < 7 * 24 * 3600e3;

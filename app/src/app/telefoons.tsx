@@ -34,9 +34,9 @@ export default function Telefoons() {
   }
 
   function ontkoppel(a: Apparaat) {
-    Alert.alert(`${a.naam} ontkoppelen?`, a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer, tot hij opnieuw gekoppeld is.', [
+    Alert.alert(`${a.naam} weghalen?`, a.ikzelf ? 'Dit is je eigen telefoon. Je bent daarna uitgelogd.' : 'Die telefoon kan daarna niets meer met Dagwijzer, tot er een nieuwe code is gebruikt.', [
       { text: 'Annuleren', style: 'cancel' },
-      { text: 'Ontkoppelen', style: 'destructive', onPress: async () => {
+      { text: 'Weghalen', style: 'destructive', onPress: async () => {
         try { await hub('/api/beheer/apparaten/weg', { id: a.id }); if (a.ikzelf) await wisSessie(); else void vernieuw(); }
         catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
       } },
@@ -45,40 +45,40 @@ export default function Telefoons() {
 
   const min = Math.floor(over / 60000), sec = Math.floor((over % 60000) / 1000);
   return (
-    <Scherm titel="Telefoons" kop={false} vernieuw={vernieuw} bezig={bezig && !!data}>
-      <Kaart titel="Iemand koppelen">
+    <Scherm titel="Familie toevoegen" kop={false} vernieuw={vernieuw} bezig={bezig && !!data}>
+      <Kaart titel="Nog iemand toevoegen">
         <T v="body" kleur={C.muted} style={{ marginBottom: Space.md }}>
-          Maak een koppelcode en geef die aan een familielid. Die vult hem in de Dagwijzer-app in. De code werkt 10 minuten en maar één keer.
+          Maak een code en stuur die naar een familielid. Die installeert de Dagwijzer-app en typt de code in. De code werkt 10 minuten.
         </T>
         {code && !verlopen ? (
-          <View style={{ alignItems: 'center', gap: Space.sm, paddingVertical: Space.md }} accessible accessibilityLabel={`Koppelcode ${code.code.split('').join(' ')}, nog ${min} minuten geldig`}>
+          <View style={{ alignItems: 'center', gap: Space.sm, paddingVertical: Space.md }} accessible accessibilityLabel={`Code ${code.code.split('').join(' ')}, nog ${min} minuten geldig`}>
             <T v="largeTitle" selectable style={{ fontSize: 40, lineHeight: 48, letterSpacing: 4, fontVariant: ['tabular-nums'] }}>{code.code}</T>
             <T v="subhead" kleur={C.muted}>Nog {min}:{String(sec).padStart(2, '0')} geldig</T>
-            <Knop label="Code delen" soort="zacht" style={{ alignSelf: 'stretch' }}
-              onPress={() => void Share.share({ message: `Je koppelcode voor de Dagwijzer-app: ${code.code} (10 minuten geldig)` })} />
+            <Knop label="Code versturen" soort="zacht" style={{ alignSelf: 'stretch' }}
+              onPress={() => void Share.share({ message: `Je code voor de Dagwijzer-app: ${code.code}. Open de app, kies Code typen en vul hem in. De code werkt 10 minuten.` })} />
           </View>
         ) : (
           <>
             <Veld label="Voor wie (mag leeg)" value={voor} onChangeText={setVoor} maxLength={40} placeholder="Bijvoorbeeld Pieter" />
             {verlopen ? <T v="subhead" kleur={C.muted} style={{ marginBottom: Space.sm }}>De vorige code is verlopen.</T> : null}
-            <Knop label="Koppelcode maken" onPress={() => void maakCode()} />
+            <Knop label="Code maken" onPress={() => void maakCode()} />
           </>
         )}
       </Kaart>
 
-      <Kaart titel="Gekoppelde telefoons">
+      <Kaart titel="Wie gebruikt de app">
         {!data && bezig ? <Laden /> : null}
-        {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog geen telefoons gekoppeld.</T> : null}
+        {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog niemand.</T> : null}
         <Lijst>
         {data?.apparaten.map((a, i) => (
           <Beweeg key={a.id}>
           <Rij laatste={i === data.apparaten.length - 1}
             titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
-            sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}${a.push ? ', meldingen aan' : ''}`}
+            sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}`}
             rechts={
-              <Pressable accessibilityRole="button" accessibilityLabel={`${a.naam} ontkoppelen`} onPress={() => ontkoppel(a)}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${a.naam} weghalen`} onPress={() => ontkoppel(a)}
                 style={{ minHeight: Size.tap, minWidth: Size.tap, justifyContent: 'center', paddingHorizontal: Space.sm }}>
-                <T v="subhead" kleur={C.badInk} style={{ fontWeight: '600' }}>Ontkoppelen</T>
+                <T v="subhead" kleur={C.badInk} style={{ fontWeight: '600' }}>Weghalen</T>
               </Pressable>
             } />
           </Beweeg>
