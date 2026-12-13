@@ -79,14 +79,14 @@ public class Brug {
     }
 
     /**
-     * welkom.html: a phone set this screen up. Keep its own key and start again, so the page, updates and
-     * remote control all use it. Only for a screen without a built-in key, and only once.
+     * welkom.html: a phone set this screen up. Keep its own key and hand over to Dagwijzer, so the page, updates
+     * and remote control all use it. Only for a screen without a built-in key, and only once.
      */
     @JavascriptInterface
     public void bewaarSleutel(String sleutel) {
         if (!nogAanmelden() || sleutel == null || !sleutel.matches("dws_[A-Za-z0-9_-]{20,100}")) return;
         app.prefs().edit().putString("sleutel", sleutel).commit();
-        app.opUi(app::recreate);
+        app.opUi(app::naWelkom);
     }
 
     /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */

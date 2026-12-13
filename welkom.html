@@ -240,7 +240,7 @@
     volgStatus();
   }
 
-  // Set up: the kiosk app keeps the key and starts Dagwijzer
+  // Set up: the kiosk app keeps the key and loads Dagwijzer under this page; this page stays until Dagwijzer is ready
   function klaar(naam) {
     stop(); rechts(false);
     stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'klaar');
@@ -251,7 +251,7 @@
         KIOSK.bewaarSleutel(sleutel);
         try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
       }
-    }, 2500);
+    }, 900);
   }
 
   $('knopWifi').addEventListener('click', function () { if (KIOSK && KIOSK.instellingen) KIOSK.instellingen('wifi'); });

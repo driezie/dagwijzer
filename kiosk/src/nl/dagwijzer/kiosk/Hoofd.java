@@ -47,6 +47,8 @@ public class Hoofd extends Activity {
 
     WebView web;
     Laadklok opstart;   // animated start screen above the WebView, until Dagwijzer is fully ready
+    private FrameLayout doos;
+    private WebView welkomWeb;   // welkom.html during the handover to Dagwijzer: above the new page until that is ready
     Brug brug;
     private DevicePolicyManager dpm;
     private ComponentName beheerder;
@@ -78,58 +80,14 @@ public class Hoofd extends Activity {
         richtApparaatIn();
 
         WebView.setWebContentsDebuggingEnabled(true); // via USB te inspecteren (chrome://inspect)
-        web = new WebView(this);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowUniversalAccessFromFileURLs(true); // lokale pagina mag de hub en het weer ophalen
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setTextZoom(100);
-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-
-        web.setWebViewClient(new WebViewClient() {
-            // Nooit weg-navigeren: alleen de eigen pagina's in de app
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                String u = r.getUrl().toString();
-                return !(u.startsWith("file:///android_asset/www/") || u.startsWith("file://" + getFilesDir().getAbsolutePath() + "/www-"));
-            }
-            // Network errors of the page (hub, weather) go to the hub's admin page, so we can see why the page loses contact
-            @Override
-            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                Afstand.paginaFout("Pagina: laadfout " + e.getErrorCode() + " " + e.getDescription() + " bij " + kort(r.getUrl().toString()));
-            }
-            @Override
-            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
-                Afstand.paginaFout("Pagina: HTTP " + e.getStatusCode() + " bij " + kort(r.getUrl().toString()));
-            }
-            @Override
-            public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
-                Afstand.paginaFout("Pagina: certificaatfout " + e.getPrimaryError() + " bij " + kort(e.getUrl()));
-                super.onReceivedSslError(v, h, e);   // still refuse: never accept a bad certificate
-            }
-        });
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onConsoleMessage(ConsoleMessage m) {
-                Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
-                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
-                    Afstand.paginaFout("Pagina: " + m.message() + " (" + kort(m.sourceId()) + ":" + m.lineNumber() + ")");
-                return true;
-            }
-        });
-
-        web.addJavascriptInterface(brug, "Kiosk");
-        // Zelfde kleur als het opstartscherm (in de kleur van het gekozen thema): nooit een witte flits terwijl de pagina laadt
-        web.setBackgroundColor(opstartAchter(this));
+        web = maakWeb();
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(opstartAchter(this)));
 
         // Opstartscherm (zelfde tekening als het startvenster uit het thema) bovenop de WebView.
         // Pas als Dagwijzer laat weten dat alles op zijn plek staat (Kiosk.klaar()), vervaagt het: geen verspringen.
         opstart = new Laadklok(this);   // starts exactly like the still start window, then the clock comes alive
         opstart.setClickable(true);  // tikken tijdens het opstarten doet niets
-        FrameLayout doos = new FrameLayout(this);
+        doos = new FrameLayout(this);
         doos.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         doos.addView(opstart, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         verbergBalken();  // vóór de eerste weergave: alles meteen volledig scherm, het logo verschuift niet
@@ -169,12 +127,89 @@ public class Hoofd extends Activity {
     }
 
     /** Dagwijzer staat klaar (aangeroepen vanuit de pagina): opstartscherm rustig laten vervagen. */
-    void klaar() { hand.post(verbergOpstart); }
+    void klaar() { hand.post(verbergOpstart); hand.post(welkomWeg); }
 
     private final Runnable verbergOpstart = () -> {
         hand.removeCallbacks(this.verbergOpstart);
         if (opstart.getVisibility() != View.VISIBLE) return;
         opstart.animate().alpha(0f).setDuration(600).withEndAction(() -> opstart.setVisibility(View.GONE)).start();
+    };
+
+    /** A WebView set up for Dagwijzer: only our own pages, page errors to the hub, the Kiosk bridge. */
+    private WebView maakWeb() {
+        WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowUniversalAccessFromFileURLs(true); // lokale pagina mag de hub en het weer ophalen
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        w.setWebViewClient(new WebViewClient() {
+            // Nooit weg-navigeren: alleen de eigen pagina's in de app
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                return !(u.startsWith("file:///android_asset/www/") || u.startsWith("file://" + getFilesDir().getAbsolutePath() + "/www-"));
+            }
+            // Network errors of the page (hub, weather) go to the hub's admin page, so we can see why the page loses contact
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                Afstand.paginaFout("Pagina: laadfout " + e.getErrorCode() + " " + e.getDescription() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                Afstand.paginaFout("Pagina: HTTP " + e.getStatusCode() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+                Afstand.paginaFout("Pagina: certificaatfout " + e.getPrimaryError() + " bij " + kort(e.getUrl()));
+                super.onReceivedSslError(v, h, e);   // still refuse: never accept a bad certificate
+            }
+        });
+        w.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    Afstand.paginaFout("Pagina: " + m.message() + " (" + kort(m.sourceId()) + ":" + m.lineNumber() + ")");
+                return true;
+            }
+        });
+
+        w.addJavascriptInterface(brug, "Kiosk");
+        // Zelfde kleur als het opstartscherm (in de kleur van het gekozen thema): nooit een witte flits terwijl de pagina laadt
+        w.setBackgroundColor(opstartAchter(this));
+        return w;
+    }
+
+    /**
+     * welkom.html: a phone just set this screen up and its key is stored. Dagwijzer loads in a fresh WebView under
+     * the welcome page, which stays as it is while loading; as soon as Dagwijzer is ready (klaar()) the welcome page
+     * goes at once. No restart and no start screen in between, so nothing jumps.
+     */
+    void naWelkom() {
+        if (welkomWeb != null) return;
+        welkomWeb = web;
+        pagina = brug.startPagina();
+        web = maakWeb();
+        doos.addView(web, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        web.loadUrl(Bijwerker.startUrl(this));
+        hand.postDelayed(welkomWeg, 10000);   // the page never said it is ready: show it anyway
+        // What uses the screen's key starts again with the new key (remote control did not run without a key)
+        hand.postDelayed(() -> Afstand.start(getApplicationContext(), brug.hubUrl(), brug.token()), 10000);
+        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken());
+    }
+
+    private final Runnable welkomWeg = () -> {
+        hand.removeCallbacks(this.welkomWeg);
+        if (welkomWeb == null) return;
+        WebView w = welkomWeb;
+        welkomWeb = null;
+        doos.removeView(w);
+        w.destroy();
     };
 
     String bundelVersie() { return brug.bundelVersie(); }
@@ -407,7 +442,7 @@ public class Hoofd extends Activity {
         super.onPause();
     }
 
-    /** Only after recreate() (a new screen was just set up): the timers of this instance stop, the new one starts its own. */
+    /** The activity goes (rare in a kiosk): the timers of this instance stop, a new one starts its own. */
     @Override
     protected void onDestroy() {
         hand.removeCallbacksAndMessages(null);
