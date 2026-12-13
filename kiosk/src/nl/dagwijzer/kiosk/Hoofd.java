@@ -22,6 +22,10 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
+import android.webkit.SslErrorHandler;
+import android.net.http.SslError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -87,18 +91,35 @@ public class Hoofd extends Activity {
                 String u = r.getUrl().toString();
                 return !(u.startsWith("file:///android_asset/www/") || u.startsWith("file://" + getFilesDir().getAbsolutePath() + "/www-"));
             }
+            // Network errors of the page (hub, weather) go to the hub's admin page, so we can see why the page loses contact
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                Afstand.paginaFout("Pagina: laadfout " + e.getErrorCode() + " " + e.getDescription() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                Afstand.paginaFout("Pagina: HTTP " + e.getStatusCode() + " bij " + kort(r.getUrl().toString()));
+            }
+            @Override
+            public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+                Afstand.paginaFout("Pagina: certificaatfout " + e.getPrimaryError() + " bij " + kort(e.getUrl()));
+                super.onReceivedSslError(v, h, e);   // still refuse: never accept a bad certificate
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    Afstand.paginaFout("Pagina: " + m.message() + " (" + kort(m.sourceId()) + ":" + m.lineNumber() + ")");
                 return true;
             }
         });
 
         web.addJavascriptInterface(brug, "Kiosk");
-        // Zelfde kleur als het opstartscherm: nooit een witte flits terwijl de pagina laadt
-        web.setBackgroundColor(getResources().getColor(R.color.opstart, getTheme()));
+        // Zelfde kleur als het opstartscherm (in de kleur van het gekozen thema): nooit een witte flits terwijl de pagina laadt
+        web.setBackgroundColor(opstartAchter(this));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(opstartAchter(this)));
 
         // Opstartscherm (zelfde tekening als het startvenster uit het thema) bovenop de WebView.
         // Pas als Dagwijzer laat weten dat alles op zijn plek staat (Kiosk.klaar()), vervaagt het: geen verspringen.
@@ -328,6 +349,19 @@ public class Hoofd extends Activity {
 
     SharedPreferences prefs() { return getSharedPreferences("dagwijzer", MODE_PRIVATE); }
 
+    // Start screen colours: those of the page's colour theme, once the page has told us (otherwise the built-in ones)
+    static int opstartAchter(android.content.Context c) {
+        return c.getSharedPreferences("dagwijzer", MODE_PRIVATE).getInt("opstartAchter", c.getResources().getColor(R.color.opstart, c.getTheme()));
+    }
+    static int opstartLogo(android.content.Context c) {
+        return c.getSharedPreferences("dagwijzer", MODE_PRIVATE).getInt("opstartLogo", c.getResources().getColor(R.color.logo, c.getTheme()));
+    }
+    void zetOpstartKleur(int achter, int logo) {
+        if (opstart != null) opstart.kleuren(achter, logo);
+        if (web != null) web.setBackgroundColor(achter);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(achter));
+    }
+
     void opUi(Runnable r) { hand.post(r); }
 
     /**
@@ -366,5 +400,13 @@ public class Hoofd extends Activity {
         opScherm = false;
         if (web != null) web.onPause();
         super.onPause();
+    }
+
+    /** Host and path of a URL, without query, for short error messages. */
+    static String kort(String u) {
+        if (u == null) return "?";
+        int q = u.indexOf('?'); if (q >= 0) u = u.substring(0, q);
+        if (u.startsWith("file://")) { int w = u.lastIndexOf('/'); return u.substring(w + 1); }
+        return u.replaceFirst("^https?://", "");
     }
 }

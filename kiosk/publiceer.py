@@ -19,6 +19,8 @@ hub = cfg['hubUrl'].rstrip('/')
 
 jar = http.cookiejar.CookieJar()
 web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+# The hub sits behind Cloudflare, which refuses the default "Python-urllib" agent with a 403
+web.addheaders = [('User-Agent', 'dagwijzer-publiceer/1.0')]
 sleutel = cfg.get('updateToken')  # publiceersleutel (zelfde als UPDATE_TOKEN op de hub)
 if not sleutel and os.environ.get('CI'):
     sys.exit('Geen "updateToken" in config.local.json (nodig om vanuit GitHub Actions te publiceren)')

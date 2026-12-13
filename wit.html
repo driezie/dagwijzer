@@ -17,7 +17,7 @@
   /* Start screen: same colour and logo as the app's start window (kiosk/res/drawable/opstart.xml) and the boot animation,
      so boot → app → page look identical. It only goes once everything is in place: no shifting. */
   html { background: #121A30; }
-  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #121A30;
+  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: var(--zwart); color: var(--aqua);
     display: flex; align-items: center; justify-content: center; transition: opacity .5s ease; }
   #opstart svg { width: 112px; height: 112px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
@@ -77,13 +77,20 @@
   .l-wolk { position: absolute; fill: var(--wolk); animation: wolkDrijf 70s ease-in-out infinite alternate; will-change: transform; }
   .l-wolk.donker { fill: rgba(14,53,80,.16); }
   @keyframes wolkDrijf { from { transform: translateX(-6%); } to { transform: translateX(16%); } }
-  .l-druppel { position: absolute; top: -6vmin; width: .45vmin; height: 3.6vmin; border-radius: 9px; background: rgba(14,102,151,.32);
-               animation: valt linear infinite; will-change: transform; }
   @keyframes valt { to { transform: translateY(110vh); } }
   .l-vlok { position: absolute; top: -3vmin; width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(111,221,214,.45);
             animation: valt linear infinite; will-change: transform; }
   .l-mist { position: absolute; left: -20%; width: 140%; height: 11vmin; border-radius: 99px; background: rgba(255,255,255,.75);
             animation: wolkDrijf 40s ease-in-out infinite alternate; }
+  /* Rain: two layers of drops, each one surface that slides down and repeats seamlessly (one tile is the whole panel,
+     so drops never line up in a visible pattern; the layer moves one tile). Only a transform on one composited layer each, so the graphics chip
+     does the work and it can run all the time, smoothly, even on the slow frame. The back layer is lighter and slower. */
+  .l-regen { position: absolute; left: -10%; width: 120%; top: -100%; height: 200%; background-size: 100% 50%; background-repeat: repeat-y;
+             animation: regenValt 1.3s linear infinite; will-change: transform; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+  .l-regen.voor { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='549.8' y='730.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='530.8' y='64.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='354.1' y='326.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='317.7' y='100.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='118.9' y='342.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='136.0' y='350.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='20.6' y='66.0' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='423.5' y='324.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='307.4' y='565.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='217.1' y='44.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3C/svg%3E"); }
+  .l-regen.achter { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='466.5' y='459.5' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='392.9' y='484.4' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='576.8' y='283.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='452.8' y='287.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.4' y='515.2' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='190.9' y='66.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='284.8' y='560.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='353.3' y='349.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='383.7' y='142.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='111.0' y='252.3' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='485.7' y='152.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='73.2' y='76.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='28.9' y='214.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.8' y='640.1' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3C/svg%3E"); background-size: 100% 50%; animation-duration: 3.1s; }
+  @keyframes regenValt { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 50%, 0); } }
+  .lucht .l-regen { animation-play-state: running !important; }
   @media (prefers-reduced-motion: reduce) { .lucht * { animation: none !important; } }
   /* The sky stands still by default. On the frame any running animation makes every layout ~200 ms slower
      and halves the frame rate, so it only drifts in short spells while nobody touches the screen. */
@@ -144,14 +151,14 @@
   .lijst.wissel .week > *:nth-child(n+4) { animation-delay: 120ms; }
   @media (prefers-reduced-motion: reduce) { .tabs .schuif { transition: none; } .lijst.wissel > *, .lijst.wissel .week > * { animation: none; } }
   .ruimte { flex: 1; }
-  .pil { display: flex; align-items: center; gap: var(--s3); min-height: 44px; height: 8vmin; padding: 0 var(--s6);
-         border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 2.8vmin; }
+  .pil { display: flex; align-items: center; gap: var(--s3); min-height: calc(44px + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); padding: 0 var(--s6);
+         border-radius: 99999px; background: var(--rij); color: var(--wit); font-size: 2.8vmin; }
   .pil svg { width: 3.4vmin; height: 3.4vmin; }
   .pil.nieuw { background: var(--wit); color: var(--ink); }
   .teller { min-width: 3.6vmin; height: 3.6vmin; padding: 0 var(--s2); border-radius: 1.8vmin; background: var(--navy); color: var(--wit);
             font-size: 2.2vmin; display: grid; place-items: center; }
   .teller[hidden] { display: none; }
-  .avatar { width: 8vmin; height: 8vmin; min-width: 44px; min-height: 44px; border-radius: 50%;
+  .avatar { width: calc(7.5vmin + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); min-width: calc(44px + 2 * var(--s2)); min-height: calc(44px + 2 * var(--s2)); flex: none; border-radius: 50%;  /* same height as Berichten */
             background: var(--aqua); color: var(--navy); font-size: 3.2vmin; font-weight: 700; display: grid; place-items: center; flex: none;
             background-size: cover; background-position: center; overflow: hidden; }
   .avatar.foto { color: transparent; }
@@ -177,9 +184,26 @@
   .rij.nu .ico { width: 11vmin; height: 11vmin; font-size: 7vmin; }
   .rij.nu .titel { font-size: 4.6vmin; font-weight: 700; letter-spacing: -0.02em; }
 
-  .bericht { background: var(--rij); border-radius: 4vmin; padding: var(--s5) var(--s6); display: flex; align-items: center; gap: var(--s5); margin-bottom: var(--s3); }
-  .bericht .tekst { flex: 1; font-size: 3.6vmin; text-wrap: pretty; }
-  .bericht .van { color: var(--grijs); font-size: 2.8vmin; }
+  /* The family's current message: a fixed card above the list in Vandaag and Week, and in one day. It never scrolls away. */
+  .vastbericht { flex: none; margin-top: var(--s5); }
+  .vel .vastbericht { margin-top: 0; }
+  .vastbericht[hidden] { display: none; }
+  .vastkaart { background: var(--rij); color: var(--wit); border-radius: 4vmin; padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
+  .vastkaart .tekst { display: block; width: 100%; min-height: 44px; padding: 0; background: none; color: inherit; text-align: left; }
+  .vastkaart .van { display: block; color: var(--grijs); font-size: 2.8vmin; }
+  .vastkaart .inhoud { font-size: 3.6vmin; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .vastkaart .antwoorden { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .vastkaart .antwoorden .knop { height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; }
+  .vastkaart .klaar { font-size: 2.8vmin; color: var(--grijs); }
+  /* Week and one day: compact, the text on at most two lines with the buttons beside it */
+  .vastkaart.compact { flex-direction: row; align-items: center; padding: var(--s3) var(--s3) var(--s3) var(--s5); }
+  .vastkaart.compact .tekst { flex: 1; min-width: 0; }
+  .vastkaart.compact .inhoud { font-size: 3vmin; -webkit-line-clamp: 2; }
+  .vastkaart.compact .antwoorden { flex: none; flex-wrap: nowrap; }
+  .vastkaart.compact .antwoorden .knop { height: 7vmin; padding: 0 var(--s5); font-size: 2.8vmin; }
+  .vastkaart.compact .klaar { white-space: nowrap; padding-right: var(--s3); }
+  .vastkaart .knop.lees { flex: none; height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; font-weight: 600; border-radius: 99999px; }
+  .vastkaart.klein .inhoud { -webkit-line-clamp: 1; }
   .knop { min-height: 44px; height: 9vmin; padding: 0 var(--s7); border-radius: 4.5vmin; background: var(--wit); color: var(--ink); font-size: 3vmin; flex: none; }
 
   .week { display: flex; flex-direction: column; gap: var(--s3); }
@@ -209,6 +233,11 @@
   .profiel .info { color: var(--grijs); font-size: 3.2vmin; }
   /* Week: days are buttons, with week navigation */
   .week .dagrij { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); width: 100%; text-align: left; font: inherit; color: inherit; border: 0; min-height: 44px; }
+  .week .dagrij .dagtekst { grid-column: 1; grid-row: 1; min-width: 0; }
+  .week .jarigtags { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+  .week .jarigtag { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4); border-radius: 99999px;
+                    background: var(--aqua); color: var(--navy); font-size: 2.8vmin; font-weight: 600; line-height: 1.2; }
+  .week .dagrij.vandaag .jarigtag { background: var(--navy); color: var(--wit); }
   .week .dagrij .pijl { grid-column: 2; grid-row: 1; width: 2.6vmin; height: 2.6vmin; opacity: 0.55; }
   .week .dagrij.vandaag .pijl { opacity: 0.7; }
   /* Changing weeks: the days slide in from the side you are going to */
@@ -229,11 +258,16 @@
   .knop.zacht { background: var(--rij); color: var(--wit); }
   .knop:disabled { opacity: 0.35; }
   .weektitel { display: flex; align-items: baseline; justify-content: space-between; }
+  /* A new colour choice fades in instead of jumping (not with reduced motion or on slow hardware: html.dw-rustig) */
+  body, .links, .rechts, .rij, .vastkaart, .dagrij, .knop, .vel { transition: background-color 400ms ease, color 400ms ease; }
+  html.dw-rustig body, html.dw-rustig .links, html.dw-rustig .rechts, html.dw-rustig .rij, html.dw-rustig .vastkaart,
+  html.dw-rustig .dagrij, html.dw-rustig .knop, html.dw-rustig .vel { transition: none; }
+  @media (prefers-reduced-motion: reduce) { body, .links, .rechts, .rij, .vastkaart, .dagrij, .knop, .vel { transition: none; } }
   /* ── Fullscreen message ── */
   .volbericht { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--wit);
                 display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--rand); gap: var(--s5); }
   .volbericht[hidden] { display: none; }
-  html[data-deel="nacht"] .volbericht { display: none; }
+  /* A new message comes onto the whole screen at night too (white on dark navy, readable on a dimmed screen); only sound and light stay off */
   .volbericht .label { position: absolute; top: var(--rand); left: var(--rand); display: flex; align-items: center; gap: var(--s3); font-size: 3vmin; color: var(--aqua); }
   .volbericht .label svg { width: 3.4vmin; height: 3.4vmin; }
   .volbericht .afzender { width: 18vmin; height: 18vmin; border-radius: 50%; background: var(--aqua); color: var(--navy);
@@ -242,6 +276,8 @@
   .volbericht .tekst { font-size: 6.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; max-width: 80vw; text-wrap: balance; }
   .volbericht .antwoorden { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4); margin-top: var(--s4); }
   .volbericht .antwoorden .knop { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; }
+  .volbericht .gelezen[hidden] { display: none; }
+  .volbericht .gelezen { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; background: var(--aqua); color: var(--navy); }
   .volbericht .later { background: transparent; color: var(--grijs); height: 9vmin; font-size: 3vmin; }
   .volbericht .klaar { font-size: 4vmin; color: var(--aqua); }
   .volbericht.erin > * { animation: erin 420ms cubic-bezier(.2,.8,.2,1) both; }
@@ -251,6 +287,7 @@
   /* Day sheet */
   .vel .dagitems { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s3); }
   .vel .dagitems .rij { background: var(--rij); }
+  .vel .dagitems .rij .hint { color: var(--wit); }  /* on the dark row the soft colour was only 2:1 */
   /* Messages: reply buttons */
   .vel .item .antwoorden { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
   .vel .item .antwoorden .knop { height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; }
@@ -259,13 +296,52 @@
   .vel .item.nieuw .gestuurd { color: var(--zacht); }
   /* Profile: settings */
   .vel .profielraster { flex: 1; display: grid; grid-template-columns: 40fr 60fr; gap: var(--s7); min-height: 0; }
-  .instellingen { display: flex; flex-direction: column; gap: var(--s5); overflow-y: auto; }
-  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s5) var(--s6); }
+  .instellingen { display: flex; flex-direction: column; gap: var(--s4); overflow-y: auto; scrollbar-width: none; }
+  .instellingen::-webkit-scrollbar { display: none; }
+  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s4) var(--s6); }
   .instelling .label { font-size: 3vmin; color: var(--grijs); margin-bottom: var(--s3); }
   .keuzes { display: flex; gap: var(--s3); }
   .keuzes .knop { flex: 1; height: 8vmin; padding: 0 var(--s4); font-size: 3vmin; background: var(--zwart); color: var(--wit); }
   .keuzes .knop[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .instelling .waarde { font-size: 3.6vmin; font-weight: 700; }
+  /* Oma's buttons: big, one thing each, picture + word */
+  .groteknop { display: flex; align-items: center; gap: var(--s5); width: 100%; min-height: 13vmin; padding: var(--s3) var(--s6);
+               border-radius: 4vmin; background: var(--wit); color: var(--ink); text-align: left; flex: none; }
+  .groteknop .beeld { width: 10vmin; height: 10vmin; flex: none; object-fit: contain; }
+  .groteknop svg.beeld { width: 8vmin; height: 8vmin; margin: 0 var(--s1); color: var(--blauw); }
+  .groteknop span { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+  .groteknop b { font-size: 4.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
+  .groteknop small:empty { display: none; }
+  .groteknop[hidden], .instelling[hidden] { display: none; }
+  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; flex: 1 1 0; padding: var(--s5) var(--s6);
+                      background: var(--blauw); color: var(--wit); isolation: isolate; }
+  .groteknop.widget .achter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 600ms ease; }
+  .groteknop.widget .achter.zicht { opacity: 1; }
+  .groteknop.widget::after { content: ''; position: absolute; inset: 0; z-index: -1;
+                             background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.72) 100%); }
+  .groteknop.widget b { font-size: 4.8vmin; }
+  .groteknop.widget small { color: var(--wit); opacity: .92; font-size: 3vmin; }
+  .keuzes.groot .knop { height: 10vmin; font-size: 3.8vmin; font-weight: 600; }
+  .instelling .label { font-size: 3.2vmin; }
+  /* Family settings: one quiet button at the bottom, opens the rest */
+  .familieknop[hidden] { display: none; }
+  .koppelknop { align-self: stretch; min-height: 44px; height: 9vmin; border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 3.2vmin; font-weight: 600; }
+  .koppelknop[hidden] { display: none; }
+  .vel .koppel { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s7); min-height: 0; }
+  .vel .koppel .qr { width: 58vmin; height: 58vmin; background: #FFFFFF; border-radius: 4vmin; padding: var(--s3); display: grid; place-items: center; }
+  .vel .koppel .qr svg { width: 100%; height: 100%; display: block; }
+  .vel .koppel .qr.uit { opacity: 0.15; }
+  .vel .koppeltekst { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
+  .vel .koppeltekst .uitleg { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
+  .vel .koppeltekst .code { font-size: 9vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .vel .koppeltekst .geldig { font-size: 3vmin; color: var(--grijs); min-height: 1.4em; }
+  .vel .koppeltekst .knop { height: 10vmin; padding: 0 var(--s7); font-size: 3.4vmin; font-weight: 600; }
+  .vel .koppeltekst .knop[hidden] { display: none; }
+  .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
+                 color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
+  .familie { display: flex; flex-direction: column; gap: var(--s4); }
+  .familie[hidden] { display: none; }
   .kleuren { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s3); }
   .kleur { display: flex; flex-direction: column; align-items: center; gap: var(--s2); min-height: 44px; padding: var(--s3) var(--s2);
            border-radius: 3vmin; background: var(--zwart); color: var(--wit); font-size: 2.6vmin; box-shadow: inset 0 0 0 .3vmin transparent; }
@@ -274,6 +350,14 @@
   .kleur .staal i { display: block; }
   .kleur[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .kleur[aria-pressed="true"] .naam::before { content: '✓ '; }
+  /* ── Small notice bottom right: a change from the family has arrived. Quiet, for the family, gone after 5 s. ── */
+  .melding { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 40; display: flex; align-items: center; gap: var(--s3);
+             padding: var(--s3) var(--s5); border-radius: 99999px; background: var(--wit); color: var(--ink); font-size: 2.4vmin; font-weight: 600;
+             box-shadow: 0 .4vmin 2vmin rgba(0,0,0,.18); opacity: 0; transform: translateY(2vmin); pointer-events: none;
+             transition: opacity 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1); }
+  .melding.aan { opacity: 1; transform: none; }
+  .melding .stip { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #2e9d5b; flex: none; }
+  @media (prefers-reduced-motion: reduce) { .melding { transition: none; } }
   /* ── Slideshow: family photos when nobody has touched the screen for a while ──
      The time, day and part of the day stay big in the corner, so it still tells you what time it is.
      Only opacity changes (cheap on the frame): no blur, no moving photos. */
@@ -296,10 +380,10 @@
 </head>
 <body>
   <div id="opstart" aria-hidden="true">
-    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
-      <path class="uur" d="M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <path class="min" d="M100 100V54" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width="14"/>
+      <path class="uur" d="M100 100L136 118" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <path class="min" d="M100 100V54" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="11" fill="currentColor"/></svg>
   </div>
   <section class="links">
     <div class="lucht" id="lucht" aria-hidden="true"></div>
@@ -330,6 +414,7 @@
       </button>
       <button class="avatar" id="knopProfiel" aria-label="Profiel"></button>
     </div>
+    <div class="vastbericht" id="vastBericht" hidden></div>
     <div class="lijst" id="lijst"></div>
   </section>
 
@@ -345,58 +430,66 @@
         <div class="avatar" id="profielLetter"></div>
         <p class="naam" id="profielNaam"></p>
         <p class="info" id="profielInfo"></p>
+        <p class="info" id="profielDag"></p>
       </div>
+      <!-- For oma: a few big buttons. Settings for the family sit behind one small button at the bottom. -->
       <div class="instellingen">
-        <div class="instelling">
-          <p class="label">Vandaag</p>
-          <p class="waarde" id="profielDag"></p>
-        </div>
-        <div class="instelling">
-          <p class="label">Verjaardagen</p>
-          <p class="waarde" id="profielJarig"></p>
-          <div class="keuzes"><button class="knop" id="knopJarig">Bekijk verjaardagen</button></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Kleuren</p>
-          <div class="kleuren" id="keuzeKleur"></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Grootte van de tekst</p>
-          <div class="keuzes" id="keuzeTekst">
-            <button class="knop" data-waarde="normaal">Normaal</button>
-            <button class="knop" data-waarde="groot">Groter</button>
+        <!-- Two big photo widgets: a family photo behind, a dark gradient at the bottom, the words on top -->
+        <button class="groteknop widget" id="fotosNu">
+          <img class="achter" alt="">
+          <span><b>Foto's bekijken</b><small id="fotosNuTekst">Van de familie</small></span>
+        </button>
+        <button class="groteknop widget" id="knopJarig">
+          <img class="achter" alt="">
+          <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
+        </button>
+        <button class="koppelknop" id="knopKoppel">Telefoon koppelen</button>
+        <div class="instelling" hidden><!-- not for oma: more room for the photos -->
+          <p class="label">Letters</p>
+          <div class="keuzes groot" id="keuzeTekst">
+            <button class="knop" data-waarde="normaal">Gewoon</button>
+            <button class="knop" data-waarde="groot">Groot</button>
           </div>
         </div>
-        <div class="instelling" id="instellingNacht">
-          <p class="label">Scherm 's nachts uit</p>
-          <div class="keuzes" id="keuzeNacht">
-            <button class="knop" data-waarde="nee">Nee, blijft aan</button>
-            <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
-          </div>
-        </div>
-        <div class="instelling" id="instellingFotos">
-          <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
-          <div class="keuzes" id="keuzeFotos">
-            <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
-            <button class="knop" data-waarde="nee">Nee</button>
-          </div>
-          <div class="keuzes" style="margin-top: var(--s3)"><button class="knop" id="fotosNu">Nu bekijken</button></div>
-        </div>
-        <div class="instelling" id="instellingLicht">
-          <p class="label">Helderheid van het scherm</p>
-          <div class="keuzes" id="keuzeLicht">
+        <div class="instelling" id="instellingLicht" hidden><!-- not for oma: the light is set on the admin page -->
+          <p class="label">Licht van het scherm</p>
+          <div class="keuzes groot" id="keuzeLicht">
             <button class="knop" data-waarde="35">Zacht</button>
-            <button class="knop" data-waarde="65">Normaal</button>
+            <button class="knop" data-waarde="65">Gewoon</button>
             <button class="knop" data-waarde="100">Fel</button>
           </div>
         </div>
-        <div class="instelling">
-          <p class="label">Over deze lijst</p>
-          <p class="waarde" id="profielOver"></p>
+        <!-- Family settings stay out of sight on the frame (Jelte): colours, photos and night are set from the app or the admin page -->
+        <button class="familieknop" id="knopFamilie" aria-expanded="false" aria-controls="familie" hidden>Instellingen voor familie</button>
+        <div class="familie" id="familie" hidden>
+          <div class="instelling">
+            <p class="label">Kleuren</p>
+            <div class="kleuren" id="keuzeKleur"></div>
+          </div>
+          <div class="instelling" id="instellingFotos">
+            <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
+            <div class="keuzes" id="keuzeFotos">
+              <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
+              <button class="knop" data-waarde="nee">Nee</button>
+            </div>
+          </div>
+          <div class="instelling" id="instellingNacht">
+            <p class="label">Scherm 's nachts uit</p>
+            <div class="keuzes" id="keuzeNacht">
+              <button class="knop" data-waarde="nee">Nee, blijft aan</button>
+              <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
+            </div>
+          </div>
+          <div class="instelling">
+            <p class="label">Over deze lijst</p>
+            <p class="waarde" id="profielOver"></p>
+          </div>
         </div>
       </div>
     </div>
   </section>
+
+  <div class="melding" id="melding" role="status" aria-live="polite"><span class="stip" aria-hidden="true"></span><span id="meldingTekst"></span></div>
 
   <section class="volbericht" id="volbericht" hidden role="dialog" aria-label="Nieuw bericht">
     <p class="label"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"/></svg>Nieuw bericht</p>
@@ -404,7 +497,21 @@
     <p class="van" id="volVan"></p>
     <p class="tekst" id="volTekst"></p>
     <div class="antwoorden" id="volAntwoorden"></div>
+    <button class="knop gelezen" id="volGelezen">Gelezen</button>
     <button class="knop later" id="volLater">Later lezen</button>
+  </section>
+
+  <section class="vel" id="velKoppel" hidden aria-labelledby="koppelTitel">
+    <header><h2 id="koppelTitel">Telefoon koppelen</h2><button class="knop sluit">Sluiten</button></header>
+    <div class="koppel">
+      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de Dagwijzer-app te koppelen"></div>
+      <div class="koppeltekst">
+        <p class="uitleg">Scan met de camera van je telefoon, of open de Dagwijzer-app en typ deze code.</p>
+        <p class="code" id="koppelCode">····-····</p>
+        <p class="geldig" id="koppelGeldig" aria-live="polite"></p>
+        <button class="knop" id="koppelNieuw" hidden>Nieuwe code</button>
+      </div>
+    </div>
   </section>
 
   <section class="vel" id="velJarig" hidden>
@@ -429,11 +536,13 @@
 
   <section class="vel" id="velDag" hidden>
     <header><h2 id="dagTitel"></h2><button class="knop sluit">Sluiten</button></header>
+    <div class="vastbericht" id="vastBerichtDag" hidden></div>
     <div class="dagitems" id="dagItems"></div>
   </section>
 
 <script>window.DW_GEEN_THEMA = true; // this page has its own design, never load a tablet theme</script>
 <script src="shared/dagwijzer.js"></script>
+<script src="shared/qrcode.js"></script><!-- QR Code Generator, Kazuhiko Arase, MIT -->
 <script>
   const $ = (id) => document.getElementById(id);
   // Titles come from the schedule as (escaped) HTML; turn them back into plain text
@@ -447,22 +556,38 @@
     return v;
   };
   const el = (tag, cls, tekst) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; };
-  let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '';
+  let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '', laatsteBeeld = null;
 
-  // Who this Dagwijzer belongs to (design: fixed for now, later from the hub)
+  // Who this Dagwijzer belongs to. Built-in default; the hub may set another name and picture (see laadProfiel below)
   const PROFIEL = { naam: 'Oma', foto: 'img/profiel/oma.jpg' };
-  $('knopProfiel').textContent = $('profielLetter').textContent = PROFIEL.naam.charAt(0).toUpperCase();
-  // Profile picture; the initial stays underneath in case the picture does not load
-  if (PROFIEL.foto) {
-    const f = new Image();
-    f.onload = () => { for (const a of [$('knopProfiel'), $('profielLetter')]) { a.style.backgroundImage = `url(${PROFIEL.foto})`; a.classList.add('foto'); } };
-    f.src = PROFIEL.foto;
+  const PROFIELCACHE = 'dagwijzer-profiel';
+  function toonNaam(naam) {
+    const anders = $('profielNaam').textContent && $('profielNaam').textContent !== naam;
+    $('knopProfiel').textContent = $('profielLetter').textContent = naam.charAt(0).toUpperCase();
+    $('profielNaam').textContent = naam;
+    if (anders) [$('knopProfiel'), $('profielLetter'), $('profielNaam')].forEach(DW.zachtNieuw);
   }
-  $('profielNaam').textContent = PROFIEL.naam;
+  // Profile picture; the initial stays underneath in case the picture does not load
+  function toonFoto(url) {
+    const f = new Image();
+    f.onload = () => {
+      for (const a of [$('knopProfiel'), $('profielLetter')]) {
+        const nieuw = `url("${url}")`;
+        if (a.style.backgroundImage === nieuw) continue;  // the same picture: nothing moves
+        const anders = a.classList.contains('foto');  // a new picture replaces an old one: fade it in softly
+        a.style.backgroundImage = nieuw; a.classList.add('foto');
+        if (anders) DW.zachtNieuw(a);
+      }
+    };
+    f.src = url;
+  }
+  try { const c = JSON.parse(localStorage.getItem(PROFIELCACHE)); if (c && c.naam) PROFIEL.naam = String(c.naam); } catch (e) { /* no cache yet */ }
+  toonNaam(PROFIEL.naam);
+  if (PROFIEL.foto) toonFoto(PROFIEL.foto);
 
   // Illustration per kind of moment, matched on words in the title (files in img/ill/); otherwise the emoji
   const ILLUSTRATIES = [
-    [/verjaardag|jarig|feest/i, 'verjaardag'], [/huis|notaris|verhuis|overdracht/i, 'huis'], [/kantoor|werk|vergader/i, 'werk'],
+    [/verjaardag|jarig|feest|\(\s*\d{1,3}\s*\)/i, 'verjaardag'], [/huis|notaris|verhuis|overdracht/i, 'huis'], [/kantoor|werk|vergader/i, 'werk'],
     [/ontbijt/i, 'ontbijt'], [/koffie|thee/i, 'koffie'], [/lunch|warm eten/i, 'lunch'], [/wandel|buiten/i, 'wandelen'],
     [/medicijn|pil/i, 'medicijnen'], [/avondeten|eten/i, 'avondeten'], [/bezoek|komt|visite/i, 'bezoek'],
     [/douche|wassen|bad/i, 'douchen'], [/bed|slapen|nacht/i, 'bedtijd'],
@@ -496,8 +621,7 @@
     if (w) {
       if (w.type === 'zon' || w.type === 'halfbewolkt') h += '<div class="l-zon"></div>';
       for (let i = 0; i < (WOLKEN[w.type] || 0); i++) h += wolk(i, w.type === 'onweer');
-      if (w.type === 'regen' || w.type === 'onweer')
-        for (let i = 0; i < 22; i++) h += `<i class="l-druppel" style="left:${rnd(2, 98)}%;animation-duration:${rnd(1.6, 2.4)}s;animation-delay:-${rnd(0, 2.4)}s"></i>`;
+      if (w.type === 'regen' || w.type === 'onweer') h += '<i class="l-regen achter"></i><i class="l-regen voor"></i>';
       if (w.type === 'sneeuw')
         for (let i = 0; i < 18; i++) h += `<i class="l-vlok" style="left:${rnd(2, 96)}%;animation-duration:${rnd(10, 15)}s;animation-delay:-${rnd(0, 15)}s"></i>`;
       if (w.type === 'mist') [22, 50, 76].forEach((t, i) => { h += `<i class="l-mist" style="top:${t}%;animation-duration:${30 + i * 8}s"></i>`; });
@@ -507,6 +631,9 @@
 
   // ── Upcoming birthday within 20 days (from the agenda), top left ──
   const JARIG = /verjaardag|jarig/i;
+  // A name with an age or birth year in brackets, such as "Maritza Cost (73)" or "Sam (2013)", is a birthday too
+  const LEEFTIJD = /\(\s*(\d{1,3}|(?:19|20)\d{2})\s*\)/;
+  const isJarig = (t) => JARIG.test(t) || LEEFTIJD.test(t);
   let jarigTekst = '', feestIndex = 0;
   const VOORUIT = 400; // look as far ahead as the agenda goes
 
@@ -514,23 +641,25 @@
   // All birthdays in the agenda from today on, one per person and day.
   // Reads the agenda items directly: walking 400 days one by one took 1.6 s on the frame.
   function verjaardagen(d, tot = VOORUIT) {
-    const vandaag = new Date(DW.logisch(d)); vandaag.setHours(0, 0, 0, 0);
+    const vandaag = new Date(d); vandaag.setHours(0, 0, 0, 0);  // calendar day, like the date on the left
     const lijst = [], gezien = new Set();
     for (const i of DW.AGENDA || []) {
-      if (!i.datum || !JARIG.test(plat(i.titel))) continue;
+      if (!i.datum || !isJarig(plat(i.titel))) continue;
       const [j, m, dg] = i.datum.split('-').map(Number);
       const dag = new Date(j, m - 1, dg, 12);  // noon: DW.dagNaam() treats early hours as the day before
       const n = Math.round((dag - vandaag) / 864e5 - 0.5);
       if (n < 0 || n > tot) continue;
       const t = plat(i.titel);
       const jaar = (t.match(/\b(19|20)\d{2}\b/) || [])[0];
+      const haakje = (t.match(LEEFTIJD) || [])[1];
+      const oud = !jaar && haakje && haakje.length <= 3 ? Number(haakje) : null;  // "(73)": the age they turn
       let naam = t.replace(/\(.*?\)/g, '').replace(/verjaardag( van)?|is jarig|jarig/gi, '').replace(/[^\p{L}\s'-]/gu, '').trim() || 'Iemand';
       naam = naam.charAt(0).toUpperCase() + naam.slice(1);
       const sleutel = naam.toLowerCase() + n;
       if (gezien.has(sleutel)) continue;
       gezien.add(sleutel);
       const wanneer = n === 0 ? 'vandaag' : n === 1 ? 'morgen' : n < 7 ? DW.dagNaam(dag) : `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
-      lijst.push({ i, n, dag, naam, leeftijd: jaar ? dag.getFullYear() - Number(jaar) : null, kort: `${naam} is ${wanneer} jarig` });
+      lijst.push({ i, n, dag, naam, jaar: jaar || null, leeftijd: jaar ? dag.getFullYear() - Number(jaar) : oud, kort: `${naam} is ${wanneer} jarig` });
     }
     return lijst.sort((a, b) => a.n - b.n);
   }
@@ -604,20 +733,12 @@
 
   // ── Right: today ──
   function vandaagLijst(s) {
-    const lijst = [];
-    if (bericht) {
-      const k = el('div', 'bericht');
-      const t = el('div', 'tekst');
-      t.append(el('p', 'van', `Bericht van ${bericht.van}`), el('p', null, bericht.tekst));
-      const knop = el('button', 'knop', 'Lezen');
-      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht));
-      k.append(t, knop);
-      lijst.push(k);
-    }
+    const lijst = [];  // the family's message is not in the list: it stays fixed above it (tekenVastBericht)
     lijst.push(el('p', 'kop', 'Vandaag'));
     for (const i of uniek(s.items)) {
       const titel = plat(i.titel);
       const r = el('div', 'rij ' + (i.fase === 'nu' ? 'nu' : i.fase === 'klaar' ? 'klaar' : ''));
+      r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
@@ -640,14 +761,29 @@
     const titel = el('p', 'kop weektitel');
     titel.textContent = weekVerschuiving === 0 ? 'Deze week' : weekVerschuiving === 1 ? 'Volgende week' : `Over ${weekVerschuiving} weken`;
     w.append(titel);
+    const jarigen = verjaardagen(d, start + 6).filter((j) => j.n >= start);
     for (let n = start; n < start + 7; n++) {
-      const dag = new Date(DW.logisch(d)); dag.setDate(dag.getDate() + n);
+      const dag = new Date(d); dag.setHours(12, 0, 0, 0); dag.setDate(dag.getDate() + n);
       const r = el('button', 'dagrij' + (n === 0 ? ' vandaag' : ''));
       r.addEventListener('click', () => toonDag(dag, n));
       const naam = el('p', 'dagnaam', DW.cap(n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DW.dagNaam(dag)) + ' ');
       naam.append(el('span', null, `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`));
-      // Only the day and the date: what happens that day shows when you tap it (otherwise it is too much)
-      r.append(naam);
+      // Only the day and the date: what happens that day shows when you tap it (otherwise it is too much).
+      // A birthday is the exception: a small tag such as "Jelte (2004)", so you see at a glance who has a birthday when.
+      const links = el('div', 'dagtekst');
+      links.append(naam);
+      const wie = jarigen.filter((j) => j.n === n);
+      if (wie.length) {
+        const tags = el('div', 'jarigtags');
+        for (const j of wie) {
+          const t = el('span', 'jarigtag');
+          t.append(j.jaar ? `${j.naam} (${j.jaar})` : j.leeftijd ? `${j.naam} (${j.leeftijd})` : j.naam);
+          tags.append(t);
+        }
+        links.append(tags);
+        r.setAttribute('aria-label', `${naam.textContent.trim()}, ${wie.map((j) => j.naam).join(' en ')} jarig`);
+      }
+      r.append(links);
       r.insertAdjacentHTML('beforeend', PIJL);
       w.append(r);
     }
@@ -670,20 +806,69 @@
     render(DW.nu());  // the week key changes, so the list is rebuilt with the sideways slide
   }
 
+  // ── A small bar above the list with the latest message oma has not read yet (also at night) ──
+  // Tapping it opens the message on the whole screen, with the answer buttons. Once read or answered it goes away.
+  let vastSleutel = null;
+  function vastBerichtNu() {
+    const b = bericht;  // set in render(): the current message, only while unread
+    if (!b || !b.id || !b.tekst) return null;
+    const h = DW.berichten().find((x) => x.id === b.id);
+    return { id: b.id, van: b.van, tekst: b.tekst, opties: b.opties && b.opties.length ? b.opties : ANTWOORDEN,
+      antwoord: (h && h.antwoord) || null, tijd: h && h.tijd };
+  }
+  function vastBerichtKaart(v, compact) {
+    const k = el('div', 'vastkaart compact' + (compact ? ' klein' : ''));
+    const lees = () => toonVol(DW.berichten().find((x) => x.id === v.id) || v, true);
+    const t = el('button', 'tekst');  // tap the text or Lezen: read it on the whole screen
+    t.setAttribute('aria-label', `Bericht van ${v.van} lezen`);
+    t.append(el('span', 'van', `Bericht van ${v.van}`), el('span', 'inhoud', v.tekst));
+    t.addEventListener('click', lees);
+    const knop = el('button', 'knop lees', 'Lezen');
+    knop.addEventListener('click', lees);
+    k.append(t, knop);
+    return k;
+  }
+  function tekenVastBericht() {
+    const v = vastBerichtNu();
+    const sleutel = JSON.stringify([v, tab]);
+    if (sleutel === vastSleutel) return;
+    vastSleutel = sleutel;
+    for (const [doel, compact] of [[$('vastBericht'), tab === 'week'], [$('vastBerichtDag'), true]]) {
+      if (!v) { DW.inUit(doel, false, { hoogte: true, y: -8 }); continue; }  // read, answered or taken away: fades and closes up
+      const oud = doel.firstElementChild;
+      const kaart = vastBerichtKaart(v, compact);
+      doel.replaceChildren(kaart);
+      if (doel.hidden || doel.dwSluit) { DW.inUit(doel, true, { hoogte: true, y: -8 }); continue; }
+      // Another message replaces the one shown: a soft fade of the bar
+      const vorige = oud && oud.querySelector('.inhoud');
+      if (vorige && vorige.textContent !== v.tekst) DW.zachtNieuw(kaart);
+    }
+  }
+
   // One day in full, opened from the week
+  let dagOpen = null;
   function toonDag(dag, n) {
     $('dagTitel').textContent = n === 0 ? 'Vandaag' : n === 1 ? 'Morgen' : `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
+    dagOpen = dag;
+    $('dagItems').replaceChildren(...dagRijen(dag));
+    open($('velDag'));
+  }
+  // While one day is open, a change from the hub comes in smoothly there too
+  function verversDag() {
+    if (dagOpen && !$('velDag').hidden) DW.verversLijst($('dagItems'), dagRijen(dagOpen));
+  }
+  function dagRijen(dag) {
     const items = uniek(DW.vandaag(dag));
-    $('dagItems').replaceChildren(...(items.length ? items.map((i) => {
+    return items.length ? items.map((i) => {
       const titel = plat(i.titel);
       const r = el('div', 'rij');
+      r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
       const tekst = el('div'); tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
       if (i.hint) tekst.append(el('p', 'hint', plat(i.hint)));
       r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       return r;
-    }) : [el('p', 'leeg', 'Er staat niets op de planning.')]));
-    open($('velDag'));
+    }) : [el('p', 'leeg', 'Er staat niets op de planning.')];
   }
 
   function render(d, animeer) {
@@ -696,18 +881,27 @@
     DW.berichten();  // keeps the history up to date
     bericht = b && b.id && b.tekst && DW.berichtGelezen() !== b.id ? b : null;
     $('teller').hidden = !bericht;
+    // The family took back the message that opened by itself: close it
+    const vol = $('volbericht');
+    if (!vol.hidden && vol.dataset.vanzelf && !(b && b.tekst && b.id === vol.dataset.vanzelf)) { stopVolGeluid(); verbergVol(); }
     setTimeout(nieuwBerichtVol, 0);
     $('knopBerichten').classList.toggle('nieuw', !!bericht);
 
     links(d, dd);
     diaTijd(d, dd);
+    tekenVastBericht();
+    verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
+      // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
+      const zelfdeBeeld = !animeer && laatsteBeeld === JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
+      laatsteBeeld = JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
       laatsteSleutel = sleutel;
-      l.replaceChildren(...(tab === 'week' ? weekLijst(d) : vandaagLijst(s)));
+      const nieuw = tab === 'week' ? weekLijst(d) : vandaagLijst(s);
+      if (zelfdeBeeld) DW.verversLijst(l, nieuw); else l.replaceChildren(...nieuw);
       if (animeer) {
         l.classList.remove('wissel'); void l.offsetWidth; l.classList.add('wissel');
         clearTimeout(render.klaar); render.klaar = setTimeout(() => l.classList.remove('wissel'), 700);
@@ -740,8 +934,8 @@
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => kiesTab(t)));
 
-  // Two minutes without touching the screen: back to Vandaag
-  const TERUG_NA_MS = 120000;
+  // One minute without touching the screen: close any open sheet and go back to Vandaag, at the top
+  const TERUG_NA_MS = 60000;
   let laatsteAanraking = Date.now();
   let bezigKlok = null;
   addEventListener('pointerdown', () => {
@@ -757,10 +951,12 @@
     setTimeout(() => document.documentElement.classList.remove('beweeg'), 20000);
   }, 180000);
   setInterval(() => {
-    if (Date.now() - laatsteAanraking < TERUG_NA_MS || tab === 'vandaag') return;
-    kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
-    $('lijst').scrollTop = 0;
-  }, 10000);
+    if (Date.now() - laatsteAanraking < TERUG_NA_MS) return;
+    if (!$('velKoppel').hidden) return;  // linking a phone (downloading the app) can take a while
+    if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
+    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
+  }, 5000);
   addEventListener('resize', zetSchuif);
   if (document.fonts) document.fonts.ready.then(zetSchuif);
   setTimeout(zetSchuif, 0);
@@ -768,10 +964,11 @@
   // Sheets: open with a button, close with "Sluiten" or by themselves after two minutes
   let velKlok = null;
   function open(vel) {
-    document.querySelectorAll('.vel').forEach((v) => { v.hidden = v !== vel; });
+    document.querySelectorAll('.vel').forEach((v) => { if (v !== vel) DW.inUit(v, false); });
+    DW.inUit(vel, true);
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
   }
-  function sluit() { document.querySelectorAll('.vel').forEach((v) => { v.hidden = true; }); clearTimeout(velKlok); }
+  function sluit() { document.querySelectorAll('.vel').forEach((v) => { DW.inUit(v, false); }); clearTimeout(velKlok); dagOpen = null; }
   document.querySelectorAll('.vel .sluit').forEach((k) => k.addEventListener('click', sluit));
 
   const wanneer = (t) => {
@@ -782,19 +979,25 @@
   };
   // ── Fullscreen message: opens by itself for a new message, or from the list ──
   const GEZIEN = 'dagwijzer-volscherm-gezien';
-  function toonVol(b) {
+  function toonVol(b, hand) {
+    delete $('volbericht').dataset.vanzelf;
+    $('volbericht').classList.toggle('hand', !!hand);
     $('volAfzender').textContent = (b.van || '?').charAt(0).toUpperCase();
     $('volVan').textContent = `Van ${b.van}${b.tijd ? ', ' + wanneer(b.tijd) : ''}`;
     $('volTekst').textContent = b.tekst;
     const rij = $('volAntwoorden');
+    // Answer buttons only when the family gave them; otherwise (or once answered) one button: Gelezen
+    const opties = !b.antwoord && DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties ? DW.BERICHT.opties : [];
+    $('volGelezen').hidden = opties.length > 0;
     if (b.antwoord) rij.replaceChildren(el('p', 'klaar', `Je antwoordde: ${b.antwoord}`));
     else {
-      const opties = (DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties && DW.BERICHT.opties.length) ? DW.BERICHT.opties : ANTWOORDEN;
       rij.replaceChildren(...opties.map((o) => {
         const k = el('button', 'knop', o);
         k.addEventListener('click', () => {
+          stopVolGeluid();
           DW.beantwoord(b.id, o);
           rij.replaceChildren(el('p', 'klaar', `Verstuurd: ${o}`));
+          $('volGelezen').hidden = true;
           setTimeout(sluitVol, 2500);
           render(DW.nu());
         });
@@ -802,21 +1005,48 @@
       }));
     }
     const v = $('volbericht');
+    volId = b.id;
+    if (v.dwKopie) { v.dwKopie.remove(); v.dwKopie = null; }  // still fading out (Lezen right after Gelezen): the copy goes at once
     v.hidden = false; v.classList.remove('erin'); void v.offsetWidth; v.classList.add('erin');
     try { localStorage.setItem(GEZIEN, b.id); } catch (e) { /* no storage */ }
   }
+  let volId = null;  // the message open on the whole screen
+  // Fades out with a small shift (DW.inUit); the 'erin' class goes first, so the fading copy does not slide in again
+  function verbergVol() { $('volbericht').classList.remove('erin'); DW.inUit($('volbericht'), false); }
   function sluitVol() {
-    $('volbericht').hidden = true;
-    if (bericht) DW.markeerGelezen(bericht.id);
+    stopVolGeluid();
+    verbergVol();
+    if (volId) DW.markeerGelezen(volId);
     render(DW.nu());
   }
-  $('volLater').addEventListener('click', () => { $('volbericht').hidden = true; });
+  $('volLater').addEventListener('click', () => { stopVolGeluid(); verbergVol(); });
+  $('volGelezen').addEventListener('click', sluitVol);  // only when there is nothing to answer
+  // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
+  // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered.
+  // A message that arrives at night stays silent, also once the morning starts while it is still open.
+  const BERICHT_GELUID_MS = 5 * 60000;
+  let volGeluidKlok = null;
+  function stopVolGeluid() { clearInterval(volGeluidKlok); volGeluidKlok = null; }
+  function startVolGeluid(id) {
+    stopVolGeluid();
+    if (DW.dagdeel(DW.nu()).key === 'nacht') return;
+    DW.geluid('bericht');
+    let herhaald = 0;
+    volGeluidKlok = setInterval(() => {
+      const b = DW.berichten().find((x) => x.id === id);
+      if ($('volbericht').hidden || !bericht || bericht.id !== id || (b && b.antwoord) || herhaald >= 3) { stopVolGeluid(); return; }
+      herhaald += 1;
+      DW.geluid('bericht');
+    }, BERICHT_GELUID_MS);
+  }
   function nieuwBerichtVol() {
     if (!bericht || !$('volbericht').hidden) return;
     let gezien = null; try { gezien = localStorage.getItem(GEZIEN); } catch (e) { /* no storage */ }
     if (gezien === bericht.id) return;
     const b = DW.berichten().find((x) => x.id === bericht.id) || bericht;
     toonVol(b);
+    $('volbericht').dataset.vanzelf = b.id;
+    if (!b.antwoord) startVolGeluid(b.id);
   }
 
   // Quick answers when the sender gave none
@@ -824,17 +1054,17 @@
   function berichtKaart(b, nieuw) {
     const k = el('div', 'item' + (nieuw ? ' nieuw' : ''));
     k.append(el('p', 'van', `${b.van}, ${wanneer(b.tijd)}`), el('p', 'tekst', b.tekst));
-    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b); });
+    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b, true); });
     if (b.antwoord) k.append(el('p', 'gestuurd', `Je antwoordde: ${b.antwoord}`));
     else {
       const rij = el('div', 'antwoorden');
-      const opties = (DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties && DW.BERICHT.opties.length) ? DW.BERICHT.opties : ANTWOORDEN;
+      const opties = DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties ? DW.BERICHT.opties : [];
       for (const o of opties) {
         const knop = el('button', 'knop', o);
         knop.addEventListener('click', () => { DW.beantwoord(b.id, o); toonBerichten(); render(DW.nu()); });
         rij.append(knop);
       }
-      k.append(rij);
+      if (opties.length) k.append(rij);
     }
     return k;
   }
@@ -867,9 +1097,23 @@
     inst.kleur = k.dataset.waarde; bewaar(); pasToe();
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
   });
+  // A theme chosen in the app: the frame's own colour id ('bos'), or one of the app's themes mapped to the nearest colour
+  const APP_THEMA = { zacht: 'zee', lucht: 'zee', papier: 'zand', natuur: 'bos', donker: 'lavendel', contrast: 'contrast' };
+  window.addEventListener('dw-opdracht', (e) => {
+    const o = e.detail || {};
+    if (o.type !== 'thema') return;
+    const k = KLEUREN.some((x) => x.id === o.waarde) ? o.waarde : APP_THEMA[o.waarde];
+    if (!k || k === (inst.kleur || 'zee')) return;
+    inst.kleur = k; bewaar(); pasToe(); lampjeNu = null; render(DW.nu());
+  });
   function pasToe() {
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
+    // The app's start screen (the clock while it loads) takes the theme's colours from the next start on
+    if (window.Kiosk && window.Kiosk.opstartKleur) {
+      const st = getComputedStyle(document.documentElement);
+      try { window.Kiosk.opstartKleur(st.getPropertyValue('--zwart').trim(), st.getPropertyValue('--aqua').trim()); } catch (e) { /* older app */ }
+    }
     for (const k of $('keuzeKleur').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.kleur || 'zee')));
     document.documentElement.classList.toggle('groot', inst.tekst === 'groot');
     for (const k of $('keuzeTekst').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.tekst || 'normaal')));
@@ -894,40 +1138,80 @@
     const k = e.target.closest('.knop'); if (!k) return;
     inst.fotos = k.dataset.waarde === 'ja'; bewaar(); pasToe();
   });
-  if (!DW.HUB) $('instellingFotos').hidden = true;
+  if (!DW.HUB) { $('instellingFotos').hidden = true; $('fotosNu').hidden = true; }
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
   if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
 
+  // ── Notice bottom right when a change from the admin page arrives ──
+  const MELDINGEN = { thema: 'Kleuren aangepast', herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
+    bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
+  let meldingKlok = null;
+  function toonMelding(tekst) {
+    $('meldingTekst').textContent = tekst;
+    $('melding').classList.add('aan');
+    clearTimeout(meldingKlok); meldingKlok = setTimeout(() => $('melding').classList.remove('aan'), 5000);
+  }
+  addEventListener('dw-opdracht', (e) => { const t = MELDINGEN[e.detail && e.detail.type]; if (t) toonMelding(t); });
+  // New or removed photos: a new one comes next in the slideshow, a removed one is skipped; the change is a crossfade
+  addEventListener('dw-fotos', async () => {
+    const voor = fotos.map((f) => f.id);
+    await laadFotos();
+    const ids = fotos.map((f) => f.id);
+    diaRij = diaRij.filter((f) => ids.indexOf(f.id) >= 0);
+    diaRij.unshift(...fotos.filter((f) => voor.indexOf(f.id) < 0));
+    if (diaAan && diaVorige && ids.indexOf(diaVorige.id) < 0) { if (fotos.length) volgendeFoto(); else stopDia(); }  // the last one gone: the slideshow fades out
+  });
+  addEventListener('dw-profiel', () => { laadProfiel(); });
+  // After an update: say once that the new version is there
+  try {
+    const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null, v = c && c.versie;
+    const oud = localStorage.getItem('dagwijzer-versie');
+    if (v && oud && oud !== v) setTimeout(() => toonMelding('Bijgewerkt naar de nieuwste versie'), 2500);
+    if (v) localStorage.setItem('dagwijzer-versie', v);
+  } catch (e) { /* no app */ }
+
+  $('knopFamilie').addEventListener('click', () => {
+    const open = $('familie').hidden;
+    $('familie').hidden = !open; $('knopFamilie').setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => $('knopFamilie').scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
+  });
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   $('knopProfiel').addEventListener('click', () => {
     const d = DW.nu(), s = DW.status(d);
     $('profielInfo').textContent = `Het is ${DW.volledigeDatum(d)}.`;
-    const klaar = s.items.filter((i) => i.fase === 'klaar').length;
-    $('profielDag').textContent = s.items.length
-      ? `${klaar} van de ${s.items.length} momenten gedaan` + (s.volgend ? `. Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : '')
-      : 'Een rustige dag zonder afspraken';
+    $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
+    $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
+    $('velProfiel').querySelector('.instellingen').scrollTop = 0;
     let over = 'Dagwijzer';
     try { const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null; if (c && c.versie) over += ` ${c.versie}`; } catch (e) { /* no app */ }
     const vj = verjaardagen(d);
-    $('profielJarig').textContent = vj.length ? `Eerstvolgende: ${vj[0].kort}` + (vj.length > 1 ? `, daarna nog ${vj.length - 1}` : '') : 'Er staan nog geen verjaardagen in de agenda';
+    $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
     $('profielOver').textContent = over + (DW.HUB ? ', verbonden met de agenda' : '');
     open($('velProfiel'));
+    widgetFotos();
   });
 
-  // The frame's light: steady white (all LEDs share one colour). No waves: the LED flickers on every step.
-  const wit = (v) => ({ r: v, g: v, b: v });
-  const LAMPJE = {
-    ochtend: wit(160),
-    middag:  wit(160),
-    avond:   wit(40),     // soft
-    nacht:   {},          // off
-    bericht: wit(255),    // full until the message is read
-  };
+  // The frame's light: steady, in the colour of the chosen theme (all LEDs share one colour). No waves: the LED flickers on every step.
+  // Brightness per part of the day: the strongest colour channel gets this value.
+  const LAMPJE = { ochtend: 160, middag: 160, avond: 40, nacht: 0, bericht: 255 };
+  function themaKleur() {
+    const st = getComputedStyle(document.documentElement);
+    const rgb = (v) => { const m = /^#?([0-9a-f]{6})$/i.exec(v.trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16)) : null; };
+    let k = rgb(st.getPropertyValue('--blauw'));               // the theme's strong colour
+    if (!k || Math.max(...k) < 40) k = rgb(st.getPropertyValue('--aqua'));  // high contrast: black, take its yellow
+    return k || [255, 255, 255];
+  }
   let lampjeNu = null;
   function zetLampje(naam) {
-    if (naam === lampjeNu || !window.Kiosk || !Kiosk.lampje) return;
-    lampjeNu = naam;
-    Kiosk.lampje(JSON.stringify(LAMPJE[naam] || {}));
+    if (!window.Kiosk || !Kiosk.lampje) return;
+    const v = LAMPJE[naam] || 0, k = themaKleur(), max = Math.max(...k) || 1;
+    const kleur = v ? { r: Math.round(k[0] / max * v), g: Math.round(k[1] / max * v), b: Math.round(k[2] / max * v) } : {};
+    const sleutel = JSON.stringify(kleur);
+    if (sleutel === lampjeNu) return;  // also changes when another theme is chosen
+    lampjeNu = sleutel;
+    Kiosk.lampje(sleutel);
   }
 
   // ── Slideshow of family photos (sent on the admin page or through the family link) ──
@@ -938,11 +1222,10 @@
   const FOTOCACHE = 'dagwijzer-fotos';
   let fotos = [];
   try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
-  const kop = () => ({ Authorization: 'Bearer ' + DW.HUB.token });
   async function laadFotos() {
     if (!DW.HUB) return;
     try {
-      const r = await fetch(DW.HUB.url + '/api/tablet/fotos', { headers: kop() });
+      const r = await DW.hubFetch('/api/tablet/fotos');
       if (!r.ok) return;
       fotos = (await r.json()).fotos || [];
       localStorage.setItem(FOTOCACHE, JSON.stringify(fotos));
@@ -950,6 +1233,31 @@
   }
   laadFotos();
   setInterval(laadFotos, 10 * 60000);
+
+  // Name and picture from the hub (set by family in the app or on the admin page). Without internet the last
+  // known name stays and the built-in picture, so the screen never ends up empty.
+  let profielVersie = null, profielUrl = null;
+  async function laadProfiel() {
+    if (!DW.HUB) return;
+    try {
+      const r = await DW.hubFetch('/api/tablet/profiel');
+      if (!r.ok) return;
+      const p = await r.json();
+      if (p.versie === profielVersie) return;
+      if (p.naam) { toonNaam(String(p.naam)); localStorage.setItem(PROFIELCACHE, JSON.stringify({ naam: p.naam })); }
+      if (p.foto) {
+        const b = await DW.hubFetch(`/api/tablet/profiel.jpg?v=${p.versie}`);
+        if (!b.ok) return;
+        const url = URL.createObjectURL(await b.blob());
+        toonFoto(url);
+        if (profielUrl) setTimeout(URL.revokeObjectURL, 5000, profielUrl);
+        profielUrl = url;
+      } else if (PROFIEL.foto) toonFoto(PROFIEL.foto);
+      profielVersie = p.versie;
+    } catch (e) { /* hub not reachable: keep what is shown */ }
+  }
+  laadProfiel();
+  setInterval(laadProfiel, 10 * 60000);  // safety net; a change on the hub comes at once as the command 'profiel'
 
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
   let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched
@@ -967,7 +1275,7 @@
   }
   // Photos come with the hub key, so fetch them as a blob (the WebView keeps them in its cache: they never change)
   async function laadBeeld(f, img) {
-    const r = await fetch(`${DW.HUB.url}/api/tablet/foto/${f.id}.jpg`, { headers: kop() });
+    const r = await DW.hubFetch(`/api/tablet/foto/${f.id}.jpg`);
     if (!r.ok) throw new Error('foto ' + r.status);
     const url = URL.createObjectURL(await r.blob());
     const vorige = img.dataset.url;
@@ -1018,9 +1326,84 @@
       for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
     }, 900);
   }
+  // ── Link a phone: a short code + QR (made here, no outside service), valid 10 minutes ──
+  // The hub gives the code (POST /api/tablet/koppelcode); every 3 s we ask whether a phone used it.
+  let koppel = null, koppelPeil = null, koppelTel = null;
+  function stopKoppel() { clearInterval(koppelPeil); clearInterval(koppelTel); koppelPeil = koppelTel = null; koppel = null; }
+  function koppelMelding(t) { $('koppelGeldig').textContent = t; }
+  function tekenQr(link) {
+    const q = qrcode(0, 'M');  // version picked automatically, error correction M
+    q.addData(link); q.make();
+    const n = q.getModuleCount(), rand = 4;  // the quiet border a scanner needs
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + rand} ${y + rand}h1v1h-1z`;
+    $('koppelQr').innerHTML = `<svg viewBox="0 0 ${n + 2 * rand} ${n + 2 * rand}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#000"/></svg>`;
+  }
+  async function nieuweKoppelcode() {
+    stopKoppel();
+    $('koppelNieuw').hidden = true; $('koppelNieuw').textContent = 'Nieuwe code'; $('koppelQr').classList.add('uit');
+    $('koppelCode').textContent = '····-····'; $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);
+    koppelMelding('Even geduld…');
+    let j;
+    try {
+      const r = await DW.hubFetch('/api/tablet/koppelcode', { method: 'POST', body: '{}' });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.code || !j.link) { koppelMelding(j.fout || 'Dat lukte nu niet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
+    } catch (e) { koppelMelding('Geen verbinding met internet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
+    koppel = { code: j.code, kaal: j.code.replace(/[^A-Z0-9]/gi, ''), verloopt: j.verloopt };
+    $('koppelCode').textContent = j.code;
+    tekenQr(j.link); $('koppelQr').classList.remove('uit');
+    const tel = () => {
+      const over = Math.max(0, Math.round((koppel.verloopt - Date.now()) / 1000));
+      if (!over) { verlopen(); return; }
+      koppelMelding(`Nog ${Math.floor(over / 60)}:${String(over % 60).padStart(2, '0')} geldig`);
+    };
+    const verlopen = () => { stopKoppel(); $('koppelQr').classList.add('uit'); koppelMelding('Deze code is verlopen.'); $('koppelNieuw').hidden = false; };
+    tel(); koppelTel = setInterval(tel, 1000);
+    koppelPeil = setInterval(async () => {
+      if ($('velKoppel').hidden) { stopKoppel(); return; }  // closed: stop asking
+      if (!koppel) return;
+      try {
+        const r = await DW.hubFetch(`/api/tablet/koppelcode/status?code=${encodeURIComponent(koppel.kaal)}`);
+        if (!r.ok) return;
+        const s = await r.json();
+        if (s.gebruikt) {
+          stopKoppel(); $('koppelQr').classList.add('uit');
+          koppelMelding('Wil je nog een telefoon koppelen? Elke telefoon krijgt een eigen code.');
+          $('koppelCode').textContent = s.naam ? `Gekoppeld met ${s.naam}` : 'Gekoppeld';
+          $('koppelCode').style.fontSize = '6vmin'; $('koppelCode').style.letterSpacing = '0';
+          $('koppelNieuw').textContent = 'Nog een telefoon koppelen'; $('koppelNieuw').hidden = false;
+          clearTimeout(velKlok); velKlok = setTimeout(sluit, 60000);  // nobody links another: close after a minute
+        } else if (s.verlopen) verlopen();
+      } catch (e) { /* try again in 3 s */ }
+    }, 3000);
+  }
+  $('knopKoppel').addEventListener('click', () => {
+    $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
+    open($('velKoppel'));
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);  // as long as the code is valid
+    nieuweKoppelcode();
+  });
+  $('koppelNieuw').addEventListener('click', nieuweKoppelcode);
+  if (!DW.HUB) $('knopKoppel').hidden = true;
+
+  // A different family photo behind each widget, every time the profile opens
+  let widgetBeurt = 0;
+  async function widgetFotos() {
+    if (!fotos.length) return;
+    const beelden = [$('fotosNu'), $('knopJarig')].map((k) => k.querySelector('.achter'));
+    for (let n = 0; n < beelden.length; n++) {
+      const f = fotos[(widgetBeurt + n) % fotos.length], img = beelden[n];
+      if (img.dataset.id === String(f.id)) continue;
+      img.classList.remove('zicht');
+      try { await laadBeeld(f, img); img.dataset.id = f.id; img.classList.add('zicht'); } catch (e) { /* keep the colour */ }
+    }
+    widgetBeurt = (widgetBeurt + 2) % Math.max(1, fotos.length);
+  }
   $('fotosNu').addEventListener('click', async () => {
     if (!fotos.length) await laadFotos();
-    if (!fotos.length) { $('fotosNu').textContent = "Nog geen foto's"; setTimeout(() => { $('fotosNu').textContent = 'Nu bekijken'; }, 3000); return; }
+    if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
   $('dia').addEventListener('click', () => {

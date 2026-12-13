@@ -42,6 +42,9 @@
   body[data-dagdeel="nacht"] { --op-accent: #070A14; }
 
   .scherm { height: 100vh; display: grid; grid-template-columns: 40% 1fr; }
+  /* Another colour theme fades in instead of jumping (html.licht turns this off, see below) */
+  body { transition: background-color .4s ease, color .4s ease; }
+  @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 
   /* Linkerkant: wanneer is het */
   .zij {
@@ -57,16 +60,9 @@
   .zij .datum { font-size: 5vmin; font-weight: 500; margin-top: 1.2vmin; }
   .zij > :not(.weer) { position: relative; z-index: 1; }
 
-  /* Batterij linksboven: klein en rustig, zodat jij (en de zorg) het op de tablet kunt zien */
+  /* Statusbalk bovenaan: de knoppen Berichten en Kleuren (het scherm hangt aan de stroom: geen batterij) */
   .zij > .statusbalk { position: absolute; top: 2.2vmin; left: 3vmin; right: 3vmin; z-index: 2; display: flex; align-items: center; }
-  .batterij { display: flex; align-items: center; font-size: 3vmin; font-weight: 700; color: var(--zacht); font-variant-numeric: tabular-nums; }
-  .batterij[hidden] { display: none; }
-  .bat-romp { position: relative; width: 5.6vmin; height: 2.8vmin; border: .35vmin solid currentColor; border-radius: .7vmin; padding: .3vmin; margin-right: 1.2vmin; }
-  .bat-romp::after { content: ''; position: absolute; right: -1vmin; top: 50%; width: .6vmin; height: 1.2vmin; transform: translateY(-50%); background: currentColor; border-radius: 0 .3vmin .3vmin 0; }
-  .bat-vul { height: 100%; border-radius: .3vmin; background: currentColor; transition: width 1s; }
-  .batterij.laag .bat-vul { background: #B4472A; }
-  .bat-laad { margin-right: .6vmin; }
-  /* Knop naast de batterij: alle berichten nog eens rustig teruglezen */
+  /* Knop rechtsboven: alle berichten nog eens rustig teruglezen */
   .berichtknop { margin-left: auto; display: flex; align-items: center; font: 700 3.2vmin var(--font); color: var(--op-accent, #fff); background: var(--accent);
     border: 0; border-radius: 99px; padding: 1.2vmin 3vmin; cursor: pointer; position: relative; }
   .berichtknop[hidden] { display: none; }
@@ -265,7 +261,6 @@
     <aside class="zij">
       <div class="weer" id="weer" aria-hidden="true"></div>
       <div class="statusbalk">
-        <div class="batterij" id="batterij" hidden><span class="bat-romp"><span class="bat-vul" id="bat-vul"></span></span><span class="bat-laad" id="bat-laad" hidden>⚡</span><span id="bat-pct"></span></div>
         <button class="berichtknop" id="berichtknop">Berichten</button>
         <button class="berichtknop kleurknop" id="kleurknop">Kleuren</button>
       </div>
@@ -499,31 +494,11 @@
 
   const teken = () => render(DW.nu());
 
-  // ── Batterij linksboven ──
-  // In de kiosk-app via de app zelf; in een gewone browser via navigator.getBattery (als die bestaat)
-  let batterijInfo = null;
-  if (!window.Kiosk && navigator.getBattery) {
-    navigator.getBattery().then((b) => {
-      const zet = () => { batterijInfo = { niveau: Math.round(b.level * 100), laadt: b.charging }; tekenBatterij(); };
-      zet(); b.addEventListener('levelchange', zet); b.addEventListener('chargingchange', zet);
-    }).catch(() => {});
-  }
-  function tekenBatterij() {
-    if (window.Kiosk && window.Kiosk.batterij) { try { batterijInfo = JSON.parse(window.Kiosk.batterij()); } catch (e) { /* onbekend */ } }
-    const el = document.getElementById('batterij');
-    if (!batterijInfo || typeof batterijInfo.niveau !== 'number') { el.hidden = true; return; }
-    el.hidden = false;
-    document.getElementById('bat-vul').style.width = Math.max(4, batterijInfo.niveau) + '%';
-    document.getElementById('bat-pct').textContent = batterijInfo.niveau + '%';
-    document.getElementById('bat-laad').hidden = !batterijInfo.laadt;
-    el.classList.toggle('laag', batterijInfo.niveau <= 15 && !batterijInfo.laadt);
-  }
-
   // ── Weergave Vandaag / Week / één dag, en omlaag slepen ─────────────
   // Na 2 minuten zonder aanraking gaat alles vanzelf terug naar "Vandaag", met het moment van nu in beeld.
   // Zo raakt oma nooit iets kwijt, ook niet als ze vergeet terug te gaan.
   const TERUG_NA_MS = 2 * 60000;
-  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt nog 3 keer, om de 5 minuten (niet 's nachts)
+  const BERICHT_GELUID_MS = 5 * 60000;  // een open bericht klinkt nog 3 keer, om de 5 minuten (een bericht van 's nachts blijft stil)
   let weergave = 'vandaag';   // 'vandaag' | 'week' | 'dag'
   let gekozenDag = 0;         // bij 'dag': aantal dagen vanaf vandaag
   let laatsteAanraking = 0;
@@ -620,61 +595,17 @@
     }
   });
 
-  // ── Geluid: een paar rustige geluiden om uit te kiezen (via de beheerpagina), nooit een alarm ──
-  // Gemaakt met Web Audio, dus er hoeft geen geluidsbestand mee. Niet 's nachts, en nooit twee keer vlak na elkaar.
-  let geluidCtx = null, laatsteGeluid = 0;
-  // Eén toon: golfvorm, frequentie, starttijd, hardheid, hoe lang hij naklinkt
-  function toon(type, f, t, hard, lengte) {
-    const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
-    o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(hard, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + lengte);
-    o.connect(g); g.connect(geluidCtx.destination);
-    o.start(t); o.stop(t + lengte + 0.1);
-  }
-  const GELUIDEN = {
-    // Drie zachte oplopende tonen (het eerste geluid)
-    belletje: (t, bericht) => (bericht ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99]).forEach((f, n) => toon('sine', f, t + n * 0.3, 0.4, 1.6)),
-    // Deurbel: ding… dong, lager en voller
-    dingdong: (t) => { [[659.25, 0], [523.25, 0.55]].forEach(([f, d]) => { toon('sine', f, t + d, 0.8, 2.2); toon('sine', f * 2, t + d, 0.25, 1.2); }); },
-    // Klok: één lage, warme slag met boventonen (als een kerkklokje)
-    klok: (t) => { [[392, 0.9, 3.2], [392 * 2.76, 0.3, 1.8], [392 * 5.4, 0.12, 1.0], [196, 0.4, 3.5]].forEach(([f, h, l]) => toon('sine', f, t, h, l)); },
-    // Marimba: vier korte, heldere tikjes omhoog
-    marimba: (t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, n) => { toon('triangle', f, t + n * 0.18, 0.9, 0.6); toon('sine', f * 4, t + n * 0.18, 0.15, 0.15); }),
-    // Hard: hetzelfde belletje, maar zo luid als kan en iets lager (goed te horen voor ouderen)
-    hard: (t) => [392, 493.88, 587.33].forEach((f, n) => { toon('triangle', f, t + n * 0.35, 0.95, 2.0); toon('sine', f, t + n * 0.35, 0.6, 2.0); }),
-  };
-  const gekozenGeluid = () => { try { return localStorage.getItem('dagwijzer-geluid') || 'belletje'; } catch (e) { return 'belletje'; } };
-  function geluid(soort, naam) {
-    // naam = een test vanaf de beheerpagina: altijd laten horen
-    if (!naam && (document.body.dataset.dagdeel === 'nacht' || Date.now() - laatsteGeluid < 8000)) return;
-    laatsteGeluid = Date.now();
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!geluidCtx) geluidCtx = new AC();
-      if (geluidCtx.state === 'suspended') geluidCtx.resume();
-      const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
-      speel(geluidCtx.currentTime + 0.05, soort === 'bericht');
-    } catch (e) { /* geen geluid mogelijk */ }
-  }
-  // Vanaf de beheerpagina: een geluid laten horen of kiezen
-  window.addEventListener('dw-geluid', (e) => {
-    const w = e.detail || {};
-    if (w.kies && GELUIDEN[w.naam]) { try { localStorage.setItem('dagwijzer-geluid', w.naam); } catch (x) { /* geen opslag */ } }
-    geluid('test', GELUIDEN[w.naam] ? w.naam : gekozenGeluid());
-  });
-  // Sommige browsers willen eerst een tik voordat er geluid mag; de kiosk-app staat het altijd toe
-  document.addEventListener('pointerdown', () => { if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume(); }, { passive: true });
+  // ── Geluid: de rustige geluiden staan in shared/dagwijzer.js (DW.geluid), gedeeld met de fotolijst ──
+  // Niet 's nachts, nooit twee keer vlak na elkaar; een test vanaf de beheerpagina komt daar ook binnen.
+  function geluid(soort, naam) { return DW.geluid(soort, naam); }
 
   // ── Nieuw bericht: volledig scherm tot het gelezen is ────────────────
-  // Het bericht blijft staan tot oma op een knop tikt (en is 's nachts even uit beeld). Terugkijken kan via "Berichten".
+  // Het bericht blijft staan tot oma op een knop tikt, ook 's nachts (dan zonder geluid). Terugkijken kan via "Berichten".
   let berichtOpen = null, berichtTimer = null;
   try { localStorage.removeItem('dagwijzer-bericht-weggezet'); } catch (e) { /* oud: berichten gingen vroeger vanzelf weg */ }
   function toonBericht(s) {
     const b = DW.BERICHT;
-    const moetZien = b && b.id && !s.nacht && !moment && DW.berichtGelezen() !== b.id;
+    const moetZien = b && b.id && !moment && DW.berichtGelezen() !== b.id;
     if (!moetZien) { if (berichtOpen && (!b || b.id !== berichtOpen)) sluitBericht(); return; }
     if (berichtOpen === b.id) return;
     berichtOpen = b.id;
@@ -704,8 +635,9 @@
       G.fromTo(m('bscherm'), { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', overwrite: true });
     } else m('bscherm').classList.add('zicht');
     // Blijft staan tot oma tikt. Het belletje klinkt nog 3 keer (na 5, 10 en 15 minuten), daarna stil;
-    // het bericht blijft gewoon in beeld. geluid() zwijgt 's nachts.
+    // het bericht blijft gewoon in beeld. 's Nachts klinkt niets, ook niet als het om 7:00 nog open staat.
     clearInterval(berichtTimer);
+    if (s.nacht) return;
     let herhaald = 0;
     berichtTimer = setInterval(() => {
       if (!berichtOpen || herhaald >= 3) { clearInterval(berichtTimer); return; }
@@ -721,7 +653,7 @@
     else { el.classList.remove('zicht'); el.hidden = true; }
   }
 
-  // ── Berichten terugkijken (knop naast de batterij) ───────────────────
+  // ── Berichten terugkijken (knop rechtsboven) ───────────────────
   const tweeCijfers = (n) => (n < 10 ? '0' : '') + n;
   function wanneer(t) {
     const d = new Date(t), nu = DW.nu();
@@ -826,6 +758,7 @@
   m('k-sluit').onclick = sluitKleuren;
 
   let eersteRender = true;
+  let vorigBeeld = null;  // view and day of the last drawing (see teken)
   let opstarten = true;  // zolang het opstartscherm er nog staat
   let vorigeTijd = '';
   let vorigNu = '';
@@ -833,7 +766,6 @@
   function render(d) {
     const dd = DW.dagdeel(d);
     tekenWeer(DW.WEER, dd.key === 'nacht');
-    tekenBatterij();
     document.body.dataset.dagdeel = dd.key;
     if (TOON_WIJZERKLOK) DW.analogeKlok(document.getElementById('klok'), d);
     document.getElementById('dag').textContent = DW.cap(DW.dagNaam(d));
@@ -854,9 +786,14 @@
     const tab = weergave === 'dag' ? 'week' : weergave;
     document.querySelectorAll('.tabs button').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.w === tab)));
     const scrollVoor = lijst.scrollTop;
+    // Same view and day, new content (from the hub): only what changed moves (DW.verversLijst). Another view: just redraw.
+    const beeld = [weergave, gekozenDag, DW.datum(d)].join('|');
+    const zelfdeBeeld = beeld === vorigBeeld;
+    vorigBeeld = beeld;
+    const zet = (doel, html) => { if (zelfdeBeeld) DW.verversLijst(doel, html); else doel.innerHTML = html; };
 
     if (weergave === 'dag') {
-      lijst.innerHTML = dagHtml(d, gekozenDag);
+      zet(lijst, dagHtml(d, gekozenDag));
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
       return;
@@ -865,7 +802,7 @@
     if (weergave === 'week') {
       kop('Deze week');
       vastEl.innerHTML = ''; vastEl.dataset.html = '';
-      lijst.innerHTML = weekHtml(d);
+      zet(lijst, weekHtml(d));
       lijst.scrollTop = naarNu ? 0 : scrollVoor;
       naarNu = false;
       return;
@@ -876,24 +813,24 @@
     kop('Vandaag');
     // Wat de hele dag duurt (bv. "Sanne komt logeren") blijft altijd zichtbaar onder "Vandaag"
     const vastHtml = heleDagHtml(s.items.filter((i) => i.heleDag));
-    if (vastEl.dataset.html !== vastHtml) { vastEl.innerHTML = vastHtml; vastEl.dataset.html = vastHtml; }
+    if (vastEl.dataset.html !== vastHtml) { zet(vastEl, vastHtml); vastEl.dataset.html = vastHtml; }
     let lijnGezet = false;
     s.items.filter((i) => !i.heleDag).forEach((i) => {
       if (!s.huidig && !lijnGezet && i.fase === 'straks') {
-        html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+        html += `<div class="nu-lijn" data-k="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
         lijnGezet = true;
       }
-      html += `<div class="rij ${i.fase}">
+      html += `<div class="rij ${i.fase}" data-k="${i.tijd}|${String(i.titel).replace(/"/g, '&quot;')}">
         <span class="tijd">${i.heleDag ? 'Hele dag' : i.tijd}</span>
         <span class="icoon">${i.icoon}</span>
         <span class="titel">${i.titel}<span class="hint">${i.hint}</span></span>
         ${eindLabel(d, i)}
       </div>`;
     });
-    if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
+    if (!s.huidig && !lijnGezet) html += `<div class="nu-lijn" data-k="nu-lijn">nu, ${DW.digitaal(d)}</div>`;
     // Lege ruimte onderaan, zodat ook het laatste moment van de dag in het midden kan staan
     html += '<div class="ruimte" aria-hidden="true"></div>';
-    lijst.innerHTML = html;
+    zet(lijst, html);
     // Scrollpositie bewaren bij het verversen, behalve als we naar nu moeten
     if (naarNu || stil) scrollNaarNu(naarNu && scrollVoor === 0 ? 'auto' : 'smooth');
     else lijst.scrollTop = scrollVoor;
@@ -909,7 +846,7 @@
       // Geen inschuif-animatie bij het starten: het opstartscherm vervaagt en alles staat er al
       if (!eersteRender && !opstarten) {
         if (tijd !== vorigeTijd) G.fromTo('#digi', { opacity: 0.35, y: -8 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
-        if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.96 }, { scale: 1, duration: 0.9, ease: 'back.out(1.4)' });
+        if (nu && nu !== vorigNu) G.fromTo('.rij.nu', { scale: 0.97 }, { scale: 1, duration: 0.4, ease: 'power2.out' });
       }
     }
     if (!eersteRender && nu && nu !== vorigNu && !s.nacht) geluid('moment');

@@ -52,6 +52,7 @@ final class Afstand {
     static void start(Context c, String hub, String token) {
         if (hub.isEmpty() || token.isEmpty() || !Opstartanimatie.heeftRoot()) return;
         Afstand a = new Afstand(c.getApplicationContext(), hub, token);
+        actief = a;
         Thread t = new Thread(a::draai, "afstand");
         t.setDaemon(true);
         t.start();
@@ -192,6 +193,28 @@ final class Afstand {
         } finally {
             c.disconnect();
         }
+    }
+
+    // ── Errors of the page itself (the WebView), so they show on the admin page ──
+    private static volatile Afstand actief;
+    private static String laatsteFout = "";
+    private static long laatsteFoutTijd = 0;
+
+    /** Sends an error from the page to the hub. The same text at most once a minute, any text at most every 5 s. */
+    static void paginaFout(String tekst) {
+        Afstand a = actief;
+        if (a == null || tekst == null) return;
+        final String t = tekst.length() > 190 ? tekst.substring(0, 190) : tekst;
+        synchronized (Afstand.class) {
+            long nu = System.currentTimeMillis();
+            if (nu - laatsteFoutTijd < 5000 || (t.equals(laatsteFout) && nu - laatsteFoutTijd < 60000)) return;
+            laatsteFout = t; laatsteFoutTijd = nu;
+        }
+        Thread th = new Thread(() -> {
+            try { a.http("POST", "/api/tablet/live/fout", t.getBytes(StandardCharsets.UTF_8), 10000); } catch (Exception ignored) { }
+        }, "paginafout");
+        th.setDaemon(true);
+        th.start();
     }
 
     /** Tells the hub what went wrong, so it shows on the admin page (best effort). */

@@ -318,13 +318,11 @@ const DW = (() => {
 
   const digitaal = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   // Na middernacht is het nog "dinsdagnacht": de dag wisselt pas als het ochtend wordt
-  const logisch = (d) => {
-    const x = new Date(d);
-    if (x.getHours() < DAGDELEN.ochtend) x.setDate(x.getDate() - 1);
-    return x;
-  };
-  const dagNaam = (d) => DAGEN[logisch(d).getDay()];
-  const datum = (d) => { const x = logisch(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
+  // The day runs from midnight to midnight, like the calendar: after 0:00 Vandaag shows the new day's moments
+  // (the part of the day still says "nacht" until the morning). The name is kept so older callers keep working.
+  const logisch = (d) => new Date(d);
+  const dagNaam = (d) => DAGEN[new Date(d).getDay()];
+  const datum = (d) => { const x = new Date(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
   const volledigeDatum = (d) => `${dagNaam(d)} ${datum(d)}`;
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -339,10 +337,9 @@ const DW = (() => {
   function status(d) {
     const t = minVan(d);
     const nacht = dagdeel(d).key === 'nacht';
-    const naMiddernacht = t < DAGDELEN.ochtend * 60;
     const items = vandaag(logisch(d)).map((i) => ({
       ...i,
-      fase: i.heleDag ? 'heledag' : naMiddernacht || t >= i.eind ? 'klaar' : t >= i.start ? 'nu' : 'straks',
+      fase: i.heleDag ? 'heledag' : t >= i.eind ? 'klaar' : t >= i.start ? 'nu' : 'straks',  // after midnight it is a new day: all still to come
     }));
     return {
       items,
@@ -416,9 +413,34 @@ const DW = (() => {
     });
   }
 
-  const hubFetch = (pad, opties) => fetch(HUB.url + pad, Object.assign({}, opties, {
-    headers: { Authorization: 'Bearer ' + HUB.token, 'Content-Type': 'application/json' },
-  }));
+  // Every request to the hub has a time limit. A request that hangs (the connection stays open but nothing comes,
+  // e.g. while the hub moves to another server) would otherwise stay forever; after six of them the WebView queues
+  // everything else for that host. Without AbortController (old WebView) there is no limit.
+  // opties.ctrl: pass your own AbortController to be able to stop the request yourself.
+  let laatsteHubSucces = Date.now();
+  function hubFetch(pad, opties, ms) {
+    opties = opties || {};
+    const ctrl = opties.ctrl || (window.AbortController ? new AbortController() : null);
+    const headers = { Authorization: 'Bearer ' + HUB.token };
+    if (opties.body) headers['Content-Type'] = 'application/json';
+    // The timer stays on while the body is read too; aborting a finished request does nothing
+    if (ctrl) setTimeout(() => ctrl.abort(), ms || 20000);
+    const o = { method: opties.method || 'GET', headers, body: opties.body, signal: ctrl ? ctrl.signal : undefined };
+    if (opties.cache) o.cache = opties.cache;  // photos may come from the WebView cache: they never change
+    return fetch(/^https?:/.test(pad) ? pad : HUB.url + pad, o).then((r) => { laatsteHubSucces = Date.now(); return r; });
+  }
+
+  // Safety net: no hub request has worked for 5 minutes, while there is a hub. The network stack of the WebView may be
+  // stuck, so reload the page. At most once per 30 minutes, not at night and not while a message is open on screen.
+  const HERLAAD = 'dagwijzer-herladen';
+  function vangnet() {
+    if (!HUB || Date.now() - laatsteHubSucces < 5 * 60000) return;
+    if (dagdeel(nu()).key === 'nacht' || document.querySelector('[role="dialog"]:not([hidden])')) return;
+    const vorige = Number(localStorage.getItem(HERLAAD)) || 0;
+    if (Date.now() - vorige < 30 * 60000) return;
+    localStorage.setItem(HERLAAD, String(Date.now()));
+    location.reload();
+  }
 
   async function laadAgenda() {
     if (!HUB) return;
@@ -447,16 +469,17 @@ const DW = (() => {
     } catch (e) { return undefined; }
   }
 
+  let tekenOpnieuw = null;  // the page's draw function, set in start()
   function voerUit(o) {
-    const herlaad = () => setTimeout(() => location.reload(), 300);
+    const herlaad = () => setTimeout(() => location.reload(), 1500);  // long enough to see the notice first
     if (o.type === 'herladen') herlaad();
-    else if (o.type === 'ritme') laadAgenda();  // routine changed on the admin page: fetch it now
+    else if (o.type === 'ritme') laadAgenda().then(() => { if (tekenOpnieuw) tekenOpnieuw(); });  // routine changed: fetch it and draw it now
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
     else if (o.type === 'bericht-weg') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify({ weg: true }));
     else if (o.type === 'helderheid' && KIOSK && KIOSK.helderheid) KIOSK.helderheid(Number(o.waarde));
     else if (o.type === 'volume' && KIOSK && KIOSK.volume) KIOSK.volume(Number(o.waarde));
     else if (o.type === 'instellingen' && KIOSK && KIOSK.instellingen) KIOSK.instellingen(String(o.waarde || 'toegankelijkheid'));
-    else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0) {
+    else if (o.type === 'thema' && THEMAS.indexOf(o.waarde) >= 0 && !window.DW_GEEN_THEMA) {  // pages with their own colours handle it themselves (dw-opdracht)
       zetThema(o.waarde);
     }
     else if (o.type === 'geluid') window.dispatchEvent(new CustomEvent('dw-geluid', { detail: o.waarde || {} }));
@@ -473,6 +496,8 @@ const DW = (() => {
     else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);
     else if (o.type === 'kiosk-opheffen' && KIOSK && KIOSK.kioskOpheffen) KIOSK.kioskOpheffen();
     else if (o.type === 'update' && KIOSK && KIOSK.zoekUpdate) KIOSK.zoekUpdate();
+    else if (o.type === 'fotos') window.dispatchEvent(new CustomEvent('dw-fotos'));
+    else if (o.type === 'profiel') window.dispatchEvent(new CustomEvent('dw-profiel'));
   }
 
   // Geschiedenis: elk bericht dat ooit op de tablet kwam, nieuwste eerst (de laatste 30)
@@ -509,35 +534,234 @@ const DW = (() => {
     hartslag();
   }
 
-  // Elke 10 seconden: "ik leef nog" + batterij, en meteen de opdrachten van de beheerpagina ophalen
+  // Elke 10 seconden: "ik leef nog", en meteen de opdrachten van de beheerpagina ophalen.
+  // Never two at once: a heartbeat that still runs is left alone, and stopped once it takes longer than 20 seconds.
+  let hartslagBezig = null;
   async function hartslag(naRun) {
     if (!HUB) return;
-    let batterij = null, laadt = null, batterijDetails = null;
-    try {
-      if (KIOSK && KIOSK.batterij) { const b = JSON.parse(KIOSK.batterij()); batterij = b.niveau; laadt = b.laadt; batterijDetails = b; }
-      else if (navigator.getBattery) { const b = await navigator.getBattery(); batterij = Math.round(b.level * 100); laadt = b.charging; }
-    } catch (e) { /* onbekend */ }
+    if (hartslagBezig) {
+      if (Date.now() - hartslagBezig.begin < 20000) return;
+      if (hartslagBezig.ctrl) hartslagBezig.ctrl.abort();
+    }
+    const deze = { begin: Date.now(), ctrl: window.AbortController ? new AbortController() : null };
+    hartslagBezig = deze;
+    let nogEens = false;
     const s = status(nu());
     try {
       const r = await hubFetch('/api/tablet/hartslag', {
+        ctrl: deze.ctrl,
         method: 'POST',
         body: JSON.stringify({
-          versie: HUB.versie, batterij, laadt, batterijDetails, thema: document.documentElement.dataset.thema,
+          versie: HUB.versie, thema: document.documentElement.dataset.thema,
           nu: s.huidig ? s.huidig.titel.replace(/&[a-z#0-9]+;/gi, '') : s.nacht ? 'nacht' : 'vrije tijd',
           pagina: location.pathname.split('/').pop(), agenda: AGENDA.length,
           sheet: BRON.ritme ? laatsteSucces : null,
           berichtGelezen: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-gelezen')); } catch (e) { return null; } })(),
           antwoord: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-antwoord')); } catch (e) { return null; } })(),
+          berichtOntvangen: (hubBericht() || {}).id || null,  // receipt: this screen has the family's message
           vnc: KIOSK && KIOSK.vncStatus ? KIOSK.vncStatus() : null,
         }),
       });
       if (r.ok) {
         const j = await r.json();
-        (j.opdrachten || []).forEach(voerUit);
+        (j.opdrachten || []).forEach((o) => { voerUit(o); window.dispatchEvent(new CustomEvent('dw-opdracht', { detail: o })); });
         if ((j.opdrachten || []).length && naRun) naRun();
-      }
-    } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
+        // A new message: tell the hub at once that it arrived (berichtOntvangen), not 10 seconds later
+        nogEens = (j.opdrachten || []).some((o) => o.type === 'bericht');
+      } else console.error(`Hartslag: HTTP ${r.status}`);  // the kiosk app passes console errors on to the hub
+    } catch (e) { console.error(`Hartslag mislukt: ${e && e.message ? e.message : e}`); }
+    if (hartslagBezig === deze) hartslagBezig = null;
+    if (nogEens) hartslag();
   }
+
+  // ── Changes from the hub straight away: the live stream (WebSocket /stroom), or the long poll at /api/tablet/wacht ──
+  // They only wake this screen. What changed still comes the one way it always did: as commands with the
+  // heartbeat (message, photos, routine, profile, ...), and the agenda from /api/tablet/agenda.
+  // The intervals in start() stay as a safety net. After an error the pause grows, so a wifi drop never gives a flood of requests.
+  const slaap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function verwerkWijziging(delen, run) {
+    const heeft = (d) => delen.indexOf(d) >= 0;
+    const taken = [];
+    if (heeft('agenda')) taken.push(laadAgenda());
+    if (heeft('opdrachten')) taken.push(hartslag(run));
+    await Promise.all(taken);
+    run();
+  }
+  // Which version of each part this page has seen, shared by the stream and the long poll.
+  // The first answer counts as new for everything: that catches what changed while this page was loading.
+  let bekend = null;
+  function nieuweDelen(delen) {
+    const nieuw = Object.keys(delen || {}).filter((d) => !bekend || (delen[d] || 0) > (bekend[d] || 0));
+    bekend = Object.assign({}, bekend, delen);
+    return nieuw;
+  }
+  // ── Live stream (WebSocket /stroom): changes within a second ──
+  // While it is open the long poll below rests. When it cannot connect (an older hub, a proxy without WebSockets)
+  // the long poll and the intervals carry on. Reconnects after 2 s, growing to 5 minutes; a connection that has
+  // not heard the hub's ping (every 25 s) for 70 s counts as dead.
+  let stroomOpen = false;
+  function stroomLus(run) {
+    if (!window.WebSocket) return;
+    let pauze = 2000;
+    const verbind = () => {
+      let ws = null, stil = null, klaar = false;
+      const weg = (lang) => {
+        if (klaar) return;
+        klaar = true; stroomOpen = false; clearTimeout(stil);
+        try { ws.close(); } catch (e) { /* already gone */ }
+        setTimeout(verbind, lang ? 5 * 60000 : pauze);
+        pauze = Math.min(pauze * 2, 5 * 60000);
+      };
+      const wacht = () => { clearTimeout(stil); stil = setTimeout(() => weg(false), 70000); };
+      try { ws = new WebSocket(HUB.url.replace(/^http/, 'ws') + '/stroom'); } catch (e) { weg(false); return; }
+      ws.onopen = () => { ws.send(JSON.stringify({ type: 'hallo', sleutel: HUB.token })); wacht(); };
+      ws.onmessage = (e) => {
+        wacht();
+        let j = null;
+        try { j = JSON.parse(e.data); } catch (x) { return; }
+        if (!j || j.type !== 'wijziging') return;
+        stroomOpen = true; pauze = 2000;
+        const nieuw = nieuweDelen(j.delen);
+        if (nieuw.length) verwerkWijziging(nieuw, run);
+      };
+      ws.onclose = (e) => weg(e.code === 4001);  // 4001: unknown key, try again much later
+    };
+    verbind();
+  }
+  async function wachtLus(run) {
+    let sinds = 0, pauze = 2000;
+    await slaap(3000);  // give the stream a moment first
+    for (;;) {
+      if (stroomOpen) { await slaap(5000); continue; }
+      const begin = Date.now();
+      try {
+        // Give up on a request that hangs (wifi gone without the connection closing); the hub answers within 25 s
+        const r = await hubFetch(`/api/tablet/wacht?sinds=${sinds}`, { cache: 'no-store' }, 35000);
+        // An older hub without this route (404), or a wrong key: try again much later, the intervals keep working
+        if (r.status === 404 || r.status === 401) { await slaap(5 * 60000); continue; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        const nieuw = nieuweDelen(j.delen);
+        sinds = Number(j.versie) || 0; pauze = 2000;
+        if (nieuw.length) await verwerkWijziging(nieuw, run);
+        else if (Date.now() - begin < 1000) await slaap(5000);  // an immediate answer without news (hub busy): wait a bit
+      } catch (e) {
+        await slaap(pauze);
+        pauze = Math.min(pauze * 2, 60000);
+      }
+    }
+  }
+
+  // ── Calm changes: what comes in or goes away fades, the rest slides into place (FLIP) ──
+  // Short and soft (300 ms, ease-out), never bouncy: it is for someone with dementia. With prefers-reduced-motion,
+  // the light mode for slow hardware ("licht" in the app config) or without the Web Animations API: no motion at all.
+  const RUSTIG = (() => {
+    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (e) { /* old browser */ }
+    try { return !!(window.Kiosk && JSON.parse(window.Kiosk.config()).licht); } catch (e) { return false; }
+  })();
+  if (RUSTIG) document.documentElement.classList.add('dw-rustig');
+  const kanBewegen = () => !RUSTIG && !!(document.body && document.body.animate);
+  const ZACHT = 'cubic-bezier(.2,.8,.2,1)';
+  function beweeg(el, frames, ms, wacht, fill) {
+    if (!kanBewegen() || !el.animate) return null;
+    try { return el.animate(frames, { duration: ms || 300, delay: wacht || 0, easing: ZACHT, fill: fill || 'backwards' }); } catch (e) { return null; }
+  }
+  // An element's key: data-k when the page sets it, otherwise its class and text
+  const sleutelVan = (n) => (n.getAttribute && n.getAttribute('data-k')) || (n.className + '|' + n.textContent).slice(0, 300);
+  function sleutels(lijst) {
+    const tel = {};
+    return lijst.map((n) => { const k = sleutelVan(n); tel[k] = (tel[k] || 0) + 1; return k + '#' + tel[k]; });
+  }
+  // Replace the children of doel with nieuw (nodes, or an HTML string). Unchanged children stay as they are,
+  // new ones fade in, removed ones fade out where they were, and the rest slides to its new place.
+  // Returns true when it animated. Nothing moves when nothing changed.
+  function verversLijst(doel, nieuw) {
+    if (typeof nieuw === 'string') {
+      const t = document.createElement('div'); t.innerHTML = nieuw;
+      nieuw = Array.prototype.filter.call(t.childNodes, (n) => n.nodeType === 1);
+    }
+    const oud = Array.prototype.filter.call(doel.children, (n) => !n.dwWeg);
+    const zet = (lijst) => {
+      Array.prototype.slice.call(doel.childNodes).forEach((n) => { if (!n.dwWeg) doel.removeChild(n); });
+      lijst.forEach((n) => doel.appendChild(n));
+    };
+    if (!kanBewegen() || !oud.length || !doel.getClientRects().length) { zet(nieuw); return false; }
+    const oudK = sleutels(oud), nieuwK = sleutels(nieuw);
+    const perSleutel = {}; oudK.forEach((k, i) => { perSleutel[k] = oud[i]; });
+    const resultaat = nieuw.map((n, i) => { const o = perSleutel[nieuwK[i]]; return o && o.isEqualNode(n) ? o : n; });
+    if (resultaat.length === oud.length && resultaat.every((n, i) => n === oud[i])) return false;  // nothing changed
+    const voor = new Map(oud.map((n) => [n, n.getBoundingClientRect()]));
+    const kader = doel.getBoundingClientRect();
+    if (getComputedStyle(doel).position === 'static') doel.style.position = 'relative';
+    zet(resultaat);
+    // Gone: fade out where it stood, out of the flow, so the rest can slide up meanwhile
+    oud.forEach((o, i) => {
+      if (nieuwK.indexOf(oudK[i]) >= 0) return;
+      const r = voor.get(o);
+      o.dwWeg = true;
+      Object.assign(o.style, { position: 'absolute', margin: '0', pointerEvents: 'none', boxSizing: 'border-box',
+        top: (r.top - kader.top + doel.scrollTop) + 'px', left: (r.left - kader.left + doel.scrollLeft) + 'px',
+        width: r.width + 'px', height: r.height + 'px' });
+      doel.appendChild(o);
+      const a = beweeg(o, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], 260);
+      const weg = () => { if (o.parentNode) o.parentNode.removeChild(o); };
+      if (a) a.onfinish = weg; else weg();
+      if (a) o.style.opacity = '0';
+    });
+    // Stayed or changed: slide from the old place; new: fade in and slide up a little
+    resultaat.forEach((n, i) => {
+      const o = perSleutel[nieuwK[i]];
+      if (!o) { beweeg(n, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 320, 80); return; }
+      const dy = voor.get(o).top - n.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) beweeg(n, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], 320);
+    });
+    return true;
+  }
+  // Show or hide a popup or card calmly: fade with a small shift and scale. The hidden state changes at once
+  // (code may check .hidden straight away); when hiding, a copy fades out on top. opties.hoogte: for an element
+  // in the flow, so what is below closes up smoothly instead of jumping.
+  function inUit(el, ja, opties) {
+    opties = opties || {};
+    const van = { opacity: 0, transform: `translateY(${opties.y == null ? 8 : opties.y}px) scale(${opties.schaal || 0.98})` };
+    if (ja) {
+      if (el.dwSluit) { const a = el.dwSluit; el.dwSluit = null; a.cancel(); return; }  // was closing: stay
+      // Shown again while its fading copy is still there (e.g. Lezen right after Gelezen): drop the copy at once
+      if (el.dwKopie) { if (el.dwKopie.parentNode) el.dwKopie.parentNode.removeChild(el.dwKopie); el.dwKopie = null; }
+      if (!el.hidden) return;
+      el.hidden = false;
+      if (opties.hoogte && kanBewegen()) {
+        const h = el.offsetHeight, cs = getComputedStyle(el);
+        beweeg(el, [Object.assign({ height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, van),
+          { height: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden', opacity: 1, transform: 'none' }], 300);
+      } else beweeg(el, [van, { opacity: 1, transform: 'none' }], 280);
+      return;
+    }
+    if (el.hidden) return;
+    if (!kanBewegen() || !el.getClientRects().length) { el.hidden = true; return; }
+    if (opties.hoogte) {
+      // In the flow: animate the element itself, then hide it (nothing checks its hidden state meanwhile)
+      const h = el.offsetHeight, cs = getComputedStyle(el);
+      const a = beweeg(el, [{ height: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden', opacity: 1, transform: 'none' },
+        Object.assign({ height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, van)], 280, 0, 'forwards');
+      el.dwSluit = a;
+      if (a) a.onfinish = () => { if (el.dwSluit === a) { el.dwSluit = null; el.hidden = true; a.cancel(); } }; else el.hidden = true;
+      return;
+    }
+    const kopie = el.cloneNode(true);
+    kopie.removeAttribute('id');
+    Array.prototype.forEach.call(kopie.querySelectorAll('[id]'), (n) => n.removeAttribute('id'));
+    kopie.dwWeg = true;
+    kopie.setAttribute('aria-hidden', 'true');
+    kopie.style.pointerEvents = 'none';
+    el.parentNode.insertBefore(kopie, el.nextSibling);
+    el.dwKopie = kopie;
+    el.hidden = true;
+    const a = beweeg(kopie, [{ opacity: 1, transform: 'none' }, van], 260);
+    const weg = () => { if (kopie.parentNode) kopie.parentNode.removeChild(kopie); if (el.dwKopie === kopie) el.dwKopie = null; };
+    if (a) { kopie.style.opacity = '0'; a.onfinish = weg; } else weg();
+  }
+  // Something on screen got new content (a name, a picture): a short soft fade
+  const zachtNieuw = (el) => beweeg(el, [{ opacity: 0.25 }, { opacity: 1 }], 320);
 
   // ── Klok tekenen (SVG, geen secondewijzer: rustiger) ───────────────
   function analogeKlok(el, d) {
@@ -570,6 +794,7 @@ const DW = (() => {
   // zo kan het opstartscherm blijven staan tot alles op zijn plek staat.
   function start(render) {
     const run = () => { render(nu()); stip(); };
+    tekenOpnieuw = run;
     const eerste = [];
     if (BRON.ritme || BRON.bericht) {
       laadCache();
@@ -582,8 +807,11 @@ const DW = (() => {
       eerste.push(laadAgenda().then(run));
       setInterval(() => laadAgenda().then(run), 5 * 60000);
       hartslag(run);
-      // Elke 10 seconden: een nieuw bericht staat zo vrijwel direct op het scherm
+      // Every 10 seconds "still alive"; messages, photos, routine and commands come at once through wachtLus
       setInterval(() => hartslag(run), 10000);
+      stroomLus(run);
+      wachtLus(run);
+      setInterval(vangnet, 30000);
     }
     run();
     setInterval(run, 10000);
@@ -612,7 +840,64 @@ const DW = (() => {
   const afvinkStatus = (d, i) => localStorage.getItem(afvinkSleutel(d, i)); // 'gedaan' | 'later' | null
   const zetAfvink = (d, i, waarde) => localStorage.setItem(afvinkSleutel(d, i), waarde);
 
-  return { nu, berichten, berichtGelezen, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  // ── Sound: a few calm sounds to choose from (on the admin page), never an alarm ──
+  // Made with Web Audio, so no sound file is needed. Never at night, and never twice close together.
+  // Shared by the tablet (dagritme.html) and the photo frame (wit.html).
+  let geluidCtx = null, laatsteGeluid = 0;
+  // One tone: wave form, frequency, start time, loudness, how long it rings
+  function toon(type, f, t, hard, lengte) {
+    const o = geluidCtx.createOscillator(), g = geluidCtx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(hard, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + lengte);
+    o.connect(g); g.connect(geluidCtx.destination);
+    o.start(t); o.stop(t + lengte + 0.1);
+  }
+  const GELUIDEN = {
+    // Three soft rising tones (the first sound)
+    belletje: (t, bericht) => (bericht ? [659.25, 830.61, 987.77] : [523.25, 659.25, 783.99]).forEach((f, n) => toon('sine', f, t + n * 0.3, 0.4, 1.6)),
+    // Door bell: ding… dong, lower and fuller
+    dingdong: (t) => { [[659.25, 0], [523.25, 0.55]].forEach(([f, d]) => { toon('sine', f, t + d, 0.8, 2.2); toon('sine', f * 2, t + d, 0.25, 1.2); }); },
+    // Clock: one low, warm stroke with overtones (like a small church bell)
+    klok: (t) => { [[392, 0.9, 3.2], [392 * 2.76, 0.3, 1.8], [392 * 5.4, 0.12, 1.0], [196, 0.4, 3.5]].forEach(([f, h, l]) => toon('sine', f, t, h, l)); },
+    // Marimba: four short, bright taps going up
+    marimba: (t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, n) => { toon('triangle', f, t + n * 0.18, 0.9, 0.6); toon('sine', f * 4, t + n * 0.18, 0.15, 0.15); }),
+    // Loud: the same bell, as loud as possible and a bit lower (easy to hear for older people)
+    hard: (t) => [392, 493.88, 587.33].forEach((f, n) => { toon('triangle', f, t + n * 0.35, 0.95, 2.0); toon('sine', f, t + n * 0.35, 0.6, 2.0); }),
+  };
+  const gekozenGeluid = () => { try { return localStorage.getItem('dagwijzer-geluid') || 'belletje'; } catch (e) { return 'belletje'; } };
+  // soort: 'bericht', 'moment' or 'test'. naam = a test from the admin page: always heard, also at night
+  function geluid(soort, naam) {
+    if (!naam && (dagdeel(nu()).key === 'nacht' || Date.now() - laatsteGeluid < 8000)) return false;
+    laatsteGeluid = Date.now();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!geluidCtx) geluidCtx = new AC();
+      if (geluidCtx.state === 'suspended') geluidCtx.resume();
+      const speel = GELUIDEN[naam || gekozenGeluid()] || GELUIDEN.belletje;
+      speel(geluidCtx.currentTime + 0.05, soort === 'bericht');
+      return true;
+    } catch (e) { return false; /* no sound possible */ }
+  }
+  // From the admin page: play a sound or choose it
+  window.addEventListener('dw-geluid', (e) => {
+    const w = e.detail || {};
+    if (w.kies && GELUIDEN[w.naam]) { try { localStorage.setItem('dagwijzer-geluid', w.naam); } catch (x) { /* no storage */ } }
+    geluid('test', GELUIDEN[w.naam] ? w.naam : gekozenGeluid());
+  });
+  // Some browsers want a tap before sound is allowed; the kiosk app always allows it.
+  // The first tap also makes the audio context, so a later message can sound in an ordinary browser.
+  document.addEventListener('pointerdown', () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !geluidCtx) geluidCtx = new AC();
+      if (geluidCtx && geluidCtx.state === 'suspended') geluidCtx.resume();
+    } catch (e) { /* no sound possible */ }
+  }, { passive: true });
+
+  return { hubFetch, verversLijst, inUit, zachtNieuw, beweeg, RUSTIG, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; },
