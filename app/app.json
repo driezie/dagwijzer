@@ -53,7 +53,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Dagwijzer gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
-          "cameraPermission": "Dagwijzer gebruikt de camera als je een foto maakt voor de fotolijst.",
+          "cameraPermission": "Dagwijzer gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false
         }
       ],
@@ -64,7 +64,15 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Dagwijzer gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
