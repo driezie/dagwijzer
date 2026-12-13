@@ -233,6 +233,12 @@
   .profiel .info { color: var(--grijs); font-size: 3.2vmin; }
   /* Week: days are buttons, with week navigation */
   .week .dagrij { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); width: 100%; text-align: left; font: inherit; color: inherit; border: 0; min-height: 44px; }
+  .week .dagrij .dagtekst { grid-column: 1; grid-row: 1; min-width: 0; }
+  .week .jarigtags { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+  .week .jarigtag { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4) var(--s1) var(--s1); border-radius: 99999px;
+                    background: var(--aqua); color: var(--navy); font-size: 2.8vmin; font-weight: 600; line-height: 1.2; }
+  .week .jarigtag img { width: 4vmin; height: 4vmin; border-radius: 50%; background: var(--wit); padding: 2px; }
+  .week .dagrij.vandaag .jarigtag { background: var(--navy); color: var(--wit); }
   .week .dagrij .pijl { grid-column: 2; grid-row: 1; width: 2.6vmin; height: 2.6vmin; opacity: 0.55; }
   .week .dagrij.vandaag .pijl { opacity: 0.7; }
   /* Changing weeks: the days slide in from the side you are going to */
@@ -611,7 +617,7 @@
       if (gezien.has(sleutel)) continue;
       gezien.add(sleutel);
       const wanneer = n === 0 ? 'vandaag' : n === 1 ? 'morgen' : n < 7 ? DW.dagNaam(dag) : `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
-      lijst.push({ i, n, dag, naam, leeftijd: jaar ? dag.getFullYear() - Number(jaar) : null, kort: `${naam} is ${wanneer} jarig` });
+      lijst.push({ i, n, dag, naam, jaar: jaar || null, leeftijd: jaar ? dag.getFullYear() - Number(jaar) : null, kort: `${naam} is ${wanneer} jarig` });
     }
     return lijst.sort((a, b) => a.n - b.n);
   }
@@ -713,14 +719,30 @@
     const titel = el('p', 'kop weektitel');
     titel.textContent = weekVerschuiving === 0 ? 'Deze week' : weekVerschuiving === 1 ? 'Volgende week' : `Over ${weekVerschuiving} weken`;
     w.append(titel);
+    const jarigen = verjaardagen(d, start + 6).filter((j) => j.n >= start);
     for (let n = start; n < start + 7; n++) {
       const dag = new Date(d); dag.setHours(12, 0, 0, 0); dag.setDate(dag.getDate() + n);
       const r = el('button', 'dagrij' + (n === 0 ? ' vandaag' : ''));
       r.addEventListener('click', () => toonDag(dag, n));
       const naam = el('p', 'dagnaam', DW.cap(n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DW.dagNaam(dag)) + ' ');
       naam.append(el('span', null, `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`));
-      // Only the day and the date: what happens that day shows when you tap it (otherwise it is too much)
-      r.append(naam);
+      // Only the day and the date: what happens that day shows when you tap it (otherwise it is too much).
+      // A birthday is the exception: a small tag such as "Jelte (2004)", so you see at a glance who has a birthday when.
+      const links = el('div', 'dagtekst');
+      links.append(naam);
+      const wie = jarigen.filter((j) => j.n === n);
+      if (wie.length) {
+        const tags = el('div', 'jarigtags');
+        for (const j of wie) {
+          const t = el('span', 'jarigtag');
+          t.insertAdjacentHTML('beforeend', '<img src="img/ill/verjaardag.png" alt="">');
+          t.append(j.jaar ? `${j.naam} (${j.jaar})` : j.naam);
+          tags.append(t);
+        }
+        links.append(tags);
+        r.setAttribute('aria-label', `${naam.textContent.trim()}, ${wie.map((j) => j.naam).join(' en ')} jarig`);
+      }
+      r.append(links);
       r.insertAdjacentHTML('beforeend', PIJL);
       w.append(r);
     }
@@ -830,7 +852,7 @@
     verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
