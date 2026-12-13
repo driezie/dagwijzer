@@ -1,0 +1,22 @@
+# A Dagwijzer hub only on this pc, for setting up new screens without touching the live hub or oma's data.
+# Start:  docker compose -f docker-compose.lokaal.yml up -d --build
+# Stop:   docker compose -f docker-compose.lokaal.yml down        (data stays in the volume)
+# Empty:  docker compose -f docker-compose.lokaal.yml down -v     (removes all data of this local hub)
+# Keys and the password are in .env.lokaal (not in git); make one with: node maak-lokaal-env.mjs
+services:
+  hub:
+    build: .
+    container_name: dagwijzer-hub-lokaal
+    ports:
+      - "5280:3000"
+    env_file: .env.lokaal
+    environment:
+      APP_DEV: aan
+      STORINGSMAILS: uit
+      RESEND_API_KEY: ""
+      AGENDA_ICAL_URL: ""
+    volumes:
+      - dagwijzer-lokaal-data:/data
+    restart: unless-stopped
+volumes:
+  dagwijzer-lokaal-data:

@@ -133,7 +133,8 @@ function leesBody(req, max = 6 * 1024 * 1024) {
   });
 }
 const tabletMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.tabletToken);
-const lijstMag = (req) => CFG.lijstToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstToken);
+// The photo frame: its built-in key, or a screen that signed itself up and was set up with the app (see aangemeldScherm)
+const lijstMag = (req) => (CFG.lijstToken.length >= 16 && gelijk(bearer(req), CFG.lijstToken)) || !!aangemeldScherm(bearer(req));
 const testlijstMag = (req) => CFG.lijstTestToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstTestToken);
 
 // Sessiecookie: "<vervaltijd>.<handtekening>"
@@ -180,6 +181,52 @@ const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 let apparatenBewaard = 0;
 const appApparaat = (req) => appVanSleutel(bearer(req));
+
+// ── New screens set up from the app: no key built in ──
+// The screen asks for its own key ("dws_..."), shows a code with a QR code, and works as the photo frame as soon as
+// a phone used that code in the app. The first phone that does becomes the owner. The hub keeps only sha256 of the key.
+if (!Array.isArray(staat.schermen)) staat.schermen = [];
+const schermCodes = new Map();  // screen id → { hash, verloopt }: the code a screen shows, 30 minutes, in memory only
+const schermenAangemeld = { n: 0, sinds: 0 };  // new screens: at most 10 per hour in total
+function aangemeldScherm(sleutel, ookOpen = false) {
+  sleutel = String(sleutel || '');
+  if (!sleutel.startsWith('dws_')) return null;
+  const h = sha256(sleutel);
+  return staat.schermen.find((x) => gelijk(x.hash, h) && (ookOpen || x.gekoppeld)) || null;
+}
+const heeftEigenaar = () => staat.apparaten.some((a) => a.eigenaar);
+function nieuwScherm(model) {
+  // Screens nobody set up within a day go, and at most 20 wait at a time
+  const nu = Date.now();
+  staat.schermen = staat.schermen.filter((x) => x.gekoppeld || nu - x.gemaakt < 864e5);
+  const open = staat.schermen.filter((x) => !x.gekoppeld);
+  if (open.length >= 20) staat.schermen = staat.schermen.filter((x) => x !== open[0]);
+  const sleutel = 'dws_' + crypto.randomBytes(32).toString('base64url');
+  staat.schermen.push({ id: crypto.randomBytes(8).toString('hex'), hash: sha256(sleutel), gemaakt: nu, gekoppeld: 0, door: null, model });
+  bewaar();
+  return sleutel;
+}
+function schermCode(scherm) {
+  const nu = Date.now();
+  const code = Array.from({ length: 8 }, () => CODE_TEKENS[crypto.randomInt(CODE_TEKENS.length)]).join('');
+  const k = { hash: sha256(code), verloopt: nu + 30 * 60e3 };
+  schermCodes.set(scherm.id, k);
+  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, kaal: code, verloopt: k.verloopt };
+}
+// The screen whose open code this is (not set up yet), or null
+function schermVanCode(invoer) {
+  const h = sha256(normaliseerCode(invoer));
+  for (const [id, k] of schermCodes) {
+    if (k.verloopt > Date.now() && gelijk(k.hash, h)) return staat.schermen.find((x) => x.id === id && !x.gekoppeld) || null;
+  }
+  return null;
+}
+function koppelScherm(scherm, naam) {
+  scherm.gekoppeld = Date.now(); scherm.door = naam;
+  schermCodes.delete(scherm.id);
+  bewaar(); gewijzigd('opdrachten');
+  log(`Nieuw scherm ingesteld door ${naam}`);
+}
 function appVanSleutel(sleutel) {
   sleutel = String(sleutel || '');
   if (!sleutel.startsWith('dwa_')) return null;
@@ -190,14 +237,14 @@ function appVanSleutel(sleutel) {
   if (a.laatst - apparatenBewaard > 60e3) { apparatenBewaard = a.laatst; bewaar(); }  // write at most once a minute
   return a;
 }
-function nieuwApparaat(naam, platform, door) {
+function nieuwApparaat(naam, platform, door, eigenaar = false) {
   const sleutel = 'dwa_' + crypto.randomBytes(32).toString('base64url');
   const a = { id: crypto.randomBytes(8).toString('hex'), naam, platform, hash: sha256(sleutel), gemaakt: Date.now(), laatst: Date.now(), door,
-    push: null, meldingen: { antwoord: true, gelezen: true, storing: true, batterij: true, foto: true } };
+    push: null, meldingen: { antwoord: true, gelezen: true, storing: true, batterij: true, foto: true }, ...(eigenaar ? { eigenaar: true } : {}) };
   staat.apparaten.push(a);
   bewaar();
   log(`Telefoon gekoppeld: ${naam} (${platform})`);
-  return { sleutel, apparaat: { id: a.id, naam: a.naam } };
+  return { sleutel, apparaat: { id: a.id, naam: a.naam, eigenaar: !!a.eigenaar } };
 }
 // Pairing codes: 8 characters without look-alikes (0/O, 1/I/L), 10 minutes, once. Kept in memory as a hash.
 const CODE_TEKENS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -289,7 +336,7 @@ const PLATFORMS = new Set(['ios', 'android', 'web']);
 // Notification types; a type missing on an older phone counts as on (see push())
 const MELDINGSOORTEN = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda'];
 const meldingenVan = (a) => Object.fromEntries(MELDINGSOORTEN.map((s) => [s, !a.meldingen || a.meldingen[s] !== false]));
-const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, meldingen: meldingenVan(a), push: !!a.push });
+const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, eigenaar: !!a.eigenaar, meldingen: meldingenVan(a), push: !!a.push });
 
 // ── E-mail via Resend ─────────────────────────────────────────────────
 async function mail(onderwerp, tekst) {
@@ -898,6 +945,7 @@ function rolVan(sleutel) {
   if (gelijk(sleutel, CFG.tabletToken)) return { rol: 'scherm' };
   if (CFG.lijstToken.length >= 16 && gelijk(sleutel, CFG.lijstToken)) return { rol: 'fotolijst' };
   if (CFG.lijstTestToken.length >= 16 && gelijk(sleutel, CFG.lijstTestToken)) return { rol: 'testlijst' };
+  if (aangemeldScherm(sleutel)) return { rol: 'fotolijst' };
   const apparaat = appVanSleutel(sleutel);
   return apparaat ? { rol: 'app', apparaat } : null;
 }
@@ -1039,6 +1087,24 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      // A new screen signs itself up: it gets its own key, which works once a phone has set the screen up
+      if (p === '/api/tablet/aanmelden' && req.method === 'POST') {
+        if (venster(schermenAangemeld, 3600e3).n >= 10) return stuur(res, 429, { fout: 'Even te veel nieuwe schermen. Probeer het over een uur opnieuw.' });
+        schermenAangemeld.n++;
+        const info = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+        log('Nieuw scherm meldt zich aan');
+        return stuur(res, 200, { sleutel: nieuwScherm(tekstVeld(info.model, 60)) });
+      }
+      // The new screen: a code with QR to show (POST), and whether a phone used it (GET)
+      if (p === '/api/tablet/aanmelden/code' || p === '/api/tablet/aanmelden/status') {
+        const scherm = aangemeldScherm(bearer(req), true);
+        if (!scherm) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (scherm.gekoppeld) return stuur(res, 200, { gekoppeld: true, naam: scherm.door });
+        if (p.endsWith('/status')) return stuur(res, 200, { gekoppeld: false, verlopen: !(schermCodes.get(scherm.id)?.verloopt > Date.now()) });
+        if (req.method !== 'POST') return stuur(res, 405, { fout: 'alleen POST' });
+        const k = schermCode(scherm);
+        return stuur(res, 200, { gekoppeld: false, code: k.code, verloopt: k.verloopt, link: `${publiekAdres(req)}/k/${k.kaal}` });
+      }
       // The photo frame removes a photo: hold it 2 seconds in the slideshow and confirm
       if (p === '/api/tablet/foto/weg' && req.method === 'POST') {
         if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
@@ -1317,19 +1383,30 @@ const server = http.createServer(async (req, res) => {
       if (venster(koppelFouten, 10 * 60e3).n >= 30 || teVeelPogingen(ip, koppelPogingen)) {
         return stuur(res, 429, { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' });
       }
-      let door = null;
+      let door = null, scherm = null;
       if (invoer.google) {
         const w = wisselcodes.get(sha256(invoer.google));
         wisselcodes.delete(sha256(invoer.google));  // once, also when the verifier is wrong
         const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
         if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
       } else if (gebruikKoppelcode(invoer.code, tekstVeld(invoer.naam, 40))) door = 'koppelcode';
+      else if ((scherm = schermVanCode(invoer.code))) {
+        // A new screen's code: whoever sets it up first becomes the owner. Once there is one, a new screen
+        // is added from the owner's app (POST /api/beheer/scherm/koppelen), never with only the code.
+        if (heeftEigenaar()) return stuur(res, 403, { fout: 'Dit scherm kan alleen de eigenaar toevoegen, vanuit de app.' });
+        door = 'eigenaar';
+      }
       if (!door) {
         if (venster(koppelFouten, 10 * 60e3).n++ === 29) log('Telefoon koppelen: te veel foute pogingen, 10 minuten op slot');
         await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze code klopt niet of is verlopen.' });
       }
       koppelPogingen.delete(ip);
       const naam = tekstVeld(invoer.naam, 40) || (door.startsWith('google:') ? door.slice(7).split('@')[0] : 'Telefoon');
+      if (scherm) {
+        const nieuw = nieuwApparaat(naam, platform, door, true);
+        koppelScherm(scherm, naam);
+        return stuur(res, 200, { ...nieuw, nieuwScherm: true });
+      }
       return stuur(res, 200, nieuwApparaat(naam, platform, door));
     }
     // The app's key (Bearer dwa_...): its own routes, and the admin API except the VNC password and publishing updates
@@ -1410,6 +1487,15 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return stuur(res, 400, { fout: e.message === 'te groot' ? 'de foto is te groot (max. 3 MB)' : e.message }); }
     }
     if (p === '/api/beheer/profiel.jpg' && req.method === 'GET') return stuurProfielFoto(res);
+    // Another screen in the same home: only the owner's app, with the code that screen shows
+    if (p === '/api/beheer/scherm/koppelen' && req.method === 'POST') {
+      if (!apparaat || !apparaat.eigenaar) return stuur(res, 403, { fout: 'Alleen de eigenaar kan een scherm toevoegen.' });
+      const { code } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      const scherm = schermVanCode(code);
+      if (!scherm) { await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 404, { fout: 'Deze code klopt niet of is verlopen.' }); }
+      koppelScherm(scherm, apparaat.naam);
+      return stuur(res, 200, { ok: true });
+    }
     // Phones with the app: pairing codes, list, unpair
     if (p === '/api/beheer/koppelcode' && req.method === 'POST') {
       const { naam } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
@@ -1421,7 +1507,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/beheer/apparaten' && req.method === 'GET') {
       return stuur(res, 200, { apparaten: staat.apparaten.map((a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt,
-        laatst: a.laatst, door: a.door, push: !!a.push, ikzelf: a === apparaat })) });
+        laatst: a.laatst, door: a.door, eigenaar: !!a.eigenaar, push: !!a.push, ikzelf: a === apparaat })) });
     }
     if (p === '/api/beheer/apparaten/weg' && req.method === 'POST') {
       const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
