@@ -93,6 +93,18 @@ Hergebruikt de bestaande Google-inlog (zelfde redirect-URI `/auth/google/terug`,
 
 `GET /api/inlog-opties` krijgt erbij: `app: true` (de hub kent de app-API).
 
+## 3b. Google Agenda van het eigen huishouden koppelen (app-sleutel)
+
+Elk huishouden koppelt zijn eigen Google-account; de gegevens staan alleen in de map van dat huishouden.
+
+1. `POST /api/beheer/google/koppel` body `{ terug: <redirect> }` (zelfde regels als bij §3: `dagwijzer://…`,
+   of `exp://…` met APP_DEV=aan) → `{ adres }`. 503 als Google niet is ingesteld op de hub.
+2. De app opent `adres` met `WebBrowser.openAuthSessionAsync(adres, terug)`. Het adres werkt één keer en tien
+   minuten; de sleutel van de telefoon staat er niet in.
+3. Na Google: `<terug>?agenda=gekoppeld`, of `<terug>?fout=google`.
+4. Daarna: `GET /api/beheer/google` → `{ mogelijk, gekoppeld, email?, agendas?, lijst? }`,
+   `POST /api/beheer/google/agendas` `{ ids }` om agenda's te kiezen, `POST /api/beheer/google/ontkoppel`.
+
 ## 4. Eigen telefoon
 
 - `GET /api/app/ik` (app-sleutel) → `{ apparaat: { id, naam, platform, gemaakt, door, meldingen, push: boolean } }`
