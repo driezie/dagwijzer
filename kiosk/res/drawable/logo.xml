@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dagwijzer-logo: een klok met twee wijzers. Zelfde tekening als de SVG in dagritme.html (#opstart). -->
+<!-- nu en zo-symbool: een witte klok met gele zonnestralen (brand/nuenzo/nuenzo-symbool.svg), omgerekend naar
+     een vak van 360 met de klok (r 80) in het midden. Zelfde tekening als #opstart in wit.html en dagritme.html
+     en als Laadklok.java, zodat opstartanimatie, app en pagina naadloos in elkaar overgaan. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="112dp" android:height="112dp"
-    android:viewportWidth="200" android:viewportHeight="200">
-    <path android:strokeColor="@color/logo" android:strokeWidth="14"
-        android:pathData="M100,20 A80,80 0 1,1 99.99,20 Z" />
-    <path android:strokeColor="@color/logo" android:strokeWidth="14" android:strokeLineCap="round"
-        android:pathData="M100,100 L100,54 M100,100 L136,118" />
-    <path android:fillColor="@color/logo"
-        android:pathData="M100,89 A11,11 0 1,1 99.99,89 Z" />
+    android:width="202dp" android:height="202dp"
+    android:viewportWidth="360" android:viewportHeight="360">
+    <path android:strokeColor="@color/straal" android:strokeWidth="20" android:strokeLineCap="round"
+        android:pathData="M180,61.8 L180,17.12 M263.58,96.42 L295.18,64.82 M298.2,180 L342.88,180 M263.58,263.58 L295.18,295.18 M96.42,263.58 L64.82,295.18 M61.8,180 L17.12,180 M96.42,96.42 L64.82,64.82" />
+    <path android:strokeColor="@color/logo" android:strokeWidth="13"
+        android:pathData="M180,100 A80,80 0 1,1 179.99,100 Z" />
+    <path android:strokeColor="@color/logo" android:strokeWidth="10.8" android:strokeLineCap="round"
+        android:pathData="M180,180 L180,135.32 M180,180 L209.98,197.3" />
 </vector>

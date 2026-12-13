@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Dagwijzer · Beheer</title>
+<title>nu en zo · Beheer</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
@@ -40,7 +40,7 @@
   </form>
   <script>
     const q = new URLSearchParams(location.search), f = q.get('fout'), el = (id) => document.getElementById(id);
-    const tekst = { 'geen-toegang': 'Dit Google-account heeft geen toegang tot Dagwijzer.', google: 'Inloggen met Google is niet gelukt. Probeer het opnieuw.' }[f] || (f ? 'Wachtwoord klopt niet. Probeer het opnieuw.' : '');
+    const tekst = { 'geen-toegang': 'Dit Google-account heeft geen toegang tot nu en zo.', google: 'Inloggen met Google is niet gelukt. Probeer het opnieuw.' }[f] || (f ? 'Wachtwoord klopt niet. Probeer het opnieuw.' : '');
     if (tekst) { el('fout').textContent = tekst; el('fout').style.display = 'block'; }
     fetch('/api/inlog-opties').then((r) => r.json()).then((o) => {
       el('google').hidden = !o.google;

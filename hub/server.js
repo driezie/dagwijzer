@@ -24,7 +24,7 @@ const CFG = {
   offlineMinuten: Number(process.env.OFFLINE_MINUTEN || 10),
   resendKey: process.env.RESEND_API_KEY || '',
   meldingAan: process.env.MELDING_AAN || '',
-  meldingVan: process.env.MELDING_VAN || 'Dagwijzer <onboarding@resend.dev>',
+  meldingVan: process.env.MELDING_VAN || 'nu en zo <onboarding@resend.dev>',
   // STORINGSMAILS=uit: no mail for the screen going offline or back online (oma's answers still mail)
   storingsmails: (process.env.STORINGSMAILS || 'aan').toLowerCase() !== 'uit',
   vncId: process.env.VNC_ID || 'dagwijzer',
@@ -311,7 +311,7 @@ function koppelPagina(code, hub) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Dagwijzer koppelen</title>
+<title>nu en zo koppelen</title>
 <style>
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #F4F7FA; color: #0B2A3F; }
   main { max-width: 28rem; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 24px; text-align: center; }
@@ -325,8 +325,8 @@ function koppelPagina(code, hub) {
 </head>
 <body>
 <main>
-  <h1>Koppel je telefoon aan Dagwijzer</h1>
-  <a class="knop" href="${escHtml(app)}">Open de Dagwijzer-app</a>
+  <h1>Koppel je telefoon aan nu en zo</h1>
+  <a class="knop" href="${escHtml(app)}">Open de app nu en zo</a>
 ${CFG.appDownload
     ? `  <a class="knop tweede" href="${escHtml(CFG.appDownload)}">Installeer de app eerst</a>
   <p>Typ daarna deze code in de app.</p>`
@@ -399,10 +399,10 @@ setInterval(() => {
   if (Date.now() - l.laatst > CFG.offlineMinuten * 60e3 && !l.offlineGemeld) {
     l.offlineGemeld = true; bewaar();
     log('Fotolijst offline');
-    storingsmail('Dagwijzer: de fotolijst is offline',
+    storingsmail('nu en zo: de fotolijst is offline',
       `De fotolijst heeft zich sinds ${klok(l.laatst)} niet meer gemeld.\n\n` +
       `Mogelijke oorzaken: wifi of internet weg, stekker eruit, of de fotolijst staat uit.\n` +
-      `Dagwijzer blijft op de fotolijst zelf gewoon werken met de laatst bekende gegevens.`);
+      `De fotolijst blijft zelf gewoon werken met de laatst bekende gegevens.`);
     push('storing', 'Fotolijst offline', `Sinds ${klok(l.laatst)} geen contact.`);
     meldStatus();
   }
@@ -847,7 +847,7 @@ function lijstGezien() {
   if (staat.lijst.offlineGemeld) {
     staat.lijst.offlineGemeld = false; bewaar();
     log('Fotolijst weer online');
-    storingsmail('Dagwijzer: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${klok(Date.now())}.`);
+    storingsmail('nu en zo: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${klok(Date.now())}.`);
     push('storing', 'Fotolijst weer online', `De fotolijst heeft weer contact sinds ${klok(Date.now())}.`);
   }
   meldStatus();
@@ -919,7 +919,7 @@ function verwerkAntwoord(a, door) {
   staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: tijd || Date.now(), door };
   const lb = staat.laatsteBericht && staat.laatsteBericht.id === staat.antwoord.id ? staat.laatsteBericht : null;
   log(`Oma antwoordde: ${staat.antwoord.tekst}`);
-  mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
+  mail(`nu en zo: oma antwoordde "${staat.antwoord.tekst}"`,
     `Oma tikte om ${klok(staat.antwoord.tijd)} op "${staat.antwoord.tekst}"` +
     (lb ? `\n\nOp het bericht van ${lb.van}: "${lb.tekst}"` : '') + '\n');
   push('antwoord', 'Oma antwoordde', `"${staat.antwoord.tekst}"${lb ? ` op: ${String(lb.tekst || '').slice(0, 60)}` : ''}`);

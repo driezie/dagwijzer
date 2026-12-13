@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Opstartscherm: dezelfde kleur als #opstart in dagritme.html -->
-    <color name="opstart">#FF121A30</color>
-    <color name="logo">#FFF2D4A0</color>
+    <!-- nu en zo (brand/nuenzo/kleuren.md): navy vlak, witte klok, zongele stralen. Het kleurthema van de
+         pagina kan het vlak later veranderen (Kiosk.opstartKleur); de stralen blijven altijd zongeel. -->
+    <color name="opstart">#FF133248</color>
+    <color name="logo">#FFFFFFFF</color>
+    <color name="straal">#FFF5C451</color>
 </resources>

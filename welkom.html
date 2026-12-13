@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Dagwijzer · Welkom</title>
+<title>nu en zo · Welkom</title>
 <link rel="stylesheet" href="shared/fonts/figtree.css">
 <style>
   /* First start of a new screen (kiosk config "aanmelden": true, no key yet). Same navy as the app's
@@ -56,19 +56,19 @@
 <main id="main">
   <section class="tekst">
     <div id="kop" aria-live="polite" style="display: grid; row-gap: var(--s4);">
-      <h1 id="titel">Welkom bij Dagwijzer</h1>
+      <h1 id="titel">Welkom bij nu en zo</h1>
       <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
     </div>
     <div class="stappen">
       <div class="stap nu" id="stapWifi"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Verbinden met wifi</span></div>
-      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Koppelen met de Dagwijzer-app</span></div>
+      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Koppelen met de app</span></div>
       <div class="stap" id="stapKlaar"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen afronden in de app</span></div>
     </div>
     <button class="knop" id="knopWifi" hidden>Wifi kiezen</button>
     <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
   </section>
   <section class="rechts" id="rechts">
-    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de Dagwijzer-app"></div>
+    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de app nu en zo"></div>
     <p class="code" id="code">····-····</p>
     <p class="geldig" id="geldig" aria-live="polite"></p>
   </section>
@@ -118,7 +118,7 @@
   // Step 1: internet and the hub. Tries again every 5 seconds until it works.
   async function begin() {
     stop();
-    if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de Dagwijzer-server is. Neem contact op met wie je het scherm gaf.'); return; }
+    if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van nu en zo is. Neem contact op met wie je het scherm gaf.'); return; }
     var ok = false;
     try {  // a simple request without headers, so no preflight is needed
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
@@ -126,8 +126,8 @@
     } catch (e) { ok = false; }
     if (!ok) {
       rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
-      if (navigator.onLine === false) tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de Dagwijzer-app op je telefoon.');
-      else tekst('Dagwijzer is niet bereikbaar', 'Het scherm heeft wifi, maar komt niet bij de Dagwijzer-server. Het probeert het vanzelf opnieuw.');
+      if (navigator.onLine === false) tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app nu en zo op je telefoon.');
+      else tekst('De server is niet bereikbaar', 'Het scherm heeft wifi, maar komt niet bij de server van nu en zo. Het probeert het vanzelf opnieuw.');
       $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
       volgende = setTimeout(begin, 5000);
       return;
@@ -167,7 +167,7 @@
       if (!r.ok) throw new Error(j.fout || 'geen code');
     } catch (e) { return begin(); }
     if (j.gekoppeld) return toonGekoppeld(j);
-    tekst('Stel dit scherm in met de app', 'Open de Dagwijzer-app op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
+    tekst('Stel dit scherm in met de app', 'Open de app nu en zo op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
     rechts(true);
     $('code').textContent = j.code;
     tekenQr(j.link); $('qr').className = 'qr';
@@ -207,7 +207,7 @@
     rechts(false); $('knopNieuw').hidden = true;
     stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'nu');
     tekst('Rond het instellen af in de app', (s.naam ? s.naam + ' heeft' : 'Je telefoon heeft')
-      + ' het scherm gekoppeld. Doorloop de laatste stappen op je telefoon, daarna start Dagwijzer hier vanzelf.');
+      + ' het scherm gekoppeld. Doorloop de laatste stappen op je telefoon, daarna start het scherm hier vanzelf.');
     volgStatus();
   }
 
@@ -216,7 +216,7 @@
     stop(); rechts(false);
     stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'klaar');
     $('knopWifi').hidden = $('knopNieuw').hidden = true;
-    tekst(naam ? 'Ingesteld door ' + naam : 'Het scherm is ingesteld', 'Dagwijzer start nu.');
+    tekst(naam ? 'Ingesteld door ' + naam : 'Het scherm is ingesteld', 'Het scherm start nu.');
     setTimeout(function () {
       if (KIOSK && KIOSK.bewaarSleutel) {
         KIOSK.bewaarSleutel(sleutel);

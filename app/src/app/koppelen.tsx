@@ -82,7 +82,7 @@ export default function Koppelen() {
     setFout(null);
     const p = camera?.granted ? camera : await vraagCamera();
     if (!p.granted) {
-      if (!p.canAskAgain) setFout('De camera staat uit voor Dagwijzer. Zet hem aan in Instellingen, of typ de code.');
+      if (!p.canAskAgain) setFout('De camera staat uit voor nu en zo. Zet hem aan in Instellingen, of typ de code.');
       return;
     }
     gezien.current = false;
@@ -107,7 +107,7 @@ export default function Koppelen() {
         </Animated.View>
 
         <Animated.View entering={stap(1)} style={{ gap: Space.sm }}>
-          <T v="largeTitle" accessibilityRole="header" style={{ textAlign: 'center' }}>Welkom bij Dagwijzer</T>
+          <T v="largeTitle" accessibilityRole="header" style={{ textAlign: 'center' }}>Welkom bij nu en zo</T>
           <T v="body" kleur={C.muted} style={{ textAlign: 'center' }}>
             Stuur berichten en foto&apos;s naar het scherm van oma en houd het dagritme bij, waar je ook bent.
           </T>

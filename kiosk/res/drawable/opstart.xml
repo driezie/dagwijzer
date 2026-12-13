@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opstartscherm: effen vlak met het Dagwijzer-logo precies in het midden (112dp, net als in dagritme.html) -->
+<!-- Opstartscherm: effen navy vlak met het nu en zo-symbool precies in het midden (202dp, net als in de pagina's) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:opacity="opaque">
     <item android:drawable="@color/opstart" />
-    <item android:drawable="@drawable/logo" android:gravity="center" android:width="112dp" android:height="112dp" />
+    <item android:drawable="@drawable/logo" android:gravity="center" android:width="202dp" android:height="202dp" />
 </layer-list>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Dagwijzer · Wit</title>
+<title>nu en zo · Wit</title>
 <script>
   // Before the first paint: colour theme and text size from the profile, so nothing changes or shifts afterwards
   (() => { try {
@@ -16,14 +16,14 @@
 <style>
   /* Start screen: same colour and logo as the app's start window (kiosk/res/drawable/opstart.xml) and the boot animation,
      so boot → app → page look identical. It only goes once everything is in place: no shifting. */
-  html { background: #121A30; }
-  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: var(--zwart); color: var(--aqua);
+  html { background: #133248; }
+  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: var(--zwart); color: #FFFFFF;
     display: flex; align-items: center; justify-content: center; transition: opacity .5s ease; }
-  #opstart svg { width: 112px; height: 112px; display: block; }
+  #opstart svg { width: 202px; height: 202px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
   /* The clock comes alive: the minute hand sweeps round every 2.4 s, the hour hand moves along (an hour per turn).
      Same timing as kiosk/src/.../Laadklok.java; it starts from the still logo, so nothing jumps. */
-  #opstart .min, #opstart .uur { transform-origin: 100px 100px; }
+  #opstart .min, #opstart .uur { transform-origin: 180px 180px; }
   #opstart .min { animation: dw-draai 2.4s ease-in-out infinite; }
   #opstart .uur { animation: dw-draai 28.8s linear infinite; }
   @keyframes dw-draai { to { transform: rotate(360deg); } }
@@ -405,10 +405,10 @@
 </head>
 <body>
   <div id="opstart" aria-hidden="true">
-    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width="14"/>
-      <path class="uur" d="M100 100L136 118" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
-      <path class="min" d="M100 100V54" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="11" fill="currentColor"/></svg>
+    <svg viewBox="0 0 360 360"><path d="M180 61.8V17.12M263.58 96.42L295.18 64.82M298.2 180H342.88M263.58 263.58L295.18 295.18M96.42 263.58L64.82 295.18M61.8 180H17.12M96.42 96.42L64.82 64.82" fill="none" stroke="#F5C451" stroke-width="20" stroke-linecap="round"/>
+      <circle cx="180" cy="180" r="80" fill="none" stroke="currentColor" stroke-width="13"/>
+      <path class="uur" d="M180 180L209.98 197.3" fill="none" stroke="currentColor" stroke-width="10.8" stroke-linecap="round"/>
+      <path class="min" d="M180 180V135.32" fill="none" stroke="currentColor" stroke-width="10.8" stroke-linecap="round"/></svg>
   </div>
   <section class="links">
     <div class="lucht" id="lucht" aria-hidden="true"></div>
@@ -529,9 +529,9 @@
   <section class="vel" id="velKoppel" hidden aria-labelledby="koppelTitel">
     <header><h2 id="koppelTitel">Telefoon koppelen</h2><button class="knop sluit">Sluiten</button></header>
     <div class="koppel">
-      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de Dagwijzer-app te koppelen"></div>
+      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de app nu en zo te koppelen"></div>
       <div class="koppeltekst">
-        <p class="uitleg">Scan met de camera van je telefoon, of open de Dagwijzer-app en typ deze code.</p>
+        <p class="uitleg">Scan met de camera van je telefoon, of open de app nu en zo en typ deze code.</p>
         <p class="code" id="koppelCode">····-····</p>
         <p class="geldig" id="koppelGeldig" aria-live="polite"></p>
         <button class="knop" id="koppelNieuw" hidden>Nieuwe code</button>
@@ -586,7 +586,7 @@
       <dl class="onderhoudinfo">
         <dt>Internet</dt><dd id="ohNet">Even kijken…</dd>
         <dt>Versie</dt><dd id="ohVersie">-</dd>
-        <dt>Terug</dt><dd>Tik onderin op Terug naar Dagwijzer. Na 10 minuten komt het scherm ook vanzelf terug.</dd>
+        <dt>Terug</dt><dd>Tik onderin op Terug naar nu en zo. Na 10 minuten komt het scherm ook vanzelf terug.</dd>
       </dl>
     </div>
   </section>
@@ -1172,10 +1172,11 @@
   function pasToe() {
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
-    // The app's start screen (the clock while it loads) takes the theme's colours from the next start on
+    // The app's start screen (the clock while it loads) takes the theme's background from the next start on;
+    // the nu en zo clock itself stays white with sun-yellow rays
     if (window.Kiosk && window.Kiosk.opstartKleur) {
       const st = getComputedStyle(document.documentElement);
-      try { window.Kiosk.opstartKleur(st.getPropertyValue('--zwart').trim(), st.getPropertyValue('--aqua').trim()); } catch (e) { /* older app */ }
+      try { window.Kiosk.opstartKleur(st.getPropertyValue('--zwart').trim(), '#FFFFFF'); } catch (e) { /* older app */ }
     }
     for (const k of $('keuzeKleur').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.kleur || 'zee')));
     document.documentElement.classList.toggle('groot', inst.tekst === 'groot');
@@ -1247,7 +1248,7 @@
     $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
     $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
     $('velProfiel').querySelector('.instellingen').scrollTop = 0;
-    let over = 'Dagwijzer';
+    let over = 'nu en zo';
     try { const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null; if (c && c.versie) over += ` ${c.versie}`; } catch (e) { /* no app */ }
     const vj = verjaardagen(d);
     $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
@@ -1466,7 +1467,7 @@
       $('ohNet').textContent = 'Even kijken…';
       let ok = false;
       try { const r = await DW.hubFetch('/gezond', { cache: 'no-store' }, 6000); ok = !!(r && r.ok); } catch (e) { ok = false; }
-      $('ohNet').textContent = ok ? 'Verbonden met de Dagwijzer-server' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
+      $('ohNet').textContent = ok ? 'Verbonden met de server van nu en zo' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
     }
     $('knopWifi').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('wifi'); });
     $('knopAndroid').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('alles'); });

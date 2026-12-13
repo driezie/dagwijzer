@@ -11,7 +11,7 @@ const MAX = 1600;
 export async function kiesFotos(bron: 'rol' | 'camera'): Promise<ImagePicker.ImagePickerAsset[]> {
   if (bron === 'camera') {
     const p = await ImagePicker.requestCameraPermissionsAsync();
-    if (!p.granted) throw new Error('Dagwijzer mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
+    if (!p.granted) throw new Error('De app mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
     const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
     return r.canceled ? [] : r.assets;
   }
@@ -40,7 +40,7 @@ export async function kiesProfielfoto(bron: 'rol' | 'camera'): Promise<string | 
   let r: ImagePicker.ImagePickerResult;
   if (bron === 'camera') {
     const p = await ImagePicker.requestCameraPermissionsAsync();
-    if (!p.granted) throw new Error('Dagwijzer mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
+    if (!p.granted) throw new Error('De app mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
     r = await ImagePicker.launchCameraAsync(opties);
   } else r = await ImagePicker.launchImageLibraryAsync(opties);
   const a = r.canceled ? null : r.assets[0];
