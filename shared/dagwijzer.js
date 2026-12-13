@@ -537,8 +537,8 @@ const DW = (() => {
         if ((j.opdrachten || []).length && naRun) naRun();
         // A new message: tell the hub at once that it arrived (berichtOntvangen), not 10 seconds later
         if ((j.opdrachten || []).some((o) => o.type === 'bericht')) hartslag();
-      }
-    } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
+      } else console.error(`Hartslag: HTTP ${r.status}`);  // the kiosk app passes console errors on to the hub
+    } catch (e) { console.error(`Hartslag mislukt: ${e && e.message ? e.message : e}`); }
   }
 
   // ── Changes from the hub straight away: the live stream (WebSocket /stroom), or the long poll at /api/tablet/wacht ──
