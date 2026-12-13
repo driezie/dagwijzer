@@ -17,6 +17,7 @@ fs.writeFileSync(pad, [
   `PUBLIEKE_URL=http://${lan}:5280`,
   `TABLET_TOKEN=${sleutel()}`,
   `BEHEER_WACHTWOORD=${sleutel()}`,
+  'NIEUWE_SCHERMEN=aan',
   `UPDATE_TOKEN=${sleutel()}`,
   '',
 ].join('\n'));

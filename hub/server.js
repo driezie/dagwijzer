@@ -188,6 +188,9 @@ const appApparaat = (req) => appVanSleutel(bearer(req));
 if (!Array.isArray(staat.schermen)) staat.schermen = [];
 const schermCodes = new Map();  // screen id → { hash, verloopt }: the code a screen shows, 30 minutes, in memory only
 const schermenAangemeld = { n: 0, sinds: 0 };  // new screens: at most 10 per hour in total
+// Off unless NIEUWE_SCHERMEN=aan: on a hub with a family on it, whoever sets up an unknown screen joins that
+// family (and becomes the owner when there is none yet). Screens that are already set up keep working.
+const NIEUWE_SCHERMEN = process.env.NIEUWE_SCHERMEN === 'aan';
 function aangemeldScherm(sleutel, ookOpen = false) {
   sleutel = String(sleutel || '');
   if (!sleutel.startsWith('dws_')) return null;
@@ -1101,6 +1104,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
       // A new screen signs itself up: it gets its own key, which works once a phone has set the screen up
       if (p === '/api/tablet/aanmelden' && req.method === 'POST') {
+        if (!NIEUWE_SCHERMEN) return stuur(res, 403, { fout: 'Nieuwe schermen aanmelden staat uit.' });
         if (venster(schermenAangemeld, 3600e3).n >= 10) return stuur(res, 429, { fout: 'Even te veel nieuwe schermen. Probeer het over een uur opnieuw.' });
         schermenAangemeld.n++;
         const info = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
@@ -1110,7 +1114,8 @@ const server = http.createServer(async (req, res) => {
       // The new screen: a code with QR to show (POST), and whether a phone used it (GET)
       if (p === '/api/tablet/aanmelden/code' || p === '/api/tablet/aanmelden/status') {
         const scherm = aangemeldScherm(bearer(req), true);
-        if (!scherm) return stuur(res, 401, { fout: 'onbekend scherm' });
+        // With sign-up off, a screen nobody set up counts as unknown: it gets no code (the page signs up again and waits)
+        if (!scherm || (!scherm.gekoppeld && !NIEUWE_SCHERMEN)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (scherm.gekoppeld) return stuur(res, 200, { gekoppeld: true, klaar: schermKlaar(scherm), naam: schermDoor(scherm) });
         if (p.endsWith('/status')) return stuur(res, 200, { gekoppeld: false, verlopen: !(schermCodes.get(scherm.id)?.verloopt > Date.now()) });
         if (req.method !== 'POST') return stuur(res, 405, { fout: 'alleen POST' });
@@ -1402,7 +1407,7 @@ const server = http.createServer(async (req, res) => {
         const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
         if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
       } else if (gebruikKoppelcode(invoer.code, tekstVeld(invoer.naam, 40))) door = 'koppelcode';
-      else if ((scherm = schermVanCode(invoer.code))) {
+      else if (NIEUWE_SCHERMEN && (scherm = schermVanCode(invoer.code))) {
         // A new screen's code: whoever sets it up first becomes the owner. Once there is one, a new screen
         // is added from the owner's app (POST /api/beheer/scherm/koppelen), never with only the code.
         if (heeftEigenaar()) return stuur(res, 403, { fout: 'Dit scherm kan alleen de eigenaar toevoegen, vanuit de app.' });

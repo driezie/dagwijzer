@@ -16,7 +16,7 @@ const wacht = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 const env = { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
   BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: '', LIJST_TEST_TOKEN: '', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
-  PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: '', APP_DEV: '' };
+  PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: '', APP_DEV: '', NIEUWE_SCHERMEN: 'aan' };
 const start = () => {
   const h = spawn(process.execPath, ['server.js'], { cwd: HUB, env, stdio: ['ignore', 'pipe', 'pipe'] });
   h.stdout.on('data', (d) => { uitvoer += d; });

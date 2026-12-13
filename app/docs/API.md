@@ -51,7 +51,8 @@ Een ongeldige of ingetrokken sleutel geeft `401 { fout: 'niet ingelogd' }`; de a
 Log: `Telefoon gekoppeld: <naam> (<platform>)`.
 
 ### Nieuw scherm instellen (de code staat op het scherm zelf)
-Een scherm zonder ingebouwde sleutel (kiosk-config `"aanmelden": true`) meldt zich zelf aan en toont een code met QR
+Alleen als de hub `NIEUWE_SCHERMEN=aan` heeft; anders geeft aanmelden `403` en code en status `401` voor een scherm dat
+nog niemand instelde. Een scherm zonder ingebouwde sleutel (kiosk-config `"aanmelden": true`) meldt zich zelf aan en toont een code met QR
 (`welkom.html`). Diezelfde `POST /api/app/koppel` werkt dan ook met die code:
 → `200 { sleutel, apparaat: { id, naam, eigenaar: true }, nieuwScherm: true }`: deze telefoon heeft het scherm ingesteld
 en is de **eigenaar**. De app vraagt daarna ook voor wie het scherm is (`POST /api/beheer/profiel { naam }`).
