@@ -273,18 +273,11 @@ public class Brug {
     /** Instellingen openen (vergrendeling 10 minuten open), bv. toegankelijkheid om bediening op afstand aan te zetten. */
     @JavascriptInterface
     public void instellingen(final String welke) {
-        // Setup of a new screen: the wifi list opens inside Dagwijzer, nothing gets unlocked
-        if ("wifi".equals(welke) && nogAanmelden()) { app.opUi(app::wifiKiezen); return; }
-        app.opUi(() -> {
-            app.onderhoud(10);
-            String actie = "toegankelijkheid".equals(welke) ? android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
-                    : "wifi".equals(welke) ? android.provider.Settings.ACTION_WIFI_SETTINGS
-                    : android.provider.Settings.ACTION_SETTINGS;
-            h.postDelayed(() -> {
-                try { app.startActivity(new Intent(actie).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-                catch (Exception e) { Log.e(Hoofd.TAG, "instellingen", e); }
-            }, 400);
-        });
+        // Settings open inside Dagwijzer's own task; nothing gets unlocked (see Hoofd.instellingenOpenen)
+        final String actie = "toegankelijkheid".equals(welke) ? android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
+                : "wifi".equals(welke) ? android.provider.Settings.ACTION_WIFI_SETTINGS
+                : android.provider.Settings.ACTION_SETTINGS;
+        app.opUi(() -> app.instellingenOpenen(actie));
     }
 
     private void stuur(String pad, String json) {
