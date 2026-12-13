@@ -23,7 +23,7 @@
     "android": {
       "package": "studio.driezie.dagwijzer",
       "adaptiveIcon": {
-        "backgroundColor": "#F4F1EA",
+        "backgroundColor": "#0E3550",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -46,7 +46,7 @@
         {
           "backgroundColor": "#F4F1EA",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 160
         }
       ],
       [
