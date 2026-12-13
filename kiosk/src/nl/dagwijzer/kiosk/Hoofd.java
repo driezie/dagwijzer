@@ -234,11 +234,17 @@ public class Hoofd extends Activity {
             try { dpm.setStatusBarDisabled(beheerder, false); } catch (Exception ignored) { }
             try { stopLockTask(); } catch (Exception ignored) { }
         }
+        Intent terug = new Intent(this, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         hand.postDelayed(() -> {
             if (dpm.isDeviceOwnerApp(getPackageName())) richtApparaatIn();
-            Intent terug = new Intent(this, Hoofd.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(terug);
         }, tot - System.currentTimeMillis());
+        // Backup: an alarm also brings the frame back if this process is gone (app update, low memory)
+        try {
+            android.app.AlarmManager alarm = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            alarm.set(android.app.AlarmManager.RTC_WAKEUP, tot + 5000, android.app.PendingIntent.getActivity(
+                    this, 7, terug, android.app.PendingIntent.FLAG_UPDATE_CURRENT));
+        } catch (Exception e) { Log.e(TAG, "Onderhoud-alarm", e); }
         Log.i(TAG, "Onderhoud tot " + tot);
     }
 
