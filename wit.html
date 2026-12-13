@@ -389,12 +389,15 @@
   .dia .bijschrift .van { font-size: 2.6vmin; margin-top: var(--s1); color: #E6E6E6; }
   .dia .bijschrift:empty { display: none; }
   /* Hold a photo 2 s: ask whether it may go (for family; oma confirms nothing by accident) */
-  .dia .weg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80vw, 90vmin); background: var(--wit); color: var(--ink);
+  .verstop { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); }
+  .verstop[hidden] { display: none; }
+  .dia .weg, .verstop .weg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80vw, 90vmin); background: var(--wit); color: var(--ink);
               border-radius: 4vmin; padding: var(--s6); text-align: center; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.35); }
-  .dia .weg h2 { font-size: 4.4vmin; line-height: 1.2; text-wrap: balance; }
-  .dia .weg p { font-size: 3vmin; margin-top: var(--s2); color: var(--ink); opacity: .75; text-wrap: pretty; }
-  .dia .weg .rij { display: flex; gap: var(--s4); justify-content: center; margin-top: var(--s6); }
-  .dia .weg .knop { border: 0.4vmin solid var(--ink); }
+  .dia .weg h2, .verstop .weg h2 { font-size: 4.4vmin; line-height: 1.2; text-wrap: balance; }
+  .dia .weg p, .verstop .weg p { font-size: 3vmin; margin-top: var(--s2); color: var(--ink); opacity: .75; text-wrap: pretty; }
+  .dia .weg .rij, .verstop .weg .rij { display: flex; gap: var(--s4); justify-content: center; margin-top: var(--s6); }
+  .dia .weg .knop, .verstop .weg .knop { border: 0.4vmin solid var(--ink); }
+  .verstop .weg .knop.hoofd { background: var(--ink); border-color: var(--ink); color: var(--wit); }
   .dia .weg .knop.rood { background: #A3231A; border-color: #A3231A; color: #fff; }
   html.groot .lijst, html.groot .vel .items, html.groot .vel .dagitems { zoom: 1.18; }
 
@@ -549,6 +552,16 @@
       <button class="knop zacht" id="feestVolgende">Volgende verjaardag</button>
     </div>
   </section>
+
+  <!-- Hold an appointment of today 2 seconds: hide it from the screens (only what you see; the app can put it back) -->
+  <div class="verstop" id="verstop" hidden>
+    <div class="weg" role="dialog" aria-labelledby="verstopTitel">
+      <h2 id="verstopTitel">Deze afspraak verstoppen?</h2>
+      <p id="verstopWat"></p>
+      <p>Dan staat hij niet meer op het scherm. In de app kun je hem terugzetten.</p>
+      <div class="rij"><button class="knop" id="verstopHouden">Laten staan</button><button class="knop hoofd" id="verstopJa">Verstoppen</button></div>
+    </div>
+  </div>
 
   <section class="dia" id="dia" aria-label="Foto's. Raak het scherm aan om terug te gaan." aria-hidden="true">
     <img alt=""><img alt="">
@@ -781,9 +794,11 @@
     const lijst = [];  // the family's message is not in the list: it stays fixed above it (tekenVastBericht)
     lijst.push(el('p', 'kop', 'Vandaag'));
     for (const i of uniek(s.items)) {
+      if (i.id && netVerstopt(i.id)) continue;
       const titel = plat(i.titel);
       const r = el('div', 'rij ' + (i.fase === 'nu' ? 'nu' : i.fase === 'klaar' ? 'klaar' : ''));
       r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
+      if (i.agenda && i.id) { r.dataset.id = i.id; r.dataset.wat = titel + (i.heleDag ? ', vandaag de hele dag' : `, vandaag om ${i.tijd}`); }
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
@@ -938,7 +953,7 @@
     verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
@@ -1486,6 +1501,47 @@
     if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
+  // Hold an appointment of today 2 seconds: ask whether it may be hidden. Moving the finger (scrolling) cancels.
+  // Hiding is only visual: the hub leaves it out for the screens, the app gets a message and can put it back.
+  const NET_VERSTOPT = new Map();  // id -> time: hidden here, until the agenda from the hub follows
+  function netVerstopt(id) { const t = NET_VERSTOPT.get(id); return !!t && Date.now() - t < 60000; }
+  let verstopHoud = null, verstopRij = null, verstopStart = null, verstopKlok = null, verstopGehouden = false;
+  function sluitVerstop() { clearTimeout(verstopKlok); $('verstop').hidden = true; verstopRij = null; }
+  $('lijst').addEventListener('pointerdown', (e) => {
+    verstopGehouden = false;
+    const r = e.target.closest('.rij[data-id]');
+    if (!r || !DW.HUB || tab !== 'vandaag') return;
+    clearTimeout(verstopHoud); verstopStart = { x: e.clientX, y: e.clientY };
+    verstopHoud = setTimeout(() => {
+      verstopHoud = null; verstopGehouden = true; verstopRij = r;
+      $('verstopWat').textContent = r.dataset.wat || '';
+      $('verstopJa').disabled = false; $('verstopJa').textContent = 'Verstoppen';
+      $('verstop').hidden = false;
+      verstopKlok = setTimeout(sluitVerstop, 30000);  // nobody answers: it stays
+    }, 2000);
+  });
+  $('lijst').addEventListener('pointermove', (e) => {
+    if (verstopHoud && verstopStart && Math.hypot(e.clientX - verstopStart.x, e.clientY - verstopStart.y) > innerHeight * 0.02) { clearTimeout(verstopHoud); verstopHoud = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => $('lijst').addEventListener(n, () => { clearTimeout(verstopHoud); verstopHoud = null; }));
+  $('lijst').addEventListener('contextmenu', (e) => { if (e.target.closest('.rij[data-id]')) e.preventDefault(); });
+  $('lijst').addEventListener('click', (e) => { if (verstopGehouden) { verstopGehouden = false; e.stopPropagation(); } }, true);
+  $('verstop').addEventListener('click', (e) => { if (e.target === $('verstop')) sluitVerstop(); });
+  $('verstopHouden').addEventListener('click', sluitVerstop);
+  $('verstopJa').addEventListener('click', async () => {
+    const r = verstopRij; if (!r) return;
+    const id = r.dataset.id;
+    $('verstopJa').disabled = true; $('verstopJa').textContent = 'Bezig';
+    try {
+      const a = await DW.hubFetch('/api/tablet/agenda/verstop', { method: 'POST', body: JSON.stringify({ id }) });
+      if (a.status === 403) { const j = await a.json().catch(() => ({})); sluitVerstop(); toonMelding(j.fout || 'Dit kan hier niet'); return; }
+      if (!a.ok && a.status !== 404) throw new Error('HTTP ' + a.status);
+    } catch (e) { $('verstopJa').disabled = false; $('verstopJa').textContent = 'Lukte niet, nog eens'; return; }
+    NET_VERSTOPT.set(id, Date.now());
+    sluitVerstop(); toonMelding('Afspraak verstopt');
+    render(DW.nu());
+  });
+
   // Hold a photo 2 seconds: ask whether it may go. While asking, the slideshow stands still on that photo.
   let diaHoud = null, diaGehouden = false, wegFoto = null, wegKlok = null;
   // "Toegevoegd op 10 december, 3 dagen geleden" (counted in calendar days)

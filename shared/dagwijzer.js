@@ -407,7 +407,7 @@ const DW = (() => {
       return {
         tijd: a.heleDag ? '00:00' : a.tijd, duur: a.heleDag ? 0 : a.duur || 30,
         titel: esc(titel), icoon: esc(oudEmoji(icoon)), hint: esc(a.locatie || omschrijving || ''),
-        datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
+        id: a.id || null, datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
         melding: /#melding/i.test(a.beschrijving || ''), zin: '',
       };
     });
