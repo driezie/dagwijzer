@@ -1069,6 +1069,15 @@
     inst.kleur = k.dataset.waarde; bewaar(); pasToe();
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
   });
+  // A theme chosen in the app: the frame's own colour id ('bos'), or one of the app's themes mapped to the nearest colour
+  const APP_THEMA = { zacht: 'zee', lucht: 'zee', papier: 'zand', natuur: 'bos', donker: 'lavendel', contrast: 'contrast' };
+  window.addEventListener('dw-opdracht', (e) => {
+    const o = e.detail || {};
+    if (o.type !== 'thema') return;
+    const k = KLEUREN.some((x) => x.id === o.waarde) ? o.waarde : APP_THEMA[o.waarde];
+    if (!k || k === (inst.kleur || 'zee')) return;
+    inst.kleur = k; bewaar(); pasToe(); lampjeNu = null; render(DW.nu());
+  });
   function pasToe() {
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
@@ -1107,7 +1116,7 @@
   pasToe();
 
   // ── Notice bottom right when a change from the admin page arrives ──
-  const MELDINGEN = { herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
+  const MELDINGEN = { thema: 'Kleuren aangepast', herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
     bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
   let meldingKlok = null;
   function toonMelding(tekst) {

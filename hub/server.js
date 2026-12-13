@@ -1166,7 +1166,8 @@ const server = http.createServer(async (req, res) => {
       if (!OPDRACHTEN.has(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
       const tijd = Date.now();
       staat.opdrachten.push({ type, waarde: waarde ?? null, tijd });
-      if (type === 'bericht' || type === 'bericht-weg') staat.lijstOpdrachten.push({ type, waarde: waarde ?? null, tijd });
+      // Messages and the theme also go to the photo frame (it maps the theme to its own colour themes)
+      if (type === 'bericht' || type === 'bericht-weg' || type === 'thema') staat.lijstOpdrachten.push({ type, waarde: waarde ?? null, tijd });
       if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
       if (type === 'bericht-weg') staat.laatsteBericht = null;
       gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []), ...(type === 'thema' ? ['thema'] : []));
