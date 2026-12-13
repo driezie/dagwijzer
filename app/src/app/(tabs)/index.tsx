@@ -179,7 +179,7 @@ export default function Vandaag() {
           <Row icon="live" tegel={{ bg: 'tegelGroen' }} titel="Live meekijken" sub="Zie en bedien de fotolijst" onPress={() => router.push('/live')} />
           <Row icon="refresh" tegel={{ bg: 'tegelGrijs' }} titel="Fotolijst herladen" chevron={false}
             onPress={() => void doe(() => hub('/api/beheer/lijst/opdracht', { type: 'herladen' }), 'De fotolijst herlaadt binnen een minuut.')} />
-          <Row icon="palette" tegel={{ bg: 'tegelPaars' }} titel="Kleurthema" sub={t.thema ? `Nu: ${t.thema}` : undefined} onPress={() => router.push('/thema')} />
+          <Row icon="palette" tegel={{ bg: 'tegelPaars' }} titel="Kleurthema" sub="Kleuren van de fotolijst" onPress={() => router.push('/thema')} />
         </Group>
       </Section>
 
