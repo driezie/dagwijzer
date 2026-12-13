@@ -58,6 +58,13 @@ Alle teksten staan in [teksten.md](teksten.md), de screenshots in [screenshots/i
 
 ## Oma verhuizen naar api.nuenzo.nl (eerst dit, dan pas de nieuwe app)
 
+**Gedaan op 13 december 2026, 21:40.** `dagwijzer-nuenzo` draait nu met oma's gegevens en instellingen, op
+api.nuenzo.nl en dagwijzer.driezie.studio, met poort 5500 voor meekijken. De fotolijst meldde zich binnen een minuut.
+Back-ups van beide oude volumes staan op server tempelaar in `/root/verhuizing-20261213/`. Oma's oude app
+`lylsh61oajxb975lvfi4fkwh` staat gestopt (zelfde domein, dus niet zomaar weer starten). Nog open: het tabletscherm
+was al dagen offline (batterij 1%), de DNS van nuenzo.nl werkt nog niet bij Cloudflare, en het Frameo-testscherm
+moet opnieuw gekoppeld worden.
+
 Beide hubs draaien op server tempelaar. Plan: de hub `dagwijzer-nuenzo` neemt oma's gegevens en sleutels over en
 antwoordt op **beide** adressen. Dan merken oma's scherm, de fotolijst en de telefoons van de familie niets.
 
