@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Melding, T } from '@/components/ui';
+import { Beweeg, Lijst } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
 import { Button, ButtonRij, Card, Chip, Group, IconTile, LinkButton, Row, Section } from '@/components/ui/kit';
@@ -101,6 +102,8 @@ export default function Vandaag() {
       </Section>
 
       <Section titel="Bericht voor oma" actie={<LinkButton label="Nieuw" onPress={() => router.push('/bericht')} />}>
+        <Lijst>
+        <Beweeg key={lb?.id ?? 'geen-bericht'}>
         {lb ? (
           <Card>
             <View style={st.rij}>
@@ -110,9 +113,11 @@ export default function Vandaag() {
                 <T v="footnote" kleur={C.muted}>Van {lb.van}, {geleden(lb.tijd)}</T>
               </View>
             </View>
-            {aw ? <Chip soort="ok" icon="heart" label={`Oma antwoordde "${aw.tekst}" om ${uur(aw.tijd)}`} />
-              : gelezen ? <Chip soort="ok" label={`Gelezen om ${uur(gelezen.tijd)}`} />
-              : <Chip soort="neutraal" label="Nog niet gelezen" />}
+            <Beweeg key={aw ? 'antwoord' : gelezen ? 'gelezen' : 'ongelezen'}>
+              {aw ? <Chip soort="ok" icon="heart" label={`Oma antwoordde "${aw.tekst}" om ${uur(aw.tijd)}`} />
+                : gelezen ? <Chip soort="ok" label={`Gelezen om ${uur(gelezen.tijd)}`} />
+                : <Chip soort="neutraal" label="Nog niet gelezen" />}
+            </Beweeg>
             <ButtonRij>
               <Button label="Nieuw bericht" stijl="tinted" onPress={() => router.push('/bericht')} />
               <Button label="Weghalen" stijl="bordered" onPress={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van het scherm.')} />
@@ -130,9 +135,12 @@ export default function Vandaag() {
             </View>
           </Card>
         )}
+        </Beweeg>
+        </Lijst>
       </Section>
 
       {volgende ? (
+        <Beweeg key={`straks-${volgende.tijd}-${volgende.titel}`}>
         <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Dagritme" onPress={() => router.push('/ritme')} />}>
           <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent het dagritme">
             <View style={st.rij}>
@@ -145,18 +153,23 @@ export default function Vandaag() {
             </View>
           </Card>
         </Section>
+        </Beweeg>
       ) : null}
 
       <Section titel="Foto's" onPress={() => router.push('/fotos')} actie={<LinkButton label="Alle" onPress={() => router.push('/fotos')} />}>
         {fotos.length ? (
+          <Lijst>
           <View style={st.strip}>
             {[...fotos.slice(0, 4), ...Array(Math.max(0, 4 - fotos.length)).fill(null)].map((x: (typeof fotos)[number] | null, i) => x ? (
-              <Pressable key={x.id} onPress={() => router.push('/fotos')} accessibilityRole="button"
-                accessibilityLabel={x.tekst ? `Foto: ${x.tekst}` : `Foto${x.van ? ` van ${x.van}` : ''}`} style={st.vak}>
-                <Image source={beeldBron(`/api/beheer/foto/${x.id}.jpg`)} style={st.beeld} contentFit="cover" />
-              </Pressable>
-            ) : <View key={`leeg${i}`} style={[st.vak, st.leeg]} />)}
+              <Beweeg key={x.id} style={st.vak}>
+                <Pressable onPress={() => router.push('/fotos')} accessibilityRole="button"
+                  accessibilityLabel={x.tekst ? `Foto: ${x.tekst}` : `Foto${x.van ? ` van ${x.van}` : ''}`} style={st.beeld}>
+                  <Image source={beeldBron(`/api/beheer/foto/${x.id}.jpg`)} style={st.beeld} contentFit="cover" transition={200} />
+                </Pressable>
+              </Beweeg>
+            ) : <Beweeg key={`leeg${i}`} style={[st.vak, st.leeg]}>{null}</Beweeg>)}
           </View>
+          </Lijst>
         ) : null}
         <Button label="Foto toevoegen" stijl="tinted" icon="camera" onPress={() => router.push('/fotos')} />
       </Section>

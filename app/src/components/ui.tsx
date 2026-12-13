@@ -8,6 +8,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
+import { binnenOmhoog, schuif, weg } from '@/components/ui/motion';
+import Animated from 'react-native-reanimated';
 import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
 
 export function T({ v = 'body', kleur = C.ink, style, ...p }: TextProps & { v?: TypeVariant; kleur?: string }) {
@@ -126,9 +128,10 @@ export function Veld({ label, uitleg, style, ...p }: TextInputProps & { label: s
 export function Melding({ tekst, fout }: { tekst?: string | null; fout?: boolean }) {
   if (!tekst) return null;
   return (
-    <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[s.melding, { backgroundColor: fout ? C.badBg : C.okBg }]}>
+    <Animated.View key={tekst} entering={binnenOmhoog} exiting={weg} layout={schuif}
+      accessibilityLiveRegion="polite" accessibilityRole="alert" style={[s.melding, { backgroundColor: fout ? C.badBg : C.okBg }]}>
       <T v="subhead" kleur={fout ? C.badInk : C.okInk}>{tekst}</T>
-    </View>
+    </Animated.View>
   );
 }
 

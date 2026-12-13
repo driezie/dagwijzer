@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Kaart, Knop, Knoppen, Laden, Melding, Scherm, T } from '@/components/ui';
+import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, MaxWidth, Radius, Space } from '@/constants/theme';
 import { beeldBron, hub, useHub } from '@/lib/api';
 import { kiesFotos, stuurFoto } from '@/lib/foto';
@@ -79,14 +80,18 @@ export default function FotosScherm() {
       <View style={[st.raster, { marginTop: Space.xl }]}>
         {!data && bezig ? <Laden /> : null}
         {data && !fotos.length ? <T v="body" kleur={C.muted}>Er staan nog geen foto&apos;s klaar.</T> : null}
+        <Lijst>
         {fotos.map((f) => (
-          <Pressable key={f.id} onLongPress={() => haalWeg(f)} onPress={() => haalWeg(f)} accessibilityRole="button"
+          <Beweeg key={f.id}>
+          <Pressable onLongPress={() => haalWeg(f)} onPress={() => haalWeg(f)} accessibilityRole="button"
             accessibilityLabel={`Foto${f.van ? ` van ${f.van}` : ''}, ${geleden(f.tijd)}${f.tekst ? `, ${f.tekst}` : ''}`}
             accessibilityHint="Tik om de foto weg te halen">
             <Image source={beeldBron(`/api/beheer/foto/${f.id}.jpg`)} style={{ width: vak, height: vak, borderRadius: Radius.sm, backgroundColor: C.soft }}
-              contentFit="cover" cachePolicy="disk" recyclingKey={f.id} transition={0} />
+              contentFit="cover" cachePolicy="disk" recyclingKey={f.id} transition={200} />
           </Pressable>
+          </Beweeg>
         ))}
+        </Lijst>
       </View>
 
       <Kaart titel="Familielink" style={{ marginTop: Space.xl }}>

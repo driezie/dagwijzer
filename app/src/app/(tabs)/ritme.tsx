@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { Kaart, Keuze, Knop, Knoppen, Laden, Melding, Rij, Scherm, T } from '@/components/ui';
+import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, Space } from '@/constants/theme';
 import { dagenTekst } from '@/lib/format';
 import { bewaarDagdelen, laadRitme, standaardRitme, useRitme } from '@/lib/ritme';
@@ -40,12 +41,16 @@ export default function RitmeScherm() {
       {r ? (
         <>
           <Kaart titel="Momenten" rechts={r.standaard ? <T v="footnote" kleur={C.muted}>standaard</T> : null}>
+            <Lijst>
             {r.ritme.length ? r.ritme.map((m, i) => (
-              <Rij key={`${m.tijd}-${i}`} laatste={i === r.ritme.length - 1}
+              <Beweeg key={`${m.tijd}-${m.titel}`}>
+              <Rij laatste={i === r.ritme.length - 1}
                 titel={`${m.tijd}  ${m.icoon ? m.icoon + ' ' : ''}${m.titel}`}
                 sub={`${m.duur} minuten, ${dagenTekst(m.dagen).toLowerCase()}${m.hint ? `. ${m.hint}` : ''}`}
                 onPress={() => router.push({ pathname: '/moment', params: { i: String(i) } })} />
-            )) : <T v="body" kleur={C.muted}>Nog geen vaste momenten.</T>}
+              </Beweeg>
+            )) : <Beweeg key="leeg"><T v="body" kleur={C.muted}>Nog geen vaste momenten.</T></Beweeg>}
+            </Lijst>
             <Knoppen>
               <Knop label="Moment toevoegen" onPress={() => router.push({ pathname: '/moment', params: { i: '-1' } })} />
             </Knoppen>
