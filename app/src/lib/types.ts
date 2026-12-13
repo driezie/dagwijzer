@@ -26,5 +26,6 @@ export type AgendaItem = { titel: string; locatie: string; heleDag: boolean; dat
 export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean };
-export type Meldingen = { antwoord: boolean; storing: boolean; batterij: boolean; foto: boolean };
+/** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
+export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };

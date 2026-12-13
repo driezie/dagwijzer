@@ -10,6 +10,7 @@ import type { Meldingen } from '@/lib/types';
 
 const SOORTEN: { key: keyof Meldingen; titel: string; sub: string }[] = [
   { key: 'antwoord', titel: 'Oma antwoordt', sub: 'Als oma op een antwoordknop tikt' },
+  { key: 'gelezen', titel: 'Oma heeft gelezen', sub: 'Als oma je bericht op het scherm gelezen heeft' },
   { key: 'storing', titel: 'Scherm offline', sub: 'Scherm of fotolijst offline, en weer online' },
   { key: 'foto', titel: 'Nieuwe foto', sub: 'Iemand stuurde een foto via de familielink' },
 ];
@@ -64,7 +65,7 @@ export default function MeldingenScherm() {
         {soorten ? (
           <FieldGroup.Section title="Waarvoor">
             {SOORTEN.map((s) => (
-              <Switch key={s.key} label={s.titel} value={soorten[s.key]} disabled={bezig || !aan}
+              <Switch key={s.key} label={s.titel} value={soorten[s.key] ?? true} disabled={bezig || !aan}
                 onValueChange={(v) => void zet(aan, { ...soorten, [s.key]: v })} />
             ))}
             <FieldGroup.SectionFooter>

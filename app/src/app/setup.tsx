@@ -40,7 +40,7 @@ export default function Setup() {
   async function meldingenAan() {
     setBezig(true); setFout(null);
     try {
-      await zetPushAan({ antwoord: true, storing: true, batterij: false, foto: true });
+      await zetPushAan({ antwoord: true, gelezen: true, storing: true, batterij: false, foto: true });
       verder();
     } catch (e) {
       setFout((e as Error).message);
@@ -71,7 +71,7 @@ export default function Setup() {
                 onSubmitEditing={() => void bewaarNaam()} uitleg="Zo ziet oma van wie een bericht komt." style={{ fontSize: 20 }} />
             </>
           ) : stap === 1 ? (
-            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma antwoordt op een bericht, of als het scherm offline gaat." />
+            <Kop icon="bell" titel="Meldingen aanzetten?" tekst="Je krijgt een melding als oma je bericht gelezen heeft of erop antwoordt, en als het scherm offline gaat." />
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${getSessie()?.naam && getSessie()?.naam !== 'Telefoon' ? `, ${getSessie()?.naam}` : ''}`}
