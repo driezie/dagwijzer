@@ -207,11 +207,68 @@ function maakKoppelcode() {
   koppelcodes.push(k);
   return { code: `${code.slice(0, 4)}-${code.slice(4)}`, verloopt: k.verloopt };
 }
-function gebruikKoppelcode(invoer) {
+// Used codes, for 10 minutes: hash → { naam, tot }. So the photo frame can show "Gekoppeld met Sanne"; never the code itself.
+const gebruikteCodes = new Map();
+function gebruikKoppelcode(invoer, naam) {
   const h = sha256(normaliseerCode(invoer));
   const k = koppelcodes.find((x) => gelijk(x.hash, h) && x.verloopt > Date.now());
-  if (k) koppelcodes = koppelcodes.filter((x) => x !== k);
+  if (k) {
+    koppelcodes = koppelcodes.filter((x) => x !== k);
+    ruimOp(gebruikteCodes);
+    gebruikteCodes.set(h, { naam: naam || 'Telefoon', verloopt: Date.now() + 10 * 60e3 });
+  }
   return !!k;
+}
+// State of a code for the photo frame that shows it: used (by whom), still open, or expired/unknown
+function koppelcodeStatus(invoer) {
+  const h = sha256(normaliseerCode(invoer));
+  ruimOp(gebruikteCodes);
+  const g = gebruikteCodes.get(h);
+  if (g) return { gebruikt: true, naam: g.naam, verlopen: false };
+  const open = koppelcodes.some((x) => gelijk(x.hash, h) && x.verloopt > Date.now());
+  return { gebruikt: false, verlopen: !open };
+}
+const codeGeldigVorm = (c) => c.length === 8 && [...c].every((t) => CODE_TEKENS.includes(t));
+// The hub's public address: PUBLIEKE_URL, otherwise from the request (behind Traefik: X-Forwarded-Proto)
+function publiekAdres(req) {
+  if (CFG.publiekeUrl) return CFG.publiekeUrl;
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().replace(/[^A-Za-z0-9.:\[\]-]/g, '');
+  return `${proto === 'https' ? 'https' : 'http'}://${host}`;
+}
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// /k/<CODE>: what the phone camera opens after scanning the QR code on the photo frame. It tries the app at once;
+// it never says whether the code is valid (no oracle), the app checks that when pairing.
+function koppelPagina(code, hub) {
+  const app = `dagwijzer://koppelen?koppel=${code}&hub=${encodeURIComponent(hub)}`;
+  const leesbaar = `${code.slice(0, 4)}-${code.slice(4)}`;
+  return `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dagwijzer koppelen</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #F4F7FA; color: #0B2A3F; }
+  main { max-width: 28rem; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 24px; text-align: center; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0; text-wrap: balance; }
+  p { font-size: 18px; line-height: 1.5; margin: 0; text-wrap: pretty; }
+  .knop { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 24px; border-radius: 28px;
+          background: #0B2A3F; color: #fff; font-size: 20px; font-weight: 600; text-decoration: none; }
+  .code { font-size: 40px; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; user-select: all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Koppel je telefoon aan Dagwijzer</h1>
+  <a class="knop" href="${escHtml(app)}">Open de Dagwijzer-app</a>
+  <p>Heb je de app nog niet? Installeer hem eerst, open hem en typ deze code.</p>
+  <p class="code">${leesbaar}</p>
+</main>
+<script>location.href = ${JSON.stringify(app).replace(/</g, '\\u003c')};</script>
+</body>
+</html>`;
 }
 // Google for the app (PKCE): the state remembers where to return to; after Google a 2-minute exchange code
 const appStates = new Map();  // state → { terug, uitdaging, verloopt }
@@ -833,6 +890,14 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (p === '/gezond') return stuur(res, 200, { ok: true });
+    // The QR code on the photo frame leads here (public, never indexed)
+    if (p.startsWith('/k/') && req.method === 'GET') {
+      const code = p.slice(3);
+      if (!codeGeldigVorm(code)) return stuur(res, 404, 'Niet gevonden', 'text/plain; charset=utf-8');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      return stuur(res, 200, koppelPagina(code, publiekAdres(req)), 'text/html; charset=utf-8');
+    }
 
     // CORS voor de tablet (de kiosk-app laadt Dagwijzer lokaal)
     if (p.startsWith('/api/tablet/')) {
@@ -881,6 +946,19 @@ const server = http.createServer(async (req, res) => {
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
           return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
+        }
+        // Pairing a phone from the photo frame: it shows the code and a QR code (link to /k/<code>)
+        if (p === '/api/tablet/koppelcode' && req.method === 'POST') {
+          if (venster(koppelcodesGemaakt, 3600e3).n >= 20) return stuur(res, 429, { fout: 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.' });
+          koppelcodesGemaakt.n++;
+          const k = maakKoppelcode();
+          log('Koppelcode getoond op de fotolijst');
+          return stuur(res, 200, { ...k, link: `${publiekAdres(req)}/k/${normaliseerCode(k.code)}` });
+        }
+        if (p === '/api/tablet/koppelcode/status' && req.method === 'GET') {
+          const code = normaliseerCode(url.searchParams.get('code'));
+          if (!codeGeldigVorm(code)) return stuur(res, 400, { fout: 'ongeldige code' });
+          return stuur(res, 200, koppelcodeStatus(code));
         }
         if (p === '/api/tablet/live/wacht' && req.method === 'GET') return lijstWacht(res);
         // The frame reports what went wrong with live viewing, so it shows on the admin page and in the log
@@ -1063,7 +1141,7 @@ const server = http.createServer(async (req, res) => {
         wisselcodes.delete(sha256(invoer.google));  // once, also when the verifier is wrong
         const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
         if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
-      } else if (gebruikKoppelcode(invoer.code)) door = 'koppelcode';
+      } else if (gebruikKoppelcode(invoer.code, tekstVeld(invoer.naam, 40))) door = 'koppelcode';
       if (!door) {
         if (venster(koppelFouten, 10 * 60e3).n++ === 29) log('Telefoon koppelen: te veel foute pogingen, 10 minuten op slot');
         await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze code klopt niet of is verlopen.' });

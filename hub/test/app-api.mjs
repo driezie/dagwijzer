@@ -98,6 +98,46 @@ try {
   const sleutel = goed.json.sleutel;
   check('dubbel inwisselen geeft 401', (await koppel({ code: kc.json.code, naam: 'Nog een', platform: 'android' })).status === 401);
 
+  console.log('Koppelen vanaf de fotolijst (code en QR)');
+  var LIJSTK = { Authorization: 'Bearer test-lijst-token-1234567890' };
+  var fk = (pad, opties = {}) => fetch(BASIS + pad, opties);
+  check('koppelcode op de fotolijst zonder sleutel geeft 401', (await fk('/api/tablet/koppelcode', { method: 'POST' })).status === 401);
+  check('koppelcode op de fotolijst met de schermsleutel mag niet', (await fk('/api/tablet/koppelcode', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' } })).status !== 200);
+  const lk = await fk('/api/tablet/koppelcode', { method: 'POST', headers: LIJSTK });
+  const lkj = await lk.json();
+  const kaal = String(lkj.code).replace('-', '');
+  check('fotolijst krijgt code, verlooptijd en link', lk.status === 200 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(lkj.code) &&
+    Math.abs(lkj.verloopt - Date.now() - 10 * 60e3) < 5000 && lkj.link === `${BASIS}/k/${kaal}`, JSON.stringify(lkj));
+  check('CORS-kop op de koppelcode van de fotolijst', lk.headers.get('access-control-allow-origin') === '*');
+  check('log: koppelcode getoond op de fotolijst', (await vraag('/api/beheer/status', { cookie })).json.log.some((r) => r.tekst === 'Koppelcode getoond op de fotolijst'));
+  const kst = async (c) => { const r = await fk(`/api/tablet/koppelcode/status?code=${encodeURIComponent(c)}`, { headers: LIJSTK }); return { status: r.status, json: await r.json() }; };
+  let ks = await kst(kaal);
+  check('status van een open code', ks.status === 200 && ks.json.gebruikt === false && ks.json.verlopen === false && !('naam' in ks.json), JSON.stringify(ks));
+  check('status zonder sleutel geeft 401', (await fk(`/api/tablet/koppelcode/status?code=${kaal}`)).status === 401);
+  check('status met een onzincode geeft 400', (await kst('abc')).status === 400);
+  ks = await kst('22222222');
+  check('status van een onbekende code: verlopen', ks.status === 200 && ks.json.gebruikt === false && ks.json.verlopen === true);
+  const kop = await vraag('/api/app/koppel', { body: { code: lkj.code.toLowerCase(), naam: 'Sanne', platform: 'android' } });
+  check('telefoon koppelt met de code van de fotolijst', kop.status === 200 && kop.json.sleutel.startsWith('dwa_'), JSON.stringify(kop.json));
+  ks = await kst(lkj.code);
+  check('status na koppelen: gebruikt door Sanne', ks.json.gebruikt === true && ks.json.naam === 'Sanne' && ks.json.verlopen === false, JSON.stringify(ks.json));
+  await vraag('/api/app/uitloggen', { methode: 'POST', sleutel: kop.json.sleutel });  // keep the phone list as it was
+  // The page the QR code opens
+  const qp = await fk(`/k/${kaal}`);
+  const qh = await qp.text();
+  check('/k/<code> is een openbare pagina', qp.status === 200 && (qp.headers.get('content-type') || '').startsWith('text/html'));
+  check('/k/<code> wordt niet geïndexeerd', /noindex/.test(qp.headers.get('x-robots-tag') || '') && qh.includes('<meta name="robots" content="noindex'));
+  const diep = `dagwijzer://koppelen?koppel=${kaal}&amp;hub=${encodeURIComponent(BASIS)}`;
+  check('/k/<code> heeft de knop naar de app met koppel= en hub=', qh.includes(`href="${diep}"`) && qh.includes('Open de Dagwijzer-app') && !qh.includes('?code='), qh.slice(0, 200));
+  check('/k/<code> opent de app meteen', qh.includes(`location.href = "dagwijzer://koppelen?koppel=${kaal}&hub=${encodeURIComponent(BASIS)}"`));
+  check('/k/<code> toont de code en de uitleg', qh.includes(lkj.code) && qh.includes('Heb je de app nog niet? Installeer hem eerst, open hem en typ deze code.'));
+  check('/k/<code> zonder gedachtestreepjes', !/—|--/.test(qh.replace(/<!--[\s\S]*?-->/g, '')));
+  const onbekend = await fk('/k/22222222');
+  check('/k/ met een onbekende code ziet er hetzelfde uit (geen orakel)', onbekend.status === 200 && (await onbekend.text()).includes('22222222'.slice(0, 4) + '-2222'));
+  for (const fout of ['abcdefgh', '2222222', '222222222', 'OOOOOOOO', '%3Cscript%3E', 'K7QM-3XPA']) {
+    check(`/k/${fout} geeft 404`, (await fk(`/k/${fout}`)).status === 404);
+  }
+
   console.log('Sleutel gebruiken');
   const st = await vraag('/api/beheer/status', { sleutel });
   check('sleutel werkt op /api/beheer/status', st.status === 200 && 'online' in st.json);
@@ -394,9 +434,10 @@ try {
 
   console.log('Rem op koppelcodes');
   let codes = [];
-  for (let i = 0; i < 19; i++) codes.push(await vraag('/api/beheer/koppelcode', { body: {}, cookie }));
-  check('tot 20 koppelcodes per uur', codes.slice(0, 18).every((r) => r.status === 200));
-  check('daarboven 429', codes[18].status === 429 && codes[18].json.fout === 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.', JSON.stringify(codes.map((r) => r.status)));
+  for (let i = 0; i < 18; i++) codes.push(await vraag('/api/beheer/koppelcode', { body: {}, cookie }));
+  check('tot 20 koppelcodes per uur (ook die van de fotolijst tellen mee)', codes.slice(0, 17).every((r) => r.status === 200), JSON.stringify(codes.map((r) => r.status)));
+  check('daarboven 429', codes[17].status === 429 && codes[17].json.fout === 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.', JSON.stringify(codes.map((r) => r.status)));
+  check('daarboven ook 429 op de fotolijst', (await fk('/api/tablet/koppelcode', { method: 'POST', headers: LIJSTK })).status === 429);
 
   console.log('Hartslag van de pagina op de fotolijst');
   const LIJSTH = { Authorization: 'Bearer test-lijst-token-1234567890' };
