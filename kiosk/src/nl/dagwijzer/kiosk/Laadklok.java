@@ -18,17 +18,22 @@ class Laadklok extends View {
 
     private final Paint lijn = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint vlak = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int achter;
+    private int achter;
     private long start = -1;
 
     Laadklok(Context ctx) {
         super(ctx);
-        achter = ctx.getResources().getColor(R.color.opstart, ctx.getTheme());
-        int kleur = ctx.getResources().getColor(R.color.logo, ctx.getTheme());
-        lijn.setColor(kleur);
         lijn.setStyle(Paint.Style.STROKE);
         lijn.setStrokeCap(Paint.Cap.ROUND);
-        vlak.setColor(kleur);
+        kleuren(Hoofd.opstartAchter(ctx), Hoofd.opstartLogo(ctx));
+    }
+
+    /** Colours of the chosen theme (the page passes them on through Kiosk.opstartKleur). */
+    void kleuren(int achter, int logo) {
+        this.achter = achter;
+        lijn.setColor(logo);
+        vlak.setColor(logo);
+        invalidate();
     }
 
     /** Back to frame 0 (the still logo); the animation runs while the view is visible. */

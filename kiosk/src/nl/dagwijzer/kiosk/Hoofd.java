@@ -117,8 +117,9 @@ public class Hoofd extends Activity {
         });
 
         web.addJavascriptInterface(brug, "Kiosk");
-        // Zelfde kleur als het opstartscherm: nooit een witte flits terwijl de pagina laadt
-        web.setBackgroundColor(getResources().getColor(R.color.opstart, getTheme()));
+        // Zelfde kleur als het opstartscherm (in de kleur van het gekozen thema): nooit een witte flits terwijl de pagina laadt
+        web.setBackgroundColor(opstartAchter(this));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(opstartAchter(this)));
 
         // Opstartscherm (zelfde tekening als het startvenster uit het thema) bovenop de WebView.
         // Pas als Dagwijzer laat weten dat alles op zijn plek staat (Kiosk.klaar()), vervaagt het: geen verspringen.
@@ -347,6 +348,19 @@ public class Hoofd extends Activity {
     }
 
     SharedPreferences prefs() { return getSharedPreferences("dagwijzer", MODE_PRIVATE); }
+
+    // Start screen colours: those of the page's colour theme, once the page has told us (otherwise the built-in ones)
+    static int opstartAchter(android.content.Context c) {
+        return c.getSharedPreferences("dagwijzer", MODE_PRIVATE).getInt("opstartAchter", c.getResources().getColor(R.color.opstart, c.getTheme()));
+    }
+    static int opstartLogo(android.content.Context c) {
+        return c.getSharedPreferences("dagwijzer", MODE_PRIVATE).getInt("opstartLogo", c.getResources().getColor(R.color.logo, c.getTheme()));
+    }
+    void zetOpstartKleur(int achter, int logo) {
+        if (opstart != null) opstart.kleuren(achter, logo);
+        if (web != null) web.setBackgroundColor(achter);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(achter));
+    }
 
     void opUi(Runnable r) { hand.post(r); }
 

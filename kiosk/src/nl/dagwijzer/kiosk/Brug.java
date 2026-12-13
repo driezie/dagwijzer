@@ -61,6 +61,16 @@ public class Brug {
     }
     String bundelVersie() { return config.optString("wwwVersie", "ingebouwd"); }
 
+    /** The page's colour theme (background and logo, e.g. "#16361F"): the start screen uses it from now on. */
+    @JavascriptInterface
+    public void opstartKleur(String achter, String logo) {
+        try {
+            int a = android.graphics.Color.parseColor(achter.trim()), l = android.graphics.Color.parseColor(logo.trim());
+            app.prefs().edit().putInt("opstartAchter", a).putInt("opstartLogo", l).apply();
+            app.opUi(() -> app.zetOpstartKleur(a, l));
+        } catch (Exception ignored) { /* not a colour: keep the old one */ }
+    }
+
     /** De pagina staat helemaal klaar: het opstartscherm van de app mag weg. */
     @JavascriptInterface
     public void klaar() { app.klaar(); }

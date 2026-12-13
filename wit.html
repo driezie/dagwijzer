@@ -17,7 +17,7 @@
   /* Start screen: same colour and logo as the app's start window (kiosk/res/drawable/opstart.xml) and the boot animation,
      so boot → app → page look identical. It only goes once everything is in place: no shifting. */
   html { background: #121A30; }
-  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #121A30;
+  #opstart { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: var(--zwart); color: var(--aqua);
     display: flex; align-items: center; justify-content: center; transition: opacity .5s ease; }
   #opstart svg { width: 112px; height: 112px; display: block; }
   #opstart.weg { opacity: 0; pointer-events: none; }
@@ -358,10 +358,10 @@
 </head>
 <body>
   <div id="opstart" aria-hidden="true">
-    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="#F2D4A0" stroke-width="14"/>
-      <path class="uur" d="M100 100L136 118" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <path class="min" d="M100 100V54" fill="none" stroke="#F2D4A0" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="11" fill="#F2D4A0"/></svg>
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width="14"/>
+      <path class="uur" d="M100 100L136 118" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <path class="min" d="M100 100V54" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="11" fill="currentColor"/></svg>
   </div>
   <section class="links">
     <div class="lucht" id="lucht" aria-hidden="true"></div>
@@ -1058,6 +1058,11 @@
   function pasToe() {
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
+    // The app's start screen (the clock while it loads) takes the theme's colours from the next start on
+    if (window.Kiosk && window.Kiosk.opstartKleur) {
+      const st = getComputedStyle(document.documentElement);
+      try { window.Kiosk.opstartKleur(st.getPropertyValue('--zwart').trim(), st.getPropertyValue('--aqua').trim()); } catch (e) { /* older app */ }
+    }
     for (const k of $('keuzeKleur').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.kleur || 'zee')));
     document.documentElement.classList.toggle('groot', inst.tekst === 'groot');
     for (const k of $('keuzeTekst').children) k.setAttribute('aria-pressed', String(k.dataset.waarde === (inst.tekst || 'normaal')));
