@@ -184,9 +184,24 @@
   .rij.nu .ico { width: 11vmin; height: 11vmin; font-size: 7vmin; }
   .rij.nu .titel { font-size: 4.6vmin; font-weight: 700; letter-spacing: -0.02em; }
 
-  .bericht { background: var(--rij); border-radius: 4vmin; padding: var(--s5) var(--s6); display: flex; align-items: center; gap: var(--s5); margin-bottom: var(--s3); }
-  .bericht .tekst { flex: 1; font-size: 3.6vmin; text-wrap: pretty; }
-  .bericht .van { color: var(--grijs); font-size: 2.8vmin; }
+  /* The family's current message: a fixed card above the list in Vandaag and Week, and in one day. It never scrolls away. */
+  .vastbericht { flex: none; margin-top: var(--s5); }
+  .vel .vastbericht { margin-top: 0; }
+  .vastbericht[hidden] { display: none; }
+  .vastkaart { background: var(--rij); color: var(--wit); border-radius: 4vmin; padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
+  .vastkaart .tekst { display: block; width: 100%; min-height: 44px; padding: 0; background: none; color: inherit; text-align: left; }
+  .vastkaart .van { display: block; color: var(--grijs); font-size: 2.8vmin; }
+  .vastkaart .inhoud { font-size: 3.6vmin; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .vastkaart .antwoorden { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .vastkaart .antwoorden .knop { height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; }
+  .vastkaart .klaar { font-size: 2.8vmin; color: var(--grijs); }
+  /* Week and one day: compact, the text on at most two lines with the buttons beside it */
+  .vastkaart.compact { flex-direction: row; align-items: center; padding: var(--s3) var(--s3) var(--s3) var(--s5); }
+  .vastkaart.compact .tekst { flex: 1; min-width: 0; }
+  .vastkaart.compact .inhoud { font-size: 3vmin; -webkit-line-clamp: 2; }
+  .vastkaart.compact .antwoorden { flex: none; flex-wrap: nowrap; }
+  .vastkaart.compact .antwoorden .knop { height: 7vmin; padding: 0 var(--s5); font-size: 2.8vmin; }
+  .vastkaart.compact .klaar { white-space: nowrap; padding-right: var(--s3); }
   .knop { min-height: 44px; height: 9vmin; padding: 0 var(--s7); border-radius: 4.5vmin; background: var(--wit); color: var(--ink); font-size: 3vmin; flex: none; }
 
   .week { display: flex; flex-direction: column; gap: var(--s3); }
@@ -364,6 +379,7 @@
       </button>
       <button class="avatar" id="knopProfiel" aria-label="Profiel"></button>
     </div>
+    <div class="vastbericht" id="vastBericht" hidden></div>
     <div class="lijst" id="lijst"></div>
   </section>
 
@@ -469,6 +485,7 @@
 
   <section class="vel" id="velDag" hidden>
     <header><h2 id="dagTitel"></h2><button class="knop sluit">Sluiten</button></header>
+    <div class="vastbericht" id="vastBerichtDag" hidden></div>
     <div class="dagitems" id="dagItems"></div>
   </section>
 
@@ -649,16 +666,7 @@
 
   // ── Right: today ──
   function vandaagLijst(s) {
-    const lijst = [];
-    if (bericht) {
-      const k = el('div', 'bericht');
-      const t = el('div', 'tekst');
-      t.append(el('p', 'van', `Bericht van ${bericht.van}`), el('p', null, bericht.tekst));
-      const knop = el('button', 'knop', 'Lezen');
-      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht, true));
-      k.append(t, knop);
-      lijst.push(k);
-    }
+    const lijst = [];  // the family's message is not in the list: it stays fixed above it (tekenVastBericht)
     lijst.push(el('p', 'kop', 'Vandaag'));
     for (const i of uniek(s.items)) {
       const titel = plat(i.titel);
@@ -715,6 +723,46 @@
     render(DW.nu());  // the week key changes, so the list is rebuilt with the sideways slide
   }
 
+  // ── The family's current message as a fixed card: in Vandaag in full, in Week and one day compact ──
+  // It stays after reading and after answering ("Je antwoordde"), until the family takes it away, its "tot" date
+  // has passed (DW.BERICHT is then empty) or it is night. Answering works the same everywhere, through DW.beantwoord.
+  let vastSleutel = null;
+  function vastBerichtNu(d) {
+    const b = DW.BERICHT;
+    if (!b || !b.id || !b.tekst || DW.dagdeel(d).key === 'nacht') return null;
+    const h = DW.berichten().find((x) => x.id === b.id);
+    return { id: b.id, van: b.van, tekst: b.tekst, opties: b.opties && b.opties.length ? b.opties : ANTWOORDEN,
+      antwoord: (h && h.antwoord) || null, tijd: h && h.tijd };
+  }
+  function vastBerichtKaart(v, compact) {
+    const k = el('div', 'vastkaart' + (compact ? ' compact' : ''));
+    const t = el('button', 'tekst');  // tap the text: read it on the whole screen
+    t.setAttribute('aria-label', `Bericht van ${v.van} lezen`);
+    t.append(el('span', 'van', `Bericht van ${v.van}`), el('span', 'inhoud', v.tekst));
+    t.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === v.id) || v, true));
+    const rij = el('div', 'antwoorden');
+    if (v.antwoord) rij.append(el('p', 'klaar', `Je antwoordde: ${v.antwoord}`));
+    else {
+      for (const o of v.opties) {
+        const knop = el('button', 'knop', o);
+        knop.addEventListener('click', () => { DW.beantwoord(v.id, o); render(DW.nu()); });
+        rij.append(knop);
+      }
+    }
+    k.append(t, rij);
+    return k;
+  }
+  function tekenVastBericht(d) {
+    const v = vastBerichtNu(d);
+    const sleutel = JSON.stringify([v, tab]);
+    if (sleutel === vastSleutel) return;
+    vastSleutel = sleutel;
+    for (const [doel, compact] of [[$('vastBericht'), tab === 'week'], [$('vastBerichtDag'), true]]) {
+      doel.hidden = !v;
+      doel.replaceChildren(...(v ? [vastBerichtKaart(v, compact)] : []));
+    }
+  }
+
   // One day in full, opened from the week
   function toonDag(dag, n) {
     $('dagTitel').textContent = n === 0 ? 'Vandaag' : n === 1 ? 'Morgen' : `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
@@ -749,6 +797,7 @@
 
     links(d, dd);
     diaTijd(d, dd);
+    tekenVastBericht(d);
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
       tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);
