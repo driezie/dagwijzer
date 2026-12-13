@@ -1,0 +1,5 @@
+# nuenzo.nl: everything may be crawled
+User-agent: *
+Allow: /
+
+Sitemap: https://nuenzo.nl/sitemap.xml
