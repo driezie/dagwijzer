@@ -98,7 +98,14 @@ adb install -r uit-testlijst/dagwijzer-kiosk.apk
 adb shell dpm set-device-owner nl.dagwijzer.kiosk/.Beheerder
 ```
 
-Een nieuwe app-versie gaat er alleen met adb op.
+De app staat ook op de hub, in een eigen kanaal `testlijst` (de app van oma's lijst bevat haar sleutel):
+
+```
+python publiceer.py --config config.testlijst.json --app    # verhoog eerst versieCode
+```
+
+Een Dagwijzer-testlijst werkt zich daarmee zelf bij. Thuisscherm (map `denver`) haalt hem daar ook op met de knop
+"Dagwijzer installeren" in Onderhoud.
 
 ### Het lampje
 

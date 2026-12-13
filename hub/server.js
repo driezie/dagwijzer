@@ -946,9 +946,10 @@ const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'tes
 // ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
 // Channel "tablet" (oma's tablet) lives in updates/, channel "lijst" (the photo frame) in updates/lijst/
 const UPDATES = path.join(CFG.data, 'updates');
-const KANALEN = { tablet: UPDATES, lijst: path.join(UPDATES, 'lijst') };
+// testlijst: only its own kiosk.apk (built with the test key); its page comes from the photo frame's channel
+const KANALEN = { tablet: UPDATES, lijst: path.join(UPDATES, 'lijst'), testlijst: path.join(UPDATES, 'testlijst') };
 for (const m of Object.values(KANALEN)) fs.mkdirSync(m, { recursive: true });
-const kanaalVan = (url) => (url.searchParams.get('kanaal') === 'lijst' ? 'lijst' : 'tablet');
+const kanaalVan = (url) => ({ lijst: 'lijst', testlijst: 'testlijst' })[url.searchParams.get('kanaal')] || 'tablet';
 const updateInfo = (kanaal = 'tablet') => {
   const lees = (n) => { try { return JSON.parse(fs.readFileSync(path.join(KANALEN[kanaal], n), 'utf8')); } catch { return null; } };
   return { kanaal, www: lees('www.json'), apk: lees('kiosk.json') };
@@ -957,6 +958,7 @@ async function bewaarUpdate(req, soort, kanaal = 'tablet') {
   const UPDATES = KANALEN[kanaal];
   const data = await leesBody(req, 60 * 1024 * 1024);
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+  if (soort === 'www' && kanaal === 'testlijst') throw new Error('de testlijst krijgt de pagina van de fotolijst, alleen een apk hier');
   if (soort === 'www') {
     const versie = String(req.headers['x-versie'] || '').replace(/[^A-Za-z0-9._-]/g, '');
     if (!versie || data.subarray(0, 2).toString() !== 'PK') throw new Error('versie of zip ontbreekt');
@@ -1026,14 +1028,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       // The test frame: reads like the photo frame, but never changes anything. No status, no commands
-      // (those stay for oma's frame), no removing photos, no pairing, no live viewing, and only page
-      // updates: the frame's kiosk.apk carries oma's key, so the test frame never installs it.
+      // (those stay for oma's frame), no removing photos, no pairing, no live viewing. Its page comes from
+      // the photo frame's channel; its app from its own channel "testlijst" (oma's kiosk.apk carries her key).
       if (testlijstMag(req)) {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') { await leesBody(req, 20000); return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() }); }
         if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
-        if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, { ...updateInfo('lijst'), apk: null });
-        if (p === '/api/tablet/update/www.zip' && req.method === 'GET') {
-          const f = path.join(KANALEN.lijst, 'www.zip');
+        if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, { kanaal: 'testlijst', www: updateInfo('lijst').www, apk: updateInfo('testlijst').apk });
+        if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
+          const f = path.join(p.endsWith('.zip') ? KANALEN.lijst : KANALEN.testlijst, path.basename(p));
           if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
           res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
           return fs.createReadStream(f).pipe(res);

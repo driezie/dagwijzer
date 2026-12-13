@@ -278,7 +278,16 @@ try {
   check('testlijst wacht op wijzigingen', typeof tv === 'number' && (await fetch(BASIS + `/api/tablet/wacht?sinds=${tv}`, { headers: TEST, signal: AbortSignal.timeout(500) }).catch(() => ({ status: 'open' }))).status === 'open');
   const upd = await (await fetch(BASIS + '/api/tablet/update', { headers: TEST })).json();
   check('testlijst krijgt nooit de kiosk-app van oma', upd.apk === null);
-  check('testlijst krijgt geen kiosk.apk', (await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST })).status === 403);
+  check('testlijst: nog geen eigen kiosk.apk', (await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST })).status === 404);
+  const apkData = Buffer.concat([Buffer.from('PK'), Buffer.alloc(100, 1)]);
+  const zet = await fetch(BASIS + '/api/beheer/update/apk?kanaal=testlijst', { method: 'POST', headers: { Cookie: cookie, 'X-Versie-Code': '12', 'X-Versie': '1.11' }, body: apkData });
+  check('eigen apk voor de testlijst klaarzetten', zet.status === 200);
+  check('geen pagina in het testlijst-kanaal', (await fetch(BASIS + '/api/beheer/update/www?kanaal=testlijst', { method: 'POST', headers: { Cookie: cookie, 'X-Versie': 'x' }, body: apkData })).status === 400);
+  const upd2 = await (await fetch(BASIS + '/api/tablet/update', { headers: TEST })).json();
+  check('testlijst ziet zijn eigen apk', upd2.apk && upd2.apk.versieCode === 12);
+  const dl = await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST });
+  check('testlijst downloadt zijn eigen apk', dl.status === 200 && Buffer.from(await dl.arrayBuffer()).equals(apkData));
+  check('fotolijst krijgt de testlijst-apk niet', ((await (await fetch(BASIS + '/api/tablet/update', { headers: { Authorization: LIJST } })).json()).apk || {}).versieCode !== 12);
   check('testlijst mag geen foto weghalen', [401, 403].includes((await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: TEST, body: '{"id":"x"}' })).status));
   check('testlijst kijkt niet live mee', !(await wsOpen('test-testlijst-token-1234567890')));
   check('testlijst mag geen telefoon koppelen', (await fetch(BASIS + '/api/tablet/koppelcode', { method: 'POST', headers: TEST })).status === 403);
