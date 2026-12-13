@@ -92,21 +92,33 @@ const DONKER: typeof LICHT = {
 /** Light, dark, or follow the phone. Kept on the phone; read once at start (see lib/weergave.ts). */
 export type Weergave = 'auto' | 'licht' | 'donker';
 export const WEERGAVE_SLEUTEL = 'nuenzo.weergave';
+/** Set right before the app restarts to follow the phone: "dark@<time>" or "light@<time>". */
+export const VOLG_SLEUTEL = 'nuenzo.weergave.gevolgd';
+/** How long after such a restart the app trusts that note over what the phone reports at start. */
+export const VOLG_RUST = 30e3;
+
+const leesOpslag = (k: string) => {
+  try { return Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItem(k); }
+  catch { return null; }
+};
 
 function leesWeergave(): Weergave {
-  try {
-    const v = Platform.OS === 'web' ? globalThis.localStorage?.getItem(WEERGAVE_SLEUTEL) : SecureStore.getItem(WEERGAVE_SLEUTEL);
-    return v === 'licht' || v === 'donker' ? v : 'auto';
-  } catch {
-    return 'auto';
-  }
+  const v = leesOpslag(WEERGAVE_SLEUTEL);
+  return v === 'licht' || v === 'donker' ? v : 'auto';
+}
+
+/** When the app just restarted to follow the phone, the look it restarted for (Expo Go reports the old look for a moment at start). */
+export function laatstGevolgd(): { donker: boolean; tijd: number } | null {
+  const [s, t] = (leesOpslag(VOLG_SLEUTEL) ?? '').split('@');
+  const tijd = Number(t);
+  return tijd && Date.now() - tijd < VOLG_RUST ? { donker: s === 'dark', tijd } : null;
 }
 
 /** The choice at the start of the app. The colours below are fixed for this run; a change restarts the app. */
 export const weergave = leesWeergave();
 // Native parts (keyboard, alerts, pickers) follow the choice too.
 if (weergave !== 'auto' && Platform.OS !== 'web') Appearance.setColorScheme(weergave === 'donker' ? 'dark' : 'light');
-export const donker = weergave === 'donker' || (weergave === 'auto' && Appearance.getColorScheme() === 'dark');
+export const donker = weergave === 'donker' || (weergave === 'auto' && (laatstGevolgd()?.donker ?? Appearance.getColorScheme() === 'dark'));
 
 export const C = donker ? DONKER : LICHT;
 export type Kleur = keyof typeof C;

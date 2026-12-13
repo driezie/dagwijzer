@@ -6,9 +6,14 @@ import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
 import { Appearance, AppState, DevSettings, Platform } from 'react-native';
 
-import { donker, weergave, WEERGAVE_SLEUTEL, type Weergave } from '@/constants/theme';
+import { donker, laatstGevolgd, VOLG_SLEUTEL, weergave, WEERGAVE_SLEUTEL, type Weergave } from '@/constants/theme';
 
 export { weergave };
+
+const bewaar = async (k: string, v: string) => {
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(k, v);
+  else await SecureStore.setItemAsync(k, v);
+};
 
 async function herstart() {
   if (Platform.OS === 'web') { globalThis.location?.reload(); return; }
@@ -18,8 +23,7 @@ async function herstart() {
 
 export async function zetWeergave(w: Weergave) {
   if (w === weergave) return;
-  if (Platform.OS === 'web') globalThis.localStorage?.setItem(WEERGAVE_SLEUTEL, w);
-  else await SecureStore.setItemAsync(WEERGAVE_SLEUTEL, w);
+  await bewaar(WEERGAVE_SLEUTEL, w);
   await herstart();
 }
 
@@ -33,7 +37,12 @@ export function useVolgTelefoon() {
     const kijk = () => {
       clearTimeout(wacht);
       wacht = setTimeout(() => {
-        if (AppState.currentState === 'active' && (Appearance.getColorScheme() === 'dark') !== donker) void herstart();
+        // Just restarted to follow the phone: no second restart within that time, so a phone that reports the
+        // old look for a moment at start can not cause a loop.
+        if (laatstGevolgd()) return;
+        const nu = Appearance.getColorScheme() === 'dark';
+        if (AppState.currentState !== 'active' || nu === donker) return;
+        void bewaar(VOLG_SLEUTEL, `${nu ? 'dark' : 'light'}@${Date.now()}`).then(herstart);
       }, 400);
     };
     const a = Appearance.addChangeListener(kijk);
