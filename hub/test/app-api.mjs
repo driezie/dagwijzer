@@ -31,7 +31,7 @@ const expo = http.createServer((req, res) => {
 const hub = spawn(process.execPath, ['server.js'], {
   cwd: HUB,
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
-    BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
+    BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', LIJST_TEST_TOKEN: 'test-testlijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
     EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2' },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -269,6 +269,38 @@ try {
   check('fotolijst krijgt het weghalen als opdracht', wegOpdr.some((o) => o.type === 'bericht-weg'), JSON.stringify(wegOpdr));
   await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
 
+  console.log('Testlijst: leest mee, verandert niets');
+  const TEST = { Authorization: 'Bearer test-testlijst-token-1234567890' };
+  check('testlijst leest de foto\'s', (await fetch(BASIS + '/api/tablet/fotos', { headers: TEST })).status === 200);
+  check('testlijst leest het profiel', (await fetch(BASIS + '/api/tablet/profiel', { headers: TEST })).status === 200);
+  check('testlijst leest de agenda', (await fetch(BASIS + '/api/tablet/agenda', { headers: TEST })).status === 200);
+  const tv = (await (await fetch(BASIS + '/api/tablet/wacht?sinds=0', { headers: TEST })).json()).versie;
+  check('testlijst wacht op wijzigingen', typeof tv === 'number' && (await fetch(BASIS + `/api/tablet/wacht?sinds=${tv}`, { headers: TEST, signal: AbortSignal.timeout(500) }).catch(() => ({ status: 'open' }))).status === 'open');
+  const upd = await (await fetch(BASIS + '/api/tablet/update', { headers: TEST })).json();
+  check('testlijst krijgt nooit de kiosk-app van oma', upd.apk === null);
+  check('testlijst: nog geen eigen kiosk.apk', (await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST })).status === 404);
+  const apkData = Buffer.concat([Buffer.from('PK'), Buffer.alloc(100, 1)]);
+  const zet = await fetch(BASIS + '/api/beheer/update/apk?kanaal=testlijst', { method: 'POST', headers: { Cookie: cookie, 'X-Versie-Code': '12', 'X-Versie': '1.11' }, body: apkData });
+  check('eigen apk voor de testlijst klaarzetten', zet.status === 200);
+  check('geen pagina in het testlijst-kanaal', (await fetch(BASIS + '/api/beheer/update/www?kanaal=testlijst', { method: 'POST', headers: { Cookie: cookie, 'X-Versie': 'x' }, body: apkData })).status === 400);
+  const upd2 = await (await fetch(BASIS + '/api/tablet/update', { headers: TEST })).json();
+  check('testlijst ziet zijn eigen apk', upd2.apk && upd2.apk.versieCode === 12);
+  const dl = await fetch(BASIS + '/api/tablet/update/kiosk.apk', { headers: TEST });
+  check('testlijst downloadt zijn eigen apk', dl.status === 200 && Buffer.from(await dl.arrayBuffer()).equals(apkData));
+  check('fotolijst krijgt de testlijst-apk niet', ((await (await fetch(BASIS + '/api/tablet/update', { headers: { Authorization: LIJST } })).json()).apk || {}).versieCode !== 12);
+  check('testlijst mag geen foto weghalen', [401, 403].includes((await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: TEST, body: '{"id":"x"}' })).status));
+  check('testlijst kijkt niet live mee', !(await wsOpen('test-testlijst-token-1234567890')));
+  check('testlijst mag geen telefoon koppelen', (await fetch(BASIS + '/api/tablet/koppelcode', { method: 'POST', headers: TEST })).status === 403);
+  await fetch(BASIS + '/api/beheer/opdracht', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'thema', waarde: 'bos' }) });
+  const ths = await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: TEST, body: JSON.stringify({ pagina: 'wit.html', versie: 'test' }) })).json();
+  check('testlijst neemt geen opdrachten van de fotolijst', Array.isArray(ths.opdrachten) && ths.opdrachten.length === 0);
+  const lhs = await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json();
+  check('fotolijst krijgt zijn opdracht nog', lhs.opdrachten.some((o) => o.type === 'thema'), JSON.stringify(lhs.opdrachten));
+  const tws = new WebSocket(`ws://127.0.0.1:${poort}/stroom`, { headers: TEST });
+  const tEerste = await binnen(new Promise((ok) => { tws.on('message', (d) => ok(JSON.parse(d.toString()).type)); tws.on('error', () => ok('fout')); }), 3000);
+  tws.close();
+  check('testlijst krijgt wijzigingen over de stroom', tEerste === 'wijziging', String(tEerste));
+
   console.log('Live stroom (WebSocket /stroom)');
   // A client that keeps every JSON message with the moment it came in
   function stroomKlant({ kop, hallo } = {}) {
@@ -388,6 +420,22 @@ try {
   const foto = await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Kees' }) });
   check('foto via familielink', foto.status === 200);
+  // Family link: see and remove photos; the photo frame removes one too
+  const famH = { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' };
+  const famLijst = await (await fetch(BASIS + '/api/familie/fotos', { headers: famH })).json();
+  const famId = (await foto.clone().json()).foto.id;
+  check('familielink ziet de foto\'s', famLijst.fotos.some((f) => f.id === famId));
+  check('familielink haalt een foto op', (await fetch(BASIS + `/api/familie/foto/${famId}.jpg`, { headers: famH })).status === 200);
+  check('foto\'s zien zonder sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos')).status === 401);
+  check('weghalen met verkeerde sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: { Authorization: 'Bearer fout' }, body: JSON.stringify({ id: famId }) })).status === 401);
+  const tweedeFoto = await (await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: famH, body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64') }) })).json();
+  check('familielink haalt een foto weg', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: famH, body: JSON.stringify({ id: tweedeFoto.foto.id }) })).status === 200);
+  check('nog eens weghalen geeft 404', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: famH, body: JSON.stringify({ id: tweedeFoto.foto.id }) })).status === 404);
+  const derdeFoto = await (await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: famH, body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64') }) })).json();
+  check('fotolijst zonder sleutel mag niets weghalen', (await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', body: JSON.stringify({ id: derdeFoto.foto.id }) })).status === 401);
+  check('fotolijst haalt een foto weg', (await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: JSON.stringify({ id: derdeFoto.foto.id }) })).status === 200);
+  const naWeg = await (await fetch(BASIS + '/api/tablet/fotos', { headers: { Authorization: 'Bearer test-lijst-token-1234567890' } })).json();
+  check('weggehaalde foto\'s staan niet meer in de lijst', !naWeg.fotos.some((f) => f.id === tweedeFoto.foto.id || f.id === derdeFoto.foto.id) && naWeg.fotos.some((f) => f.id === famId));
   for (let i = 0; i < 30 && pushes.length < 2; i++) await wacht(100);
   const p1 = pushes.find((b) => b.to === 'ExponentPushToken[abc123]');
   check('pushmelding nieuwe foto', p1 && p1.title === 'Nieuwe foto' && p1.body === 'Kees stuurde een foto' && p1.data.url === '/fotos' &&
@@ -537,6 +585,11 @@ try {
   check('scherm heeft een eigen hartslagtijd', sp.tablet.hartslag >= pg1);
   const beheerHtml = await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text();
   check('beheerpagina toont "pagina gezien"', beheerHtml.includes('pagina gezien'));
+
+  console.log('Google agenda-melding');
+  const gm = await fetch(BASIS + '/google/agenda-melding', { method: 'POST', headers: { 'X-Goog-Channel-Id': 'onbekend', 'X-Goog-Channel-Token': 'fout', 'X-Goog-Resource-State': 'exists' } });
+  check('onbekende agenda-melding krijgt 200 en verder niets', gm.status === 200);
+  check('hub draait door na een agenda-melding', (await fetch(BASIS + '/api/inlog-opties')).status === 200);
 
   console.log('Bestaand gedrag');
   check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);

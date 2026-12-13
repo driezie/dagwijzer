@@ -86,6 +86,27 @@ python publiceer.py --config config.frameo.json          # alleen de pagina
 python publiceer.py --config config.frameo.json --app    # ook de app; verhoog eerst versieCode
 ```
 
+### Testlijst (tweede Denver-lijst)
+
+Om te testen draait dezelfde app op een tweede lijst, met een eigen sleutel `lijstTestToken` (in `config.local.json`,
+op de hub `LIJST_TEST_TOKEN`). Die lijst ziet alles wat oma's lijst ziet maar verandert niets op de hub, en haalt
+alleen pagina-updates op, nooit de app.
+
+```
+python bouw.py --config config.testlijst.json
+adb install -r uit-testlijst/dagwijzer-kiosk.apk
+adb shell dpm set-device-owner nl.dagwijzer.kiosk/.Beheerder
+```
+
+De app staat ook op de hub, in een eigen kanaal `testlijst` (de app van oma's lijst bevat haar sleutel):
+
+```
+python publiceer.py --config config.testlijst.json --app    # verhoog eerst versieCode
+```
+
+Een Dagwijzer-testlijst werkt zich daarmee zelf bij. Thuisscherm (map `denver`) haalt hem daar ook op met de knop
+"Dagwijzer installeren" in Onderhoud.
+
 ### Het lampje
 
 De lijst heeft één RGB-lampje (`/sys/class/leds/red|green|blue`): alle leds krijgen dezelfde kleur.

@@ -388,6 +388,17 @@
   .dia .bijschrift .tekst { font-size: 3.6vmin; font-weight: 700; line-height: 1.25; text-wrap: balance; }
   .dia .bijschrift .van { font-size: 2.6vmin; margin-top: var(--s1); color: #E6E6E6; }
   .dia .bijschrift:empty { display: none; }
+  /* Hold a photo 2 s: ask whether it may go (for family; oma confirms nothing by accident) */
+  .verstop { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); }
+  .verstop[hidden] { display: none; }
+  .dia .weg, .verstop .weg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80vw, 90vmin); background: var(--wit); color: var(--ink);
+              border-radius: 4vmin; padding: var(--s6); text-align: center; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.35); }
+  .dia .weg h2, .verstop .weg h2 { font-size: 4.4vmin; line-height: 1.2; text-wrap: balance; }
+  .dia .weg p, .verstop .weg p { font-size: 3vmin; margin-top: var(--s2); color: var(--ink); opacity: .75; text-wrap: pretty; }
+  .dia .weg .rij, .verstop .weg .rij { display: flex; gap: var(--s4); justify-content: center; margin-top: var(--s6); }
+  .dia .weg .knop, .verstop .weg .knop { border: 0.4vmin solid var(--ink); }
+  .verstop .weg .knop.hoofd { background: var(--ink); border-color: var(--ink); color: var(--wit); }
+  .dia .weg .knop.rood { background: #A3231A; border-color: #A3231A; color: #fff; }
   html.groot .lijst, html.groot .vel .items, html.groot .vel .dagitems { zoom: 1.18; }
 
 </style>
@@ -491,7 +502,7 @@
             <p class="label">Scherm 's nachts uit</p>
             <div class="keuzes" id="keuzeNacht">
               <button class="knop" data-waarde="nee">Nee, blijft aan</button>
-              <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
+              <button class="knop" data-waarde="ja">Ja, van 0:00 tot 7:00</button>
             </div>
           </div>
           <div class="instelling">
@@ -542,10 +553,25 @@
     </div>
   </section>
 
+  <!-- Hold an appointment of today 2 seconds: hide it from the screens. Only the family's app can put it back, so the frame does not mention it. -->
+  <div class="verstop" id="verstop" hidden>
+    <div class="weg" role="dialog" aria-labelledby="verstopTitel">
+      <h2 id="verstopTitel">Deze afspraak verstoppen?</h2>
+      <p id="verstopWat"></p>
+      <div class="rij"><button class="knop" id="verstopHouden">Laten staan</button><button class="knop hoofd" id="verstopJa">Verstoppen</button></div>
+    </div>
+  </div>
+
   <section class="dia" id="dia" aria-label="Foto's. Raak het scherm aan om terug te gaan." aria-hidden="true">
     <img alt=""><img alt="">
     <div class="vak wanneer"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
     <div class="vak bijschrift" id="diaTekst"></div>
+    <div class="weg" id="diaWeg" hidden role="dialog" aria-labelledby="diaWegTitel">
+      <h2 id="diaWegTitel">Deze foto weghalen?</h2>
+      <p id="diaWegWanneer"></p>
+      <p>Dan komt hij niet meer in de diavoorstelling.</p>
+      <div class="rij"><button class="knop" id="diaHouden">Laten staan</button><button class="knop rood" id="diaWeghalen">Weghalen</button></div>
+    </div>
   </section>
 
   <!-- Maintenance: hold the clock for 5 seconds. Not for oma, for family setting up wifi. -->
@@ -740,11 +766,11 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wakker(); });
   function slaap(dd) {
     // Only when switched on in the profile (off by default: never while you are working on the frame)
-    if (dd.key !== 'nacht' || !inst.nachtUit || !(window.Kiosk && Kiosk.schermUit)) return;
+    // Off from midnight until the morning, not from bedtime: the evening screen stays on until 0:00
+    const wek = new Date();   // the real clock, not a test time
+    if (wek.getHours() >= DW.DAGDELEN.ochtend || !inst.nachtUit || !(window.Kiosk && Kiosk.schermUit)) return;
     if (Date.now() - wakkerSinds < 30000 || Date.now() - laatsteSlaap < 30000) return;
     laatsteSlaap = Date.now();
-    const wek = new Date();   // the real clock, not a test time
-    if (wek.getHours() >= DW.DAGDELEN.ochtend) wek.setDate(wek.getDate() + 1);
     wek.setHours(DW.DAGDELEN.ochtend, 0, 0, 0);
     Kiosk.schermUit(wek.getTime());
   }
@@ -767,9 +793,11 @@
     const lijst = [];  // the family's message is not in the list: it stays fixed above it (tekenVastBericht)
     lijst.push(el('p', 'kop', 'Vandaag'));
     for (const i of uniek(s.items)) {
+      if (i.id && netVerstopt(i.id)) continue;
       const titel = plat(i.titel);
       const r = el('div', 'rij ' + (i.fase === 'nu' ? 'nu' : i.fase === 'klaar' ? 'klaar' : ''));
       r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
+      if (i.agenda && i.id) { r.dataset.id = i.id; r.dataset.wat = titel + (i.heleDag ? ', vandaag de hele dag' : `, vandaag om ${i.tijd}`); }
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
@@ -924,7 +952,7 @@
     verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
@@ -1254,6 +1282,13 @@
   // Touch: back to the day overview. ?dia=10 in the URL starts it after 10 seconds (for testing).
   const DIA_NA_MS = (Number(new URLSearchParams(location.search).get('dia')) || 180) * 1000;
   const DIA_WISSEL_MS = 12000;
+  // After an hour of photos the frame goes back to Vandaag and stays there: from then on the slideshow only starts
+  // with "Nu bekijken" in the profile, also after a restart (?diamax=60 in the URL: after 60 seconds, for testing)
+  const DIA_MAX_MS = (Number(new URLSearchParams(location.search).get('diamax')) || 3600) * 1000;
+  const DIA_HANDMATIG = 'dagwijzer-dia-handmatig';
+  let diaSinds = 0;
+  const diaGenoeg = () => { try { return localStorage.getItem(DIA_HANDMATIG) === '1'; } catch (e) { return false; } };
+  const zetDiaGenoeg = () => { try { localStorage.setItem(DIA_HANDMATIG, '1'); } catch (e) { /* no storage */ } };
   const FOTOCACHE = 'dagwijzer-fotos';
   let fotos = [];
   try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
@@ -1304,7 +1339,7 @@
   }
   function magDia() {
     const d = DW.nu();
-    return inst.fotos !== false && fotos.length > 0 && Date.now() - laatsteAanraking >= DIA_NA_MS
+    return inst.fotos !== false && fotos.length > 0 && !diaGenoeg() && Date.now() - laatsteAanraking >= DIA_NA_MS
       && DW.dagdeel(d).key !== 'nacht' && !bericht && $('volbericht').hidden
       && ![...document.querySelectorAll('.vel')].some((v) => !v.hidden) && !DW.status(d).huidig;
   }
@@ -1346,7 +1381,7 @@
     if (diaAan && ronde === diaRonde && !lagen[diaLaag].classList.contains('zicht')) stopDia();  // nothing loads (no internet): back to the day
   }
   function startDia() {
-    diaAan = true;
+    diaAan = true; diaSinds = Date.now();
     const d = DW.nu(); diaTijd(d, DW.dagdeel(d));
     $('dia').classList.add('aan'); $('dia').setAttribute('aria-hidden', 'false');
     volgendeFoto();
@@ -1354,7 +1389,8 @@
   }
   function stopDia() {
     if (!diaAan) return;
-    diaAan = false; diaHand = false; diaRonde++; clearInterval(diaKlok);
+    diaAan = false; diaHand = false; diaRonde++; clearInterval(diaKlok); diaKlok = null;
+    clearTimeout(wegKlok); $('diaWeg').hidden = true; wegFoto = null;
     $('dia').classList.remove('aan'); $('dia').setAttribute('aria-hidden', 'true');
     setTimeout(() => {
       if (diaAan) return;
@@ -1464,13 +1500,107 @@
     if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
+  // Hold an appointment of today 2 seconds: ask whether it may be hidden. Moving the finger (scrolling) cancels.
+  // Hiding is only visual: the hub leaves it out for the screens, the app gets a message and can put it back.
+  const NET_VERSTOPT = new Map();  // id -> time: hidden here, until the agenda from the hub follows
+  function netVerstopt(id) { const t = NET_VERSTOPT.get(id); return !!t && Date.now() - t < 60000; }
+  let verstopHoud = null, verstopRij = null, verstopStart = null, verstopKlok = null, verstopGehouden = false;
+  function sluitVerstop() { clearTimeout(verstopKlok); $('verstop').hidden = true; verstopRij = null; }
+  $('lijst').addEventListener('pointerdown', (e) => {
+    verstopGehouden = false;
+    const r = e.target.closest('.rij[data-id]');
+    if (!r || !DW.HUB || tab !== 'vandaag') return;
+    clearTimeout(verstopHoud); verstopStart = { x: e.clientX, y: e.clientY };
+    verstopHoud = setTimeout(() => {
+      verstopHoud = null; verstopGehouden = true; verstopRij = r;
+      $('verstopWat').textContent = r.dataset.wat || '';
+      $('verstopJa').disabled = false; $('verstopJa').textContent = 'Verstoppen';
+      $('verstop').hidden = false;
+      verstopKlok = setTimeout(sluitVerstop, 30000);  // nobody answers: it stays
+    }, 2000);
+  });
+  $('lijst').addEventListener('pointermove', (e) => {
+    if (verstopHoud && verstopStart && Math.hypot(e.clientX - verstopStart.x, e.clientY - verstopStart.y) > innerHeight * 0.02) { clearTimeout(verstopHoud); verstopHoud = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => $('lijst').addEventListener(n, () => { clearTimeout(verstopHoud); verstopHoud = null; }));
+  $('lijst').addEventListener('contextmenu', (e) => { if (e.target.closest('.rij[data-id]')) e.preventDefault(); });
+  $('lijst').addEventListener('click', (e) => { if (verstopGehouden) { verstopGehouden = false; e.stopPropagation(); } }, true);
+  $('verstop').addEventListener('click', (e) => { if (e.target === $('verstop')) sluitVerstop(); });
+  $('verstopHouden').addEventListener('click', sluitVerstop);
+  $('verstopJa').addEventListener('click', async () => {
+    const r = verstopRij; if (!r) return;
+    const id = r.dataset.id;
+    $('verstopJa').disabled = true; $('verstopJa').textContent = 'Bezig';
+    try {
+      const a = await DW.hubFetch('/api/tablet/agenda/verstop', { method: 'POST', body: JSON.stringify({ id }) });
+      if (a.status === 403) { const j = await a.json().catch(() => ({})); sluitVerstop(); toonMelding(j.fout || 'Dit kan hier niet'); return; }
+      if (!a.ok && a.status !== 404) throw new Error('HTTP ' + a.status);
+    } catch (e) { $('verstopJa').disabled = false; $('verstopJa').textContent = 'Lukte niet, nog eens'; return; }
+    NET_VERSTOPT.set(id, Date.now());
+    sluitVerstop(); toonMelding('Afspraak verstopt');
+    render(DW.nu());
+  });
+
+  // Hold a photo 2 seconds: ask whether it may go. While asking, the slideshow stands still on that photo.
+  let diaHoud = null, diaGehouden = false, wegFoto = null, wegKlok = null;
+  // "Toegevoegd op 10 december, 3 dagen geleden" (counted in calendar days)
+  function toegevoegd(tijd) {
+    if (!tijd) return '';
+    const d = new Date(tijd), nu = new Date();
+    const dagen = Math.round((new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    const opties = { day: 'numeric', month: 'long' };
+    if (d.getFullYear() !== nu.getFullYear()) opties.year = 'numeric';
+    const datum = d.toLocaleDateString('nl-NL', opties);
+    return `Toegevoegd op ${datum}, ${dagen <= 0 ? 'vandaag' : dagen === 1 ? 'gisteren' : `${dagen} dagen geleden`}`;
+  }
+  function sluitWeg() {
+    clearTimeout(wegKlok); $('diaWeg').hidden = true; wegFoto = null;
+    if (diaAan && !diaKlok) diaKlok = setInterval(volgendeFoto, DIA_WISSEL_MS);
+  }
+  $('dia').addEventListener('pointerdown', (e) => {
+    diaGehouden = false;
+    if (!$('diaWeg').hidden || !diaVorige || !DW.HUB) return;
+    clearTimeout(diaHoud);
+    diaHoud = setTimeout(() => {
+      diaHoud = null; diaGehouden = true;
+      if (!diaAan || !diaVorige) return;
+      wegFoto = diaVorige;
+      clearInterval(diaKlok); diaKlok = null;
+      $('diaWeghalen').disabled = false; $('diaWeghalen').textContent = 'Weghalen';
+      $('diaWegWanneer').textContent = toegevoegd(wegFoto.tijd); $('diaWegWanneer').hidden = !wegFoto.tijd;
+      $('diaWeg').hidden = false;
+      wegKlok = setTimeout(sluitWeg, 30000);  // nobody answers: the photo stays
+    }, 2000);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => $('dia').addEventListener(n, () => { clearTimeout(diaHoud); diaHoud = null; }));
+  $('dia').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('diaWeg').addEventListener('click', (e) => e.stopPropagation());  // a tap here does not close the slideshow
+  $('diaHouden').addEventListener('click', sluitWeg);
+  $('diaWeghalen').addEventListener('click', async () => {
+    const f = wegFoto; if (!f) return;
+    $('diaWeghalen').disabled = true; $('diaWeghalen').textContent = 'Bezig';
+    try {
+      const r = await DW.hubFetch('/api/tablet/foto/weg', { method: 'POST', body: JSON.stringify({ id: f.id }) });
+      if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status);
+    } catch (e) { $('diaWeghalen').disabled = false; $('diaWeghalen').textContent = 'Lukte niet, nog eens'; return; }
+    fotos = fotos.filter((x) => x.id !== f.id); diaRij = diaRij.filter((x) => x.id !== f.id);
+    try { localStorage.setItem(FOTOCACHE, JSON.stringify(fotos)); } catch (e) { /* full */ }
+    sluitWeg(); toonMelding('Foto weggehaald');
+    if (fotos.length) volgendeFoto(); else stopDia();
+  });
   $('dia').addEventListener('click', () => {
+    if (diaGehouden) { diaGehouden = false; return; }  // the end of a long press is not a tap
+    if (!$('diaWeg').hidden) return;
     laatsteAanraking = Date.now();
     stopDia();
     if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
   });
   setInterval(() => {
     if (!diaAan && magDia()) startDia();
+    else if (diaAan && $('diaWeg').hidden && Date.now() - diaSinds >= DIA_MAX_MS) {
+      zetDiaGenoeg(); stopDia();
+      if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    }
     else if (diaAan && (bericht || !$('volbericht').hidden || (!diaHand && DW.dagdeel(DW.nu()).key === 'nacht'))) stopDia();  // a new message or the night goes first
   }, Math.min(10000, DIA_NA_MS / 2));
 

@@ -33,6 +33,8 @@ const CFG = {
   updateToken: process.env.UPDATE_TOKEN || '',
   // Key for other screens (the photo frame): may only fetch their own updates, never oma's commands
   lijstToken: process.env.LIJST_TOKEN || '',
+  // A second frame to test on: sees the same as the photo frame, but changes nothing and takes no commands
+  lijstTestToken: process.env.LIJST_TEST_TOKEN || '',
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
@@ -108,7 +110,7 @@ function gewijzigd(...delen) {
   for (const d of delen) wijziging.delen[d] = wijziging.versie;
   for (const w of wachtende) { clearTimeout(w.timer); w.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); w.res.end(JSON.stringify(wachtAntwoord())); }
   wachtende.clear();
-  naarStroom(['scherm', 'fotolijst'], { type: 'wijziging', ...wachtAntwoord() });
+  naarStroom(['scherm', 'fotolijst', 'testlijst'], { type: 'wijziging', ...wachtAntwoord() });
   for (const d of delen) if (APP_DELEN.includes(d)) naarStroom(['app'], { type: 'gewijzigd', deel: d, versie: wijziging.versie });
   if (delen.includes('bericht')) meldBericht();
 }
@@ -132,6 +134,7 @@ function leesBody(req, max = 6 * 1024 * 1024) {
 }
 const tabletMag = (req) => gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.tabletToken);
 const lijstMag = (req) => CFG.lijstToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstToken);
+const testlijstMag = (req) => CFG.lijstTestToken.length >= 16 && gelijk((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), CFG.lijstTestToken);
 
 // Sessiecookie: "<vervaltijd>.<handtekening>"
 function maakSessie() {
@@ -284,7 +287,7 @@ const appTerugMag = (t) => t.startsWith('dagwijzer://') || (CFG.appDev && t.star
 const metVraag = (adres, q) => `${adres}${adres.includes('?') ? '&' : '?'}${new URLSearchParams(q)}`;
 const PLATFORMS = new Set(['ios', 'android', 'web']);
 // Notification types; a type missing on an older phone counts as on (see push())
-const MELDINGSOORTEN = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto'];
+const MELDINGSOORTEN = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda'];
 const meldingenVan = (a) => Object.fromEntries(MELDINGSOORTEN.map((s) => [s, !a.meldingen || a.meldingen[s] !== false]));
 const apparaatVoorApp = (a) => ({ id: a.id, naam: a.naam, platform: a.platform, gemaakt: a.gemaakt, door: a.door, meldingen: meldingenVan(a), push: !!a.push });
 
@@ -398,6 +401,8 @@ async function googleApi(pad) {
   return r.json();
 }
 
+// A stable id per appointment (one occurrence of a repeating one), so it can be hidden on the screens
+const agendaId = (sleutel) => crypto.createHash('sha256').update(sleutel).digest('hex').slice(0, 16);
 // Afspraken uit Google Agenda; Google rekent herhalingen en uitzonderingen zelf uit (singleEvents)
 async function haalGoogleAgenda() {
   const van = new Date(Date.now() - 24 * 3600e3).toISOString();
@@ -412,6 +417,7 @@ async function haalGoogleAgenda() {
       // Met timeZone=Europe/Amsterdam komt dateTime al in Nederlandse tijd terug, bv. 2026-12-03T10:00:00+01:00
       const s = heleDag ? e.start.date : e.start.dateTime, eind = heleDag ? e.end.date : e.end.dateTime;
       items.push({
+        id: agendaId(`g|${id}|${e.id}`),
         titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
         heleDag, datum: s.slice(0, 10), tijd: heleDag ? null : s.slice(11, 16),
         eindDatum: eind.slice(0, 10), eindTijd: heleDag ? null : eind.slice(11, 16),
@@ -421,6 +427,55 @@ async function haalGoogleAgenda() {
   }
   items.sort((a, b) => (a.datum + (a.tijd || '00:00')).localeCompare(b.datum + (b.tijd || '00:00')));
   return items;
+}
+
+// ── Google push: Google calls the hub as soon as an appointment changes, so the screens update within seconds.
+// A channel lasts at most a week; the hub renews it a day before it ends. The minute check stays as a backup.
+const KANAAL_DUUR = 7 * 24 * 3600e3;
+async function stopKanaal(k) {
+  try {
+    await fetch('https://www.googleapis.com/calendar/v3/channels/stop', {
+      method: 'POST', headers: { Authorization: `Bearer ${await googleToegang()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: k.id, resourceId: k.resourceId }), signal: AbortSignal.timeout(10000),
+    });
+  } catch { /* the channel ends by itself within a week */ }
+}
+async function stopKanalen() {
+  if (!google || !Array.isArray(google.kanalen)) return;
+  for (const k of google.kanalen) await stopKanaal(k);
+  google.kanalen = []; bewaarGoogle();
+}
+let kanalenBezig = false;
+const zonderPush = new Set();  // calendars Google cannot push for (holidays, birthdays): the minute check covers them
+async function houdKanalenBij() {
+  if (kanalenBezig || !google || !google.refresh_token || !/^https:\/\//.test(CFG.publiekeUrl)) return;
+  kanalenBezig = true;
+  try {
+    if (!google.kanaalToken) google.kanaalToken = crypto.randomBytes(24).toString('base64url');
+    const ids = google.agendas && google.agendas.length ? google.agendas : ['primary'];
+    const nu = Date.now(), houden = [];
+    for (const k of google.kanalen || []) {
+      if (ids.includes(k.agenda) && k.verloopt > nu + 24 * 3600e3) houden.push(k); else await stopKanaal(k);
+    }
+    for (const id of ids) {
+      if (houden.some((k) => k.agenda === id) || zonderPush.has(id)) continue;
+      try {
+        const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events/watch`, {
+          method: 'POST', headers: { Authorization: `Bearer ${await googleToegang()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: crypto.randomUUID(), type: 'web_hook', address: `${CFG.publiekeUrl}/google/agenda-melding`,
+            token: google.kanaalToken, params: { ttl: String(KANAAL_DUUR / 1000) } }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+        houden.push({ agenda: id, id: j.id, resourceId: j.resourceId, verloopt: Number(j.expiration) || nu + KANAAL_DUUR });
+      } catch (e) {
+        if (/not supported/i.test(e.message)) zonderPush.add(id);
+        else log(`Directe agenda-meldingen niet gelukt voor ${id}: ${e.message}`);
+      }
+    }
+    google.kanalen = houden; bewaarGoogle();
+  } finally { kanalenBezig = false; }
 }
 
 // ── Google Agenda (geheime iCal-link, als reserve als Google niet gekoppeld is) ──
@@ -477,6 +532,17 @@ function bewaarFoto(body, door) {
   log(`Foto ontvangen${foto.van ? ` van ${foto.van}` : ''}${door === 'familie' ? ' (familielink)' : ''}`);
   if (door === 'familie') push('foto', 'Nieuwe foto', foto.van ? `${foto.van} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   return foto;
+}
+// Remove a photo; the same for the admin page, the family link and the photo frame (hold a photo 2 s)
+function verwijderFoto(id, door) {
+  const voor = staat.fotos.length;
+  staat.fotos = staat.fotos.filter((f) => f.id !== id);
+  if (staat.fotos.length === voor) return false;
+  fs.rm(fotoPad(id), { force: true }, () => {});
+  naarLijst('fotos');
+  bewaar(); gewijzigd('fotos', 'opdrachten');
+  log(`Foto weggehaald${door === 'familie' ? ' (familielink)' : door === 'fotolijst' ? ' op de fotolijst' : ''}`);
+  return true;
 }
 function stuurFoto(res, id) {
   if (!/^[a-z0-9]{8,40}$/.test(id) || !staat.fotos.some((f) => f.id === id) || !fs.existsSync(fotoPad(id))) return stuur(res, 404, { fout: 'geen foto' });
@@ -544,7 +610,44 @@ function stuurProfielFoto(res) {
 const fotoLijst = () => staat.fotos.map(({ id, tekst, van, tijd }) => ({ id, tekst, van, tijd }));
 
 // What the tablet and the frame get: the agenda plus the routine (null fields = built-in)
-const agendaVoorScherm = () => ({ ...agenda, ritme: staat.ritme || null, dagdelen: staat.dagdelen || null });
+// Hidden appointments (held on the photo frame): only off the screens, they stay in the agenda itself
+if (!Array.isArray(staat.verstopt)) staat.verstopt = [];
+const verstoptIds = () => new Set(staat.verstopt.map((v) => v.id));
+const agendaVoorScherm = () => {
+  const weg = verstoptIds();
+  return { ...agenda, items: agenda.items.filter((i) => !weg.has(i.id)), ritme: staat.ritme || null, dagdelen: staat.dagdelen || null };
+};
+// For the app: every appointment, the hidden ones marked, so they can be put back
+const agendaVoorApp = () => {
+  const weg = verstoptIds();
+  return { ...agenda, items: agenda.items.map((i) => (weg.has(i.id) ? { ...i, verstopt: true } : i)) };
+};
+function verstopAfspraak(id, door) {
+  const i = agenda.items.find((x) => x.id === id);
+  if (!i) return null;
+  if (!staat.verstopt.some((v) => v.id === id)) {
+    staat.verstopt.push({ id, titel: i.titel, datum: i.datum, tijd: i.tijd, heleDag: i.heleDag, op: Date.now(), door });
+    bewaar(); gewijzigd('agenda');
+    log(`Afspraak verstopt${door === 'fotolijst' ? ' op de fotolijst' : ''}: ${i.titel}`);
+    push('agenda', 'Afspraak verstopt', `"${i.titel}" staat niet meer op de fotolijst. In de app kun je hem terugzetten bij Afspraken.`, '/agenda');
+  }
+  return i;
+}
+function zetAfspraakTerug(id) {
+  const v = staat.verstopt.find((x) => x.id === id);
+  if (!v) return false;
+  staat.verstopt = staat.verstopt.filter((x) => x.id !== id);
+  bewaar(); gewijzigd('agenda');
+  log(`Afspraak teruggezet: ${v.titel}`);
+  return true;
+}
+// Hidden appointments that are over (older than yesterday) are forgotten
+function ruimVerstoptOp() {
+  const gisteren = new Date(Date.now() - 24 * 3600e3).toLocaleDateString('en-CA', { timeZone: CFG.tijdzone });
+  const voor = staat.verstopt.length;
+  staat.verstopt = staat.verstopt.filter((v) => (v.datum || '') >= gisteren);
+  if (staat.verstopt.length !== voor) bewaar();
+}
 const tweeCijfers = (n) => String(n).padStart(2, '0');
 function lokaal(t) {
   if (t.isDate) return { datum: `${t.year}-${tweeCijfers(t.month)}-${tweeCijfers(t.day)}`, tijd: null };
@@ -558,10 +661,21 @@ function lokaal(t) {
 }
 
 // Fetch the agenda; the screens hear it at once when the appointments changed
+// One fetch at a time; a request during a fetch runs once more right after it, so nobody gets stale data.
+let agendaBezig = null, agendaNogEens = false, laatsteAgenda = 0;
 async function haalAgenda() {
-  const voor = JSON.stringify(agenda.items);
-  await haalAgendaNu();
-  if (JSON.stringify(agenda.items) !== voor) gewijzigd('agenda');
+  if (agendaBezig) { agendaNogEens = true; return agendaBezig; }
+  agendaBezig = (async () => {
+    do {
+      agendaNogEens = false;
+      const voor = JSON.stringify(agenda.items);
+      await haalAgendaNu();
+      ruimVerstoptOp();
+      laatsteAgenda = Date.now();
+      if (JSON.stringify(agenda.items) !== voor) gewijzigd('agenda');
+    } while (agendaNogEens);
+  })();
+  try { await agendaBezig; } finally { agendaBezig = null; }
 }
 async function haalAgendaNu() {
   if (google && google.refresh_token) {
@@ -594,6 +708,7 @@ async function haalAgendaNu() {
       if (String(item.component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') return;
       const s = lokaal(start), e = lokaal(eind || start);
       items.push({
+        id: agendaId(`i|${item.uid || item.summary}|${s.datum}T${s.tijd || 'dag'}`),
         titel: item.summary || '(zonder titel)',
         locatie: item.location || '',
         beschrijving: String(item.description || '').slice(0, 400),
@@ -628,7 +743,10 @@ async function haalAgendaNu() {
   }
 }
 haalAgenda();
-setInterval(haalAgenda, 5 * 60e3);
+// Google is asked every minute (push makes it faster still); the iCal link every 5 minutes, since Google refreshes that link slowly anyway
+setInterval(() => { if ((google && google.refresh_token) || Date.now() - laatsteAgenda >= 5 * 60e3 - 5000) haalAgenda(); }, 60e3);
+houdKanalenBij();
+setInterval(houdKanalenBij, 3600e3);
 
 // ── Scherm op afstand: doorgeefluik tussen tablet (droidVNC-NG) en jouw browser (noVNC) ──
 // De tablet verbindt zelf naar buiten ("repeater"-modus van droidVNC-NG), dus er hoeft bij oma niets open in de router.
@@ -772,13 +890,14 @@ function verwerkBerichtStatus(info, door) {
 // Screens get {"type":"wijziging",...} (as /api/tablet/wacht) at every change; phones get status, bericht and gewijzigd.
 // Every 25 seconds a ping, under the Traefik timeout; a connection that misses a ping is closed.
 const stroomWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-const stroomMax = { scherm: 4, fotolijst: 4, app: 100 };
+const stroomMax = { scherm: 4, fotolijst: 4, testlijst: 2, app: 100 };
 let stroomWachtend = 0;  // connections that have not said who they are yet (at most 20)
 function rolVan(sleutel) {
   sleutel = String(sleutel || '');
   if (!sleutel) return null;
   if (gelijk(sleutel, CFG.tabletToken)) return { rol: 'scherm' };
   if (CFG.lijstToken.length >= 16 && gelijk(sleutel, CFG.lijstToken)) return { rol: 'fotolijst' };
+  if (CFG.lijstTestToken.length >= 16 && gelijk(sleutel, CFG.lijstTestToken)) return { rol: 'testlijst' };
   const apparaat = appVanSleutel(sleutel);
   return apparaat ? { rol: 'app', apparaat } : null;
 }
@@ -869,9 +988,10 @@ const OPDRACHTEN = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'tes
 // ── Updates zonder USB: de laatst gepubliceerde Dagwijzer (www.zip) en kiosk-app (kiosk.apk) ──
 // Channel "tablet" (oma's tablet) lives in updates/, channel "lijst" (the photo frame) in updates/lijst/
 const UPDATES = path.join(CFG.data, 'updates');
-const KANALEN = { tablet: UPDATES, lijst: path.join(UPDATES, 'lijst') };
+// testlijst: only its own kiosk.apk (built with the test key); its page comes from the photo frame's channel
+const KANALEN = { tablet: UPDATES, lijst: path.join(UPDATES, 'lijst'), testlijst: path.join(UPDATES, 'testlijst') };
 for (const m of Object.values(KANALEN)) fs.mkdirSync(m, { recursive: true });
-const kanaalVan = (url) => (url.searchParams.get('kanaal') === 'lijst' ? 'lijst' : 'tablet');
+const kanaalVan = (url) => ({ lijst: 'lijst', testlijst: 'testlijst' })[url.searchParams.get('kanaal')] || 'tablet';
 const updateInfo = (kanaal = 'tablet') => {
   const lees = (n) => { try { return JSON.parse(fs.readFileSync(path.join(KANALEN[kanaal], n), 'utf8')); } catch { return null; } };
   return { kanaal, www: lees('www.json'), apk: lees('kiosk.json') };
@@ -880,6 +1000,7 @@ async function bewaarUpdate(req, soort, kanaal = 'tablet') {
   const UPDATES = KANALEN[kanaal];
   const data = await leesBody(req, 60 * 1024 * 1024);
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+  if (soort === 'www' && kanaal === 'testlijst') throw new Error('de testlijst krijgt de pagina van de fotolijst, alleen een apk hier');
   if (soort === 'www') {
     const versie = String(req.headers['x-versie'] || '').replace(/[^A-Za-z0-9._-]/g, '');
     if (!versie || data.subarray(0, 2).toString() !== 'PK') throw new Error('versie of zip ontbreekt');
@@ -918,21 +1039,34 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      // The photo frame removes a photo: hold it 2 seconds in the slideshow and confirm
+      if (p === '/api/tablet/foto/weg' && req.method === 'POST') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+        return verwijderFoto(String(id || ''), 'fotolijst') ? stuur(res, 200, { ok: true }) : stuur(res, 404, { fout: 'geen foto' });
+      }
+      // Hide an appointment on the screens (held on the photo frame). The test frame may not: it changes nothing.
+      if (p === '/api/tablet/agenda/verstop' && req.method === 'POST') {
+        if (testlijstMag(req)) return stuur(res, 403, { fout: 'Op de testlijst kan dit niet. Verstoppen kan op de fotolijst zelf.' });
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+        return verstopAfspraak(String(id || ''), lijstMag(req) ? 'fotolijst' : 'scherm') ? stuur(res, 200, { ok: true }) : stuur(res, 404, { fout: 'geen afspraak' });
+      }
       // Photos for the slideshow: the photo frame and the tablet may both read them
       if ((p === '/api/tablet/fotos' || p.startsWith('/api/tablet/foto/')) && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (p === '/api/tablet/fotos') return stuur(res, 200, { fotos: fotoLijst() });
         return stuurFoto(res, path.basename(p, '.jpg'));
       }
       // Oma's profile: the photo frame and the tablet may both read it
       if ((p === '/api/tablet/profiel' || p === '/api/tablet/profiel.jpg') && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         return p.endsWith('.jpg') ? stuurProfielFoto(res) : stuur(res, 200, profielNu());
       }
       // Both screens: wait for a change (long poll). Answers at once when there is a newer version than ?sinds=,
       // otherwise after at most 25 seconds with the same version. The screen then fetches only what changed.
       if (p === '/api/tablet/wacht' && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (!lijstMag(req) && !tabletMag(req) && !testlijstMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         if (lijstMag(req)) lijstGezien();
         const sinds = Number(url.searchParams.get('sinds')) || 0;
         if (wijziging.versie > sinds || wachtende.size >= 20) return stuur(res, 200, wachtAntwoord());
@@ -941,6 +1075,23 @@ const server = http.createServer(async (req, res) => {
         wachtende.add(w);
         res.on('close', () => { clearTimeout(w.timer); wachtende.delete(w); });
         return;
+      }
+      // The test frame: reads like the photo frame, but never changes anything. No status, no commands
+      // (those stay for oma's frame), no removing photos, no pairing, no live viewing. Its page comes from
+      // the photo frame's channel; its app from its own channel "testlijst" (oma's kiosk.apk carries her key).
+      if (testlijstMag(req)) {
+        if (p === '/api/tablet/hartslag' && req.method === 'POST') { await leesBody(req, 20000); return stuur(res, 200, { opdrachten: [], serverTijd: Date.now() }); }
+        if (p === '/api/tablet/agenda' && req.method === 'GET') return stuur(res, 200, agendaVoorScherm());
+        if (p === '/api/tablet/update' && req.method === 'GET') return stuur(res, 200, { kanaal: 'testlijst', www: updateInfo('lijst').www, apk: updateInfo('testlijst').apk });
+        if ((p === '/api/tablet/update/www.zip' || p === '/api/tablet/update/kiosk.apk') && req.method === 'GET') {
+          const f = path.join(p.endsWith('.zip') ? KANALEN.lijst : KANALEN.testlijst, path.basename(p));
+          if (!fs.existsSync(f)) return stuur(res, 404, { fout: 'geen update' });
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
+          return fs.createReadStream(f).pipe(res);
+        }
+        if (p === '/api/tablet/live/wacht' && req.method === 'GET') return stuur(res, 200, { live: false });
+        if (p === '/api/tablet/live/fout' && req.method === 'POST') { await leesBody(req, 4000); return stuur(res, 200, { ok: true }); }
+        return stuur(res, 403, { fout: 'Dit is de testlijst: die mag hier niets veranderen.' });
       }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
@@ -1055,6 +1206,16 @@ const server = http.createServer(async (req, res) => {
       try { return stuur(res, 200, { ok: true, foto: bewaarFoto(await leesBody(req, 4 * 1024 * 1024), 'familie') }); }
       catch (e) { return stuur(res, 400, { fout: e.message }); }
     }
+    // Family link: see the photos and remove one
+    if ((p === '/api/familie/fotos' || p.startsWith('/api/familie/foto/') || p === '/api/familie/fotos/weg') && !familieMag(req)) {
+      await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze link werkt niet meer. Vraag een nieuwe link.' });
+    }
+    if (p === '/api/familie/fotos' && req.method === 'GET') return stuur(res, 200, { fotos: fotoLijst() });
+    if (p.startsWith('/api/familie/foto/') && req.method === 'GET') return stuurFoto(res, path.basename(p, '.jpg'));
+    if (p === '/api/familie/fotos/weg' && req.method === 'POST') {
+      const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      return verwijderFoto(String(id || ''), 'familie') ? stuur(res, 200, { ok: true }) : stuur(res, 404, { fout: 'Deze foto is al weg.' });
+    }
     if (p === '/api/familie/check' && req.method === 'GET') return stuur(res, familieMag(req) ? 200 : 401, { ok: familieMag(req) });
 
     // Openbare privacyverklaring (nodig voor Google-inlog)
@@ -1083,6 +1244,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(303, { Location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`,
         'Set-Cookie': `dw_state=${state}.${doel}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${veilig}` });
       return res.end();
+    }
+    // Google says an appointment changed: fetch the agenda again. Always 200, so Google does not keep retrying.
+    if (p === '/google/agenda-melding' && req.method === 'POST') {
+      const kanaal = String(req.headers['x-goog-channel-id'] || '');
+      const echt = google && google.kanaalToken && gelijk(req.headers['x-goog-channel-token'] || '', google.kanaalToken)
+        && (google.kanalen || []).some((k) => k.id === kanaal);
+      if (echt && req.headers['x-goog-resource-state'] !== 'sync') haalAgenda();
+      res.writeHead(200); return res.end();
     }
     // …en weer terug van Google
     if (p === '/auth/google/terug' && GOOGLE_AAN) {
@@ -1126,7 +1295,7 @@ const server = http.createServer(async (req, res) => {
         google = { email, refresh_token: t.refresh_token, access_token: t.access_token, verloopt: Date.now() + (t.expires_in || 3600) * 1000, agendas: ['primary'] };
         bewaarGoogle();
         log(`Google Agenda gekoppeld: ${email}`);
-        haalAgenda();
+        haalAgenda(); houdKanalenBij();
         res.writeHead(303, { Location: '/?agenda=gekoppeld', 'Set-Cookie': wisState }); return res.end();
       } catch (e) {
         log(`Google mislukt: ${e.message}`);
@@ -1287,12 +1456,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/beheer/foto/') && req.method === 'GET') return stuurFoto(res, path.basename(p, '.jpg'));
     if (p === '/api/beheer/fotos/weg' && req.method === 'POST') {
       const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
-      const voor = staat.fotos.length;
-      staat.fotos = staat.fotos.filter((f) => f.id !== id);
-      if (staat.fotos.length === voor) return stuur(res, 404, { fout: 'geen foto' });
-      fs.rm(fotoPad(id), { force: true }, () => {});
-      naarLijst('fotos');
-      bewaar(); gewijzigd('fotos', 'opdrachten'); log('Foto weggehaald');
+      if (!verwijderFoto(String(id || ''), 'beheer')) return stuur(res, 404, { fout: 'geen foto' });
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/familielink/nieuw' && req.method === 'POST') {
@@ -1328,7 +1492,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
       return fs.createReadStream(SCREENSHOT).pipe(res);
     }
-    if (p === '/api/beheer/agenda') return stuur(res, 200, agenda);
+    if (p === '/api/beheer/agenda') return stuur(res, 200, agendaVoorApp());
+    // Put a hidden appointment back on the screens
+    if (p === '/api/beheer/agenda/terug' && req.method === 'POST') {
+      const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      return zetAfspraakTerug(String(id || '')) ? stuur(res, 200, agendaVoorApp()) : stuur(res, 404, { fout: 'niet verstopt' });
+    }
     if (p === '/api/beheer/google' && req.method === 'GET') {
       if (!google) return stuur(res, 200, { mogelijk: GOOGLE_AAN, gekoppeld: false });
       let lijst = [];
@@ -1339,10 +1508,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/beheer/google/agendas' && req.method === 'POST' && google) {
       const { ids } = JSON.parse((await leesBody(req, 20000)).toString());
       google.agendas = Array.isArray(ids) && ids.length ? ids.map(String).slice(0, 20) : ['primary'];
-      bewaarGoogle(); await haalAgenda();
+      bewaarGoogle(); await haalAgenda(); houdKanalenBij();
       return stuur(res, 200, { ok: true, aantal: agenda.items.length });
     }
     if (p === '/api/beheer/google/ontkoppel' && req.method === 'POST') {
+      await stopKanalen();
       if (google && google.refresh_token) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(google.refresh_token)}`, { method: 'POST' }).catch(() => {});
       log(`Google Agenda ontkoppeld${google ? `: ${google.email}` : ''}`);
       google = null; bewaarGoogle(); await haalAgenda();
@@ -1355,7 +1525,7 @@ const server = http.createServer(async (req, res) => {
       try { return stuur(res, 200, await bewaarUpdate(req, p.endsWith('www') ? 'www' : 'apk', kanaalVan(url))); }
       catch (e) { return stuur(res, 400, { fout: e.message }); }
     }
-    if (p === '/api/beheer/agenda/vernieuw' && req.method === 'POST') { await haalAgenda(); return stuur(res, 200, agenda); }
+    if (p === '/api/beheer/agenda/vernieuw' && req.method === 'POST') { await haalAgenda(); return stuur(res, 200, agendaVoorApp()); }
     return statisch(res, PUBLIEK, p.slice(1));
   } catch (e) {
     console.error(e);

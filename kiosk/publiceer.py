@@ -4,6 +4,8 @@ Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
           python publiceer.py --app     → ook de kiosk-app (apk), als de versieCode hoger is
           python publiceer.py --config config.frameo.json [--app]
                                         → de fotolijst (uit uit-frameo/, kanaal "lijst" op de hub)
+          python publiceer.py --config config.testlijst.json --app
+                                        → alleen de app van de testlijst (kanaal "testlijst")
 Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
 """
 import getpass, http.cookiejar, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -13,7 +15,7 @@ cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
 UIT, KANAAL = os.path.join(HIER, 'uit'), ''
 if '--config' in sys.argv:
     naam = re.sub(r'^config\.|\.json$', '', os.path.basename(sys.argv[sys.argv.index('--config') + 1]))
-    UIT, KANAAL = os.path.join(HIER, 'uit-' + naam), '?kanaal=lijst'
+    UIT, KANAAL = os.path.join(HIER, 'uit-' + naam), '?kanaal=testlijst' if naam == 'testlijst' else '?kanaal=lijst'
 versie = json.load(open(os.path.join(UIT, 'versie.json'), encoding='utf-8'))
 hub = cfg['hubUrl'].rstrip('/')
 
@@ -49,7 +51,9 @@ def stuur(pad, bestand, kop):
         time.sleep(20)
     sys.exit(f'{pad}: hub bleef onbereikbaar')
 
-stuur('/api/beheer/update/www', os.path.join(UIT, 'www.zip'), {'X-Versie': versie['wwwVersie']})
+# The test frame takes its page from the photo frame's channel: only its own app goes to its channel
+if KANAAL != '?kanaal=testlijst':
+    stuur('/api/beheer/update/www', os.path.join(UIT, 'www.zip'), {'X-Versie': versie['wwwVersie']})
 if '--app' in sys.argv:
     stuur('/api/beheer/update/apk', os.path.join(UIT, 'dagwijzer-kiosk.apk'),
           {'X-Versie-Code': str(versie['versieCode']), 'X-Versie': versie['versie']})
