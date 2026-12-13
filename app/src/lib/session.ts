@@ -5,7 +5,9 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
-const LIVE_HUB = 'https://dagwijzer.driezie.studio';
+const LIVE_HUB = 'https://api.nuenzo.nl';
+/** Oma's first hub address. It points at the same hub as LIVE_HUB, so phones paired there keep their session as is. */
+export const OUDE_HUB = 'https://dagwijzer.driezie.studio';
 export const STANDAARD_HUB = (process.env.EXPO_PUBLIC_HUB_URL || LIVE_HUB).replace(/\/$/, '');
 
 /**

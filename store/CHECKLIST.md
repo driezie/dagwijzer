@@ -49,13 +49,34 @@ Alle teksten staan in [teksten.md](teksten.md), de screenshots in [screenshots/i
 - **Naam en icoon**. De TestFlight-build 1.0.1 (7) heet op het beginscherm nog Dagwijzer, met het oude icoon.
   De sessie "nuenzo.nl live" zet dat om naar nu en zo. Pas daarna is de build goed voor de winkel: Apple wil dat
   de naam op het beginscherm bij de winkelnaam past.
-- **Welke server**. De productiebuild praat nu met `https://dagwijzer.driezie.studio` (de hub van oma), via
-  `EXPO_PUBLIC_HUB_URL` in `app/eas.json` en `LIVE_HUB` in `app/src/lib/session.ts`. Een app in de winkel hoort met
-  `https://api.nuenzo.nl` te praten. Let op: de EAS-updates op kanaal `production` gaan naar alle telefoons, dus
-  oma's familie en winkelgebruikers zitten dan op dezelfde server. Kies dus eerst: oma verhuist naar api.nuenzo.nl,
-  of de winkelversie krijgt een eigen kanaal. Dat is jouw keuze en raakt de bestanden van de sessie "nuenzo.nl live".
+- **Welke server**: gekozen op 13 december, oma verhuist naar api.nuenzo.nl. In de app staat nu `LIVE_HUB` en
+  `EXPO_PUBLIC_HUB_URL` op `https://api.nuenzo.nl` (deze branch). Telefoons die al gekoppeld zijn, houden hun oude adres
+  `dagwijzer.driezie.studio` en blijven werken zolang dat adres naar dezelfde hub wijst (zie "Oma verhuizen" hieronder).
+  Een QR-code met het oude adres wordt ook vertrouwd.
 - **"oma" in de app**. Teksten als "Bericht voor oma" en "Oma antwoordde" staan vast in de app. Voor andere gezinnen
   past de naam uit het profiel beter. Dat is geen eis van Apple, wel netjes.
+
+## Oma verhuizen naar api.nuenzo.nl (eerst dit, dan pas de nieuwe app)
+
+Beide hubs draaien op server tempelaar. Plan: de hub `dagwijzer-nuenzo` neemt oma's gegevens en sleutels over en
+antwoordt op **beide** adressen. Dan merken oma's scherm, de fotolijst en de telefoons van de familie niets.
+
+1. Afspreken wanneer (een rustig moment, het scherm valt een paar minuten stil). Jij zegt "deploy".
+2. Back-up van oma's `/data` (app `lylsh61oajxb975lvfi4fkwh`) en van die van `dagwijzer-nuenzo` maken.
+3. De instellingen van oma's hub overnemen in `dagwijzer-nuenzo`: `TABLET_TOKEN`, `LIJST_TOKEN`, `LIJST_TEST_TOKEN`,
+   `UPDATE_TOKEN`, `VNC_ID`, `VNC_WACHTWOORD`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOEGESTANE_EMAILS`,
+   `MELDING_AAN`, `MELDING_VAN`, `STORINGSMAILS`, `AGENDA_DAGEN`. `PUBLIEKE_URL` voorlopig op
+   `https://dagwijzer.driezie.studio` laten, anders werkt de Google-inlog niet; of eerst
+   `https://api.nuenzo.nl/auth/google/terug` toevoegen in Google Cloud (dat doe jij).
+4. Oma's hub stoppen, haar `/data` naar het volume van `dagwijzer-nuenzo` kopiëren (op dezelfde server).
+5. Bij `dagwijzer-nuenzo` het domein `https://dagwijzer.driezie.studio` erbij zetten (naast api.nuenzo.nl) en uitrollen
+   vanaf branch `nuenzo`.
+6. Controleren: scherm en fotolijst online, de app op je eigen telefoon werkt, een testbericht komt aan.
+7. Het Frameo-testscherm op api.nuenzo.nl opnieuw koppelen (zijn eigen gegevens verdwijnen bij stap 4).
+8. Oma's oude app blijft gestopt staan als terugvaloptie, een week of twee.
+
+Pas daarna de nieuwe build of een app-update naar main sturen. Gaat er vóór de verhuizing een update uit, dan blijft
+alles werken voor telefoons die al gekoppeld zijn; alleen nieuw koppelen lukt dan nog niet.
 
 ## Reviewer zonder scherm: de reviewcode
 

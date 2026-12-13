@@ -9,7 +9,7 @@ import { Button, IconTile } from '@/components/ui/kit';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { C, Radius, Size, Space } from '@/constants/theme';
 import { koppelMetCode, leesKoppelLink, normaliseerHub } from '@/lib/koppelen';
-import { STANDAARD_HUB } from '@/lib/session';
+import { OUDE_HUB, STANDAARD_HUB } from '@/lib/session';
 
 // First screen: pair this phone with the hub, only with the QR on the photo frame (Profiel, Telefoon koppelen),
 // its link (lands here with ?koppel=…&hub=…) or by typing the code. No sign-in and no server address to fill in.
@@ -59,7 +59,7 @@ export default function Koppelen() {
   function vertrouwd(hub?: string) {
     if (!hub) return adres;
     const schoon = hub.replace(/\/+$/, '').toLowerCase();
-    return [STANDAARD_HUB, adres].some((a) => a.replace(/\/+$/, '').toLowerCase() === schoon) ? hub : adres;
+    return [STANDAARD_HUB, adres, OUDE_HUB].some((a) => a.replace(/\/+$/, '').toLowerCase() === schoon) ? hub : adres;
   }
 
   // Opened through the link on the photo frame's QR page: fill in the code and server (adjusting state while rendering,

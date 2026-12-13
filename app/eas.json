@@ -21,7 +21,7 @@
       },
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_HUB_URL": "https://dagwijzer.driezie.studio"
+        "EXPO_PUBLIC_HUB_URL": "https://api.nuenzo.nl"
       }
     }
   },
