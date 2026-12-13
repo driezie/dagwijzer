@@ -268,7 +268,7 @@
       G.timeline({ defaults: { ease: 'power3.out' } })
         .from($$('.woord > span', heroKop), { yPercent: 110, duration: .9, stagger: .06 }, .1)
         .from(['.hero-boven', '.hero-lead', '.hero-knoppen'], { y: 20, autoAlpha: 0, duration: .8, stagger: .08 }, .35)
-        .from('.hero-beeld .kamer', { y: 48, autoAlpha: 0, duration: 1.1 }, .25)
+        .from('.hero-beeld .tafel', { y: 48, autoAlpha: 0, duration: 1.1 }, .25)
         .from('.hero-beeld .k-lijst-plek', { y: -30, autoAlpha: 0, duration: 1, ease: 'back.out(1.6)' }, .7)
         .from('.hero-beeld .k-voor > *', { y: 40, duration: 1, stagger: .1 }, .5)
         .from('.hero-boog-blauw', { yPercent: 8, duration: 1.4, ease: 'power2.out' }, .2)

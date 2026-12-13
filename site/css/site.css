@@ -141,7 +141,7 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 .hero-stip { width: 12px; height: 12px; border-radius: 50%; background: var(--geel); flex: none; }
 .hero-kop { font-size: clamp(42px, 5.6vw, 72px); line-height: 1.05; letter-spacing: -0.02em; }
 .hero-lead { margin-top: var(--s5); font-size: clamp(18px, 1.6vw, 21px); color: var(--licht-op-navy); max-width: 520px; }
-.hero-knoppen { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s7); }
+.hero-knoppen { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s6); }
 @media (max-width: 960px) {
   .hero { padding: var(--s8) 0 var(--s9); }
   .hero-in { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
@@ -361,10 +361,13 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 .k-kast i:first-child::after { right: 8%; }
 .k-kast i:last-child::after { left: 8%; }
 .k-poten { height: 13%; margin: 0 7%; background: linear-gradient(90deg, #8F633D 0 2.4cqw, transparent 2.4cqw calc(100% - 2.4cqw), #8F633D calc(100% - 2.4cqw)); }
-.k-lijst-plek { position: absolute; left: 32%; width: 42%; bottom: 38%; }
-.lijst.lijst-kamer { background: #22303B; border-color: #22303B; padding: 2.6cqw; border-radius: 1.6cqw; }
-.k-vaas { position: absolute; left: 75.5%; bottom: 38%; width: 6.5%; }
-.k-snoer { position: absolute; left: 72%; top: 58%; width: 15%; height: 16%; overflow: visible; }
+.k-lijst-plek { position: absolute; left: 30%; width: 22%; bottom: 38%; }
+.k-vaas { position: absolute; left: 72%; bottom: 38%; width: 6.5%; }
+.k-boeken { position: absolute; left: 57%; bottom: 38%; width: 7%; height: 9%; display: flex; flex-direction: column; justify-content: flex-end; gap: .3cqw; }
+.k-boeken i { height: 2.2cqw; border-radius: .4cqw; background: var(--navy); }
+.k-boeken i:nth-child(2) { background: var(--geel); margin: 0 6% 0 -4%; }
+.k-boeken i:nth-child(3) { background: var(--blauw); margin-right: 10%; }
+.k-snoer { position: absolute; left: 50%; top: 58%; width: 37%; height: 16%; overflow: visible; }
 .k-stopcontact { position: absolute; left: 85.5%; top: 71%; width: 3.6cqw; height: 3.6cqw; border-radius: .8cqw; background: var(--wit); border: .3cqw solid #D9D3C7; }
 .k-stoel { position: absolute; left: -5%; bottom: -7%; width: 31%; }
 .k-plant { position: absolute; right: -2%; bottom: -5%; width: 17%; }
@@ -486,3 +489,22 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); }
 .tekst-kaart .knop { margin-top: var(--s2); }
 .proces:not(.proces-live) .proces-rail { display: none; }
 .proces:not(.proces-live) .proces-stappen { margin-top: var(--s6); }
+
+/* ── A photo frame, not a TV: dark wood rim and a stand at the back ── */
+.lijst.lijst-hout { background: #3B2C22; border-color: #2E221A; padding: 3cqw; border-radius: 1.4cqw; }
+.lijst-hout .lijst-in { outline: .5cqw solid #4A382B; }
+.t-steun { position: absolute; right: -7%; bottom: 0; width: 12%; height: 52%; background: #2E221A; clip-path: polygon(0 0, 34% 0, 100% 100%, 62% 100%); z-index: -1; }
+.k-lijst-plek { z-index: 0; isolation: isolate; }
+
+/* Hero: the frame up close on a table, with a cup for scale */
+.tafel { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 5 / 4; border-radius: var(--r-l); overflow: hidden; background: #F3EDE3; }
+.t-raam { left: 60%; top: 6%; width: 30%; height: 34%; }
+.t-foto { position: absolute; left: 8%; top: 7%; width: 16%; height: 19%; background: var(--wit); border: 1cqw solid #8F633D; border-radius: .6cqw; overflow: hidden; }
+.t-foto span { position: absolute; inset: 0; background: linear-gradient(180deg, var(--blauw) 0 58%, #7FA36B 58%); }
+.t-blad { position: absolute; left: 0; right: 0; bottom: 0; height: 24%; background: #C99A6B; border-top: 1.4cqw solid #B5855A; }
+.t-lijst-plek { left: 12%; width: 58%; bottom: 12%; }
+.t-kop { position: absolute; left: 73%; bottom: 5%; width: 16%; }
+.t-vaas { left: 84%; bottom: 17%; width: 9%; }
+.hero-feiten { list-style: none; margin: var(--s5) 0 0; padding: 0; display: grid; gap: var(--s2); color: var(--wit); font-weight: 700; font-size: 17px; }
+.hero-feiten li { display: flex; align-items: center; gap: var(--s3); }
+.hero-feiten li::before { content: ''; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--geel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='%23133248' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
