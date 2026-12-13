@@ -317,6 +317,7 @@
   .keuzes.groot .knop { height: 10vmin; font-size: 3.8vmin; font-weight: 600; }
   .instelling .label { font-size: 3.2vmin; }
   /* Family settings: one quiet button at the bottom, opens the rest */
+  .familieknop[hidden] { display: none; }
   .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
                  color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
   .familie { display: flex; flex-direction: column; gap: var(--s4); }
@@ -437,7 +438,8 @@
             <button class="knop" data-waarde="100">Fel</button>
           </div>
         </div>
-        <button class="familieknop" id="knopFamilie" aria-expanded="false" aria-controls="familie">Instellingen voor familie</button>
+        <!-- Family settings stay out of sight on the frame (Jelte): colours, photos and night are set from the app or the admin page -->
+        <button class="familieknop" id="knopFamilie" aria-expanded="false" aria-controls="familie" hidden>Instellingen voor familie</button>
         <div class="familie" id="familie" hidden>
           <div class="instelling">
             <p class="label">Kleuren</p>
