@@ -25,18 +25,19 @@
   .uitleg { font-size: 3.4vmin; line-height: 1.4; text-wrap: pretty; color: var(--wit); }
   .stappen { display: grid; row-gap: var(--s3); margin-top: var(--s2); }
   .stap { display: grid; grid-template-columns: 5vmin 1fr; column-gap: var(--s4); align-items: center; font-size: 3.2vmin; color: var(--grijs); }
-  .stap .bol { width: 5vmin; height: 5vmin; border-radius: 50%; border: 0.5vmin solid var(--grijs); display: grid; place-items: center; }
+  /* Every circle is the same 5vmin disc: open steps and the current one get a faded fill inside their ring */
+  .stap .bol { width: 5vmin; height: 5vmin; border-radius: 50%; border: 0.5vmin solid var(--grijs); background: rgba(156, 192, 210, 0.16);
+               display: grid; place-items: center; }
   .stap .bol svg { width: 60%; height: 60%; display: none; }
   .stap.nu { color: var(--wit); font-weight: 700; }
-  .stap.nu .bol { border-color: var(--aqua); }
+  .stap.nu .bol { border-color: var(--aqua); background: rgba(182, 240, 243, 0.18); }
   .stap.klaar { color: var(--wit); }
-  /* Same 5vmin box as the rings, with the fill 1px in on each side (at 1280x800): a filled light disc on navy
-     otherwise looks bigger than an outline of the same size. The check keeps its size. */
-  .stap.klaar .bol { background: var(--aqua); background-clip: padding-box; border-width: 0.125vmin; border-color: transparent; color: var(--navy); }
-  .stap.klaar .bol svg { display: block; width: 51%; height: 51%; }
+  .stap.klaar .bol { background: var(--aqua); border-color: var(--aqua); color: var(--navy); }
+  .stap.klaar .bol svg { display: block; }
   /* Busy: wifi works, the screen keeps trying to reach the hub. The ring of the current step turns. */
   .stap.bezig { color: var(--wit); font-weight: 700; }
-  .stap.bezig .bol { border-color: rgba(182, 240, 243, 0.25); border-top-color: var(--aqua); animation: draai 900ms linear infinite; }
+  .stap.bezig .bol { border-color: rgba(182, 240, 243, 0.25); border-top-color: var(--aqua); background: rgba(182, 240, 243, 0.18);
+                     animation: draai 900ms linear infinite; }
   @keyframes draai { to { transform: rotate(360deg); } }
   .knop { min-height: 44px; height: 10vmin; padding: 0 var(--s7); border-radius: 5vmin; border: 0; background: var(--wit); color: var(--navy);
           font: 600 3.4vmin 'Figtree', system-ui, sans-serif; }
@@ -119,6 +120,12 @@
     stap('stapWifi', 'klaar'); stap('stapApp', 'bezig'); stap('stapKlaar', '');
     $('knopWifi').hidden = true; $('knopNieuw').hidden = true;
     tekst('De server is tijdelijk niet bereikbaar', 'We proberen het opnieuw.');
+    var tot = Date.now() + ms;
+    var zet = function () {
+      var s = Math.max(1, Math.ceil((tot - Date.now()) / 1000));
+      $('geldig').textContent = 'Opnieuw proberen over ' + s + (s === 1 ? ' seconde' : ' seconden');
+    };
+    zet(); tel = setInterval(zet, 250);
     volgende = setTimeout(begin, ms);
   }
 
@@ -142,6 +149,7 @@
     stop();
     if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van nu en zo is. Neem contact op met wie je het scherm gaf.'); return; }
     var ok = false;
+    if ($('stapApp').className === 'stap bezig') $('geldig').textContent = 'Nu opnieuw proberen';
     try {  // a simple request without headers, so no preflight is needed
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
       ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
