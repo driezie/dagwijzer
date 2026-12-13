@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Dagwijzer</title>
+  <defs><mask id="wijzers" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="#fff"/>
+    <g stroke="#000" stroke-width="40" stroke-linecap="round"><line x1="512" y1="512" x2="512" y2="392"/><line x1="512" y1="512" x2="595.1" y2="560.0"/></g>
+  </mask></defs>
+  <rect width="1024" height="1024" rx="0" fill="#0E3550"/>
+  <!-- mark: a sun (the day) whose disc holds the clock hands (the pointer) as a real hole -->
+  <circle cx="512" cy="512" r="200" fill="#FFFFFF" mask="url(#wijzers)"/>
+  <g stroke="#FFFFFF" stroke-width="44" stroke-linecap="round"><line x1="512.0" y1="250.0" x2="512.0" y2="190.0"/><line x1="697.3" y1="326.7" x2="739.7" y2="284.3"/><line x1="774.0" y1="512.0" x2="834.0" y2="512.0"/><line x1="697.3" y1="697.3" x2="739.7" y2="739.7"/><line x1="512.0" y1="774.0" x2="512.0" y2="834.0"/><line x1="326.7" y1="697.3" x2="284.3" y2="739.7"/><line x1="250.0" y1="512.0" x2="190.0" y2="512.0"/><line x1="326.7" y1="326.7" x2="284.3" y2="284.3"/></g>
+</svg>
