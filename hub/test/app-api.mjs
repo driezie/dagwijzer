@@ -152,6 +152,52 @@ try {
   check('daarna geeft profiel.jpg 404', (await vraag('/api/beheer/profiel.jpg', { cookie })).status === 404 &&
     (await fetch(BASIS + '/api/tablet/profiel.jpg', { headers: { Authorization: LIJST } })).status === 404);
 
+  console.log('Wachten op wijzigingen (scherm en fotolijst)');
+  const wachtVersie = async () => (await (await fetch(BASIS + '/api/tablet/wacht?sinds=0', { headers: { Authorization: LIJST } })).json());
+  const w0 = await wachtVersie();
+  check('wacht met sinds=0 antwoordt meteen', typeof w0.versie === 'number' && 'bericht' in w0.delen && 'fotos' in w0.delen);
+  check('wacht zonder sleutel geeft 401', (await fetch(BASIS + '/api/tablet/wacht?sinds=0')).status === 401);
+  check('wacht met app-sleutel geeft 401', (await fetch(BASIS + '/api/tablet/wacht?sinds=0', { headers: { Authorization: `Bearer ${sleutel}` } })).status === 401);
+  // A waiting request (one with the screen's key, one with the frame's) must come back within a second of the change
+  async function wekTijd(actie) {
+    const { versie } = await wachtVersie();
+    const wachter = (sleutelKop) => fetch(`${BASIS}/api/tablet/wacht?sinds=${versie}`, { headers: { Authorization: sleutelKop } })
+      .then(async (r) => ({ t: Date.now(), j: await r.json() }));
+    const scherm = wachter(TABLET), lijstW = wachter(LIJST);
+    await wacht(400);
+    const t0 = Date.now();
+    await actie();
+    const [a, b] = await Promise.all([scherm, lijstW]);
+    return { ms: Math.max(a.t, b.t) - t0, j: a.j, versie, vroeg: Math.min(a.t, b.t) < t0 };
+  }
+  const nieuwBericht = await wekTijd(() => vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Sanne', tekst: 'Snel bericht', opties: ['Ja', 'Nee'] } }, cookie }));
+  check(`nieuw bericht maakt beide wachtenden wakker (${nieuwBericht.ms} ms)`, !nieuwBericht.vroeg && nieuwBericht.ms < 1000 &&
+    nieuwBericht.j.delen.bericht > nieuwBericht.versie && nieuwBericht.j.delen.opdrachten > nieuwBericht.versie, JSON.stringify(nieuwBericht));
+  const hb = await (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: LIJST } })).json();
+  check('fotolijst leest het bericht', hb.bericht && hb.bericht.tekst === 'Snel bericht' && hb.bericht.opties.length === 2 && /^\d+$/.test(hb.bericht.id), JSON.stringify(hb));
+  check('bericht voor schermen met app-sleutel geeft 401', (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: `Bearer ${sleutel}` } })).status === 401);
+  const fotoW = await wekTijd(() => vraag('/api/beheer/fotos', { body: { data: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(2000)]).toString('base64') }, cookie }));
+  check(`nieuwe foto maakt wakker (${fotoW.ms} ms)`, !fotoW.vroeg && fotoW.ms < 1000 && fotoW.j.delen.fotos > fotoW.versie);
+  const profielW = await wekTijd(() => vraag('/api/beheer/profiel', { body: { naam: 'Oma Truus' }, cookie }));
+  check(`profiel maakt wakker (${profielW.ms} ms)`, !profielW.vroeg && profielW.ms < 1000 && profielW.j.delen.profiel > profielW.versie);
+  const ritmeW = await wekTijd(() => vraag('/api/beheer/ritme', { body: { ritme: [{ tijd: '12:30', duur: 30, titel: 'Lunch' }], dagdelen: { ochtend: 7, nacht: 22 } }, cookie }));
+  check(`dagritme maakt wakker (${ritmeW.ms} ms)`, !ritmeW.vroeg && ritmeW.ms < 1000 && ritmeW.j.delen.ritme > ritmeW.versie);
+  const lijstOpdr = await wekTijd(() => vraag('/api/beheer/lijst/opdracht', { body: { type: 'herladen' }, cookie }));
+  check(`opdracht voor de fotolijst maakt wakker (${lijstOpdr.ms} ms)`, !lijstOpdr.vroeg && lijstOpdr.ms < 1000 && lijstOpdr.j.delen.opdrachten > lijstOpdr.versie);
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' });  // takes the frame's command away again
+  // Oma answers on the frame: the hub takes it, and an older answer from the other screen does not replace it
+  const weg = await wekTijd(() => fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST },
+    body: JSON.stringify({ antwoord: { id: hb.bericht.id, tekst: 'Ja', tijd: Date.now() } }) }));
+  check(`antwoord op de fotolijst komt aan en maakt wakker (${weg.ms} ms)`, !weg.vroeg && weg.ms < 1000 && weg.j.delen.bericht > weg.versie);
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: JSON.stringify({ antwoord: { id: 'ouder', tekst: 'Oud', tijd: Date.now() - 3600e3 } }) });
+  const stNa = (await vraag('/api/beheer/status', { cookie })).json;
+  check('antwoord van de fotolijst blijft staan', stNa.antwoord && stNa.antwoord.tekst === 'Ja' && stNa.antwoord.id === hb.bericht.id, JSON.stringify(stNa.antwoord));
+  check('antwoord één keer in het logboek', stNa.log.filter((l) => l.tekst === 'Oma antwoordde: Ja').length === 1 && !stNa.log.some((l) => l.tekst === 'Oma antwoordde: Oud'));
+  const wegW = await wekTijd(() => vraag('/api/beheer/opdracht', { body: { type: 'bericht-weg' }, cookie }));
+  check(`bericht weghalen maakt wakker (${wegW.ms} ms)`, !wegW.vroeg && wegW.ms < 1000 && wegW.j.delen.bericht > wegW.versie);
+  check('daarna geen bericht meer', (await (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: TABLET } })).json()).bericht === null);
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
+
   // A second phone (made with the first phone's key), to unpair later
   const kc2 = await vraag('/api/beheer/koppelcode', { body: {}, sleutel });
   check('koppelcode maken met app-sleutel', kc2.status === 200);

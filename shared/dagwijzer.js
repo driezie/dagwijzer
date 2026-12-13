@@ -534,6 +534,63 @@ const DW = (() => {
     } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
   }
 
+  // ── Changes from the hub straight away (long poll at /api/tablet/wacht) ──
+  // The hub keeps the request open until something changes (at most 25 s), then this screen fetches only the
+  // part that changed. The intervals in start() stay as a safety net. After an error the pause grows
+  // (2 s up to a minute), so a wifi drop never gives a flood of requests.
+  const slaap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const BERICHTHUB = 'dagwijzer-bericht-hub';
+  // The current message as state (both screens), next to the one-off 'bericht' command of older hubs
+  async function laadBericht() {
+    const r = await hubFetch('/api/tablet/bericht');
+    if (!r.ok) return;
+    const b = (await r.json()).bericht;
+    let huidig = null;
+    try { huidig = JSON.parse(localStorage.getItem(BERICHTHUB)); } catch (e) { /* none */ }
+    if (b && b.id) {
+      if (!huidig || huidig.id !== b.id) {
+        localStorage.setItem(BERICHTHUB, JSON.stringify({ van: b.van, tekst: b.tekst, tot: b.tot || null, opties: b.opties || [], id: String(b.id) }));
+      }
+    } else if (huidig && !huidig.weg) localStorage.setItem(BERICHTHUB, JSON.stringify({ weg: true }));
+  }
+  async function verwerkWijziging(delen, run) {
+    const heeft = (d) => delen.indexOf(d) >= 0;
+    const taken = [];
+    if (heeft('bericht')) taken.push(laadBericht().catch(() => {}));
+    if (heeft('ritme') || heeft('agenda')) taken.push(laadAgenda());
+    if (heeft('opdrachten')) taken.push(hartslag());
+    await Promise.all(taken);
+    // Photos and profile belong to the page itself (wit.html listens)
+    window.dispatchEvent(new CustomEvent('dw-wijziging', { detail: { delen } }));
+    run();
+  }
+  async function wachtLus(run) {
+    let sinds = 0, bekend = null, pauze = 2000;
+    for (;;) {
+      const begin = Date.now();
+      try {
+        // Give up on a request that hangs (wifi gone without the connection closing)
+        const ctrl = window.AbortController ? new AbortController() : null;
+        const klok = ctrl ? setTimeout(() => ctrl.abort(), 35000) : null;
+        const r = await fetch(`${HUB.url}/api/tablet/wacht?sinds=${sinds}`, { headers: { Authorization: 'Bearer ' + HUB.token }, cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+        clearTimeout(klok);
+        // An older hub without this route (404), or a wrong key: try again much later, the intervals keep working
+        if (r.status === 404 || r.status === 401) { await slaap(5 * 60000); continue; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        const delen = j.delen || {};
+        // The first answer counts as new for everything: that catches what changed while this page was loading
+        const nieuw = Object.keys(delen).filter((d) => !bekend || (delen[d] || 0) > (bekend[d] || 0));
+        sinds = Number(j.versie) || 0; bekend = delen; pauze = 2000;
+        if (nieuw.length) await verwerkWijziging(nieuw, run);
+        else if (Date.now() - begin < 1000) await slaap(5000);  // an immediate answer without news (hub busy): wait a bit
+      } catch (e) {
+        await slaap(pauze);
+        pauze = Math.min(pauze * 2, 60000);
+      }
+    }
+  }
+
   // ── Klok tekenen (SVG, geen secondewijzer: rustiger) ───────────────
   function analogeKlok(el, d) {
     if (!el.dataset.ready) {
@@ -577,8 +634,9 @@ const DW = (() => {
       eerste.push(laadAgenda().then(run));
       setInterval(() => laadAgenda().then(run), 5 * 60000);
       hartslag(run);
-      // Elke 10 seconden: een nieuw bericht staat zo vrijwel direct op het scherm
+      // Every 10 seconds "still alive"; messages, photos, routine and commands come at once through wachtLus
       setInterval(() => hartslag(run), 10000);
+      wachtLus(run);
     }
     run();
     setInterval(run, 10000);

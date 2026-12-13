@@ -86,6 +86,21 @@ function log(tekst) {
   console.log(new Date().toISOString(), tekst);
 }
 
+// ── Changes for the screens: one rising version, plus per part the version of its last change ──
+// The screen and the photo frame wait at /api/tablet/wacht (long poll, at most 25 s, under the Traefik timeout)
+// and are woken at once by any change; then they fetch only the part that changed.
+// Starts at the clock, so after a restart every waiting screen sees a higher version and catches up.
+const DELEN = ['bericht', 'fotos', 'profiel', 'ritme', 'agenda', 'opdrachten'];
+const wijziging = { versie: Date.now(), delen: Object.fromEntries(DELEN.map((d) => [d, 0])) };
+const wachtende = new Set();  // { res, timer }
+const wachtAntwoord = () => ({ versie: wijziging.versie, delen: wijziging.delen });
+function gewijzigd(...delen) {
+  wijziging.versie = Math.max(wijziging.versie + 1, Date.now());
+  for (const d of delen) wijziging.delen[d] = wijziging.versie;
+  for (const w of wachtende) { clearTimeout(w.timer); w.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); w.res.end(JSON.stringify(wachtAntwoord())); }
+  wachtende.clear();
+}
+
 // ── Hulpfuncties ──────────────────────────────────────────────────────
 const gelijk = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
@@ -367,7 +382,7 @@ function bewaarFoto(body, door) {
   fs.writeFileSync(fotoPad(id), jpg);
   const foto = { id, tekst: tekstVeld(tekst, 80), van: tekstVeld(van, 40), tijd: Date.now(), door };
   staat.fotos.unshift(foto);
-  bewaar();
+  bewaar(); gewijzigd('fotos');
   log(`Foto ontvangen${foto.van ? ` van ${foto.van}` : ''}${door === 'familie' ? ' (familielink)' : ''}`);
   if (door === 'familie') push('foto', 'Nieuwe foto', foto.van ? `${foto.van} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   return foto;
@@ -423,7 +438,7 @@ function bewaarProfiel(body) {
   }
   p.versie = Date.now();
   staat.profiel = p;
-  bewaar();
+  bewaar(); gewijzigd('profiel');
   if (wat.includes('naam')) log(`Naam van oma aangepast: ${p.naam}`);
   if (wat.includes('foto')) log('Profielfoto van oma aangepast');
   if (wat.includes('fotoweg')) log('Profielfoto van oma terug naar de standaardfoto');
@@ -450,7 +465,13 @@ function lokaal(t) {
   return { datum: `${delen.year}-${delen.month}-${delen.day}`, tijd: `${delen.hour}:${delen.minute}` };
 }
 
+// Fetch the agenda; the screens hear it at once when the appointments changed
 async function haalAgenda() {
+  const voor = JSON.stringify(agenda.items);
+  await haalAgendaNu();
+  if (JSON.stringify(agenda.items) !== voor) gewijzigd('agenda');
+}
+async function haalAgendaNu() {
   if (google && google.refresh_token) {
     try { agenda = { items: await haalGoogleAgenda(), bijgewerkt: Date.now(), fout: null, bron: `Google (${google.email})` }; }
     catch (e) { agenda = { ...agenda, fout: e.message }; log(e.message); }
@@ -611,6 +632,23 @@ wss.on('connection', (ws) => {
   socket.resume();
 });
 
+// Oma's answer to a message (yes/no/…), from the screen or the photo frame: reported once, also when it comes in late.
+// Every screen sends its last answer with every heartbeat, so only an answer newer than the last one counts;
+// otherwise two screens with different last answers would take turns and mail every few seconds.
+function verwerkAntwoord(a) {
+  if (!a || !a.id || !a.tekst) return;
+  const tijd = Number(a.tijd) || 0;
+  if (staat.antwoord && (tijd <= staat.antwoord.tijd || (staat.antwoord.id === String(a.id) && staat.antwoord.tijd === tijd))) return;
+  staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: tijd || Date.now() };
+  const lb = staat.laatsteBericht && staat.laatsteBericht.id === staat.antwoord.id ? staat.laatsteBericht : null;
+  log(`Oma antwoordde: ${staat.antwoord.tekst}`);
+  mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
+    `Oma tikte om ${klok(staat.antwoord.tijd)} op "${staat.antwoord.tekst}"` +
+    (lb ? `\n\nOp het bericht van ${lb.van}: "${lb.tekst}"` : '') + '\n');
+  push('antwoord', 'Oma antwoordde', `"${staat.antwoord.tekst}"${lb ? ` op: ${String(lb.tekst || '').slice(0, 60)}` : ''}`);
+  bewaar(); gewijzigd('bericht');
+}
+
 // ── Statische bestanden ───────────────────────────────────────────────
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 function statisch(res, map, rel) {
@@ -652,7 +690,7 @@ async function bewaarUpdate(req, soort, kanaal = 'tablet') {
     fs.writeFileSync(path.join(UPDATES, 'kiosk.json'), JSON.stringify({ versieCode, versie: String(req.headers['x-versie'] || ''), sha256, grootte: data.length, tijd: Date.now() }));
     log(`Nieuwe kiosk-app klaargezet (${kanaal}): ${versieCode}`);
   }
-  if (kanaal === 'tablet') { staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() }); bewaar(); }
+  if (kanaal === 'tablet') { staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() }); bewaar(); gewijzigd('opdrachten'); }
   return updateInfo(kanaal);
 }
 
@@ -679,6 +717,24 @@ const server = http.createServer(async (req, res) => {
         if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
         return p.endsWith('.jpg') ? stuurProfielFoto(res) : stuur(res, 200, profielNu());
       }
+      // Both screens: wait for a change (long poll). Answers at once when there is a newer version than ?sinds=,
+      // otherwise after at most 25 seconds with the same version. The screen then fetches only what changed.
+      if (p === '/api/tablet/wacht' && req.method === 'GET') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        if (lijstMag(req)) lijstGezien();
+        const sinds = Number(url.searchParams.get('sinds')) || 0;
+        if (wijziging.versie > sinds || wachtende.size >= 20) return stuur(res, 200, wachtAntwoord());
+        const w = { res, timer: null };
+        w.timer = setTimeout(() => { wachtende.delete(w); stuur(res, 200, wachtAntwoord()); }, 25000);
+        wachtende.add(w);
+        res.on('close', () => { clearTimeout(w.timer); wachtende.delete(w); });
+        return;
+      }
+      // Both screens: the current message from the family (null = none or taken away), and oma's last answer
+      if (p === '/api/tablet/bericht' && req.method === 'GET') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        return stuur(res, 200, { bericht: staat.laatsteBericht || null, antwoord: staat.antwoord || null });
+      }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
         const lijst = KANALEN.lijst;
@@ -687,6 +743,7 @@ const server = http.createServer(async (req, res) => {
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
           staat.lijst = { ...staat.lijst, versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
           lijstGezien();
+          verwerkAntwoord(info.antwoord);  // oma can answer a message on the frame too
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
           return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
@@ -719,17 +776,7 @@ const server = http.createServer(async (req, res) => {
         staat.laatsteHartslag = Date.now();
         staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
         noteerBatterij(info);
-        // Antwoord van oma op een bericht (ja/nee/…): één keer melden, ook als het pas later binnenkomt
-        const a = info.antwoord;
-        if (a && a.id && a.tekst && !(staat.antwoord && staat.antwoord.id === a.id && staat.antwoord.tijd === a.tijd)) {
-          staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: Number(a.tijd) || Date.now() };
-          const lb = staat.laatsteBericht && staat.laatsteBericht.id === staat.antwoord.id ? staat.laatsteBericht : null;
-          log(`Oma antwoordde: ${staat.antwoord.tekst}`);
-          mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
-            `Oma tikte om ${klok(staat.antwoord.tijd)} op "${staat.antwoord.tekst}"` +
-            (lb ? `\n\nOp het bericht van ${lb.van}: "${lb.tekst}"` : '') + '\n');
-          push('antwoord', 'Oma antwoordde', `"${staat.antwoord.tekst}"${lb ? ` op: ${String(lb.tekst || '').slice(0, 60)}` : ''}`);
-        }
+        verwerkAntwoord(info.antwoord);
         if (wasOffline) {
           staat.offlineGemeld = false;
           log('Scherm weer online');
@@ -989,6 +1036,7 @@ const server = http.createServer(async (req, res) => {
       staat.opdrachten.push({ type, waarde: waarde ?? null, tijd });
       if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
       if (type === 'bericht-weg') staat.laatsteBericht = null;
+      gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []));
       const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
       log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
       return stuur(res, 200, { ok: true });
@@ -1005,7 +1053,7 @@ const server = http.createServer(async (req, res) => {
       staat.fotos = staat.fotos.filter((f) => f.id !== id);
       if (staat.fotos.length === voor) return stuur(res, 404, { fout: 'geen foto' });
       fs.rm(fotoPad(id), { force: true }, () => {});
-      bewaar(); log('Foto weggehaald');
+      bewaar(); gewijzigd('fotos'); log('Foto weggehaald');
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/familielink/nieuw' && req.method === 'POST') {
@@ -1022,8 +1070,8 @@ const server = http.createServer(async (req, res) => {
         if (invoer.standaard) { staat.ritme = null; staat.dagdelen = null; }
         else { staat.ritme = controleerRitme(invoer.ritme); staat.dagdelen = controleerDagdelen(invoer.dagdelen || {}); }
       } catch (e) { return stuur(res, 400, { fout: e.message }); }
-      staat.opdrachten.push({ type: 'ritme', waarde: null, tijd: Date.now() });  // the tablet fetches it at once
-      bewaar();
+      staat.opdrachten.push({ type: 'ritme', waarde: null, tijd: Date.now() });  // older screens fetch it with this command
+      bewaar(); gewijzigd('ritme', 'opdrachten');
       log(invoer.standaard ? 'Dagritme terug naar het standaardritme' : `Dagritme opgeslagen (${staat.ritme.length} momenten)`);
       return stuur(res, 200, { ok: true });
     }
@@ -1032,6 +1080,7 @@ const server = http.createServer(async (req, res) => {
       const { type } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
       if (!['herladen', 'update'].includes(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
       staat.lijstOpdrachten.push({ type, waarde: null, tijd: Date.now() });
+      gewijzigd('opdrachten');
       bewaar(); log(`Fotolijst: opdracht klaargezet (${type})`);
       return stuur(res, 200, { ok: true });
     }

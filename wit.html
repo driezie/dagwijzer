@@ -702,6 +702,9 @@
     DW.berichten();  // keeps the history up to date
     bericht = b && b.id && b.tekst && DW.berichtGelezen() !== b.id ? b : null;
     $('teller').hidden = !bericht;
+    // The family took back the message that opened by itself: close it
+    const vol = $('volbericht');
+    if (!vol.hidden && vol.dataset.vanzelf && !(b && b.tekst && b.id === vol.dataset.vanzelf)) { stopVolGeluid(); vol.hidden = true; }
     setTimeout(nieuwBerichtVol, 0);
     $('knopBerichten').classList.toggle('nieuw', !!bericht);
 
@@ -789,6 +792,7 @@
   // ── Fullscreen message: opens by itself for a new message, or from the list ──
   const GEZIEN = 'dagwijzer-volscherm-gezien';
   function toonVol(b) {
+    delete $('volbericht').dataset.vanzelf;
     $('volAfzender').textContent = (b.van || '?').charAt(0).toUpperCase();
     $('volVan').textContent = `Van ${b.van}${b.tijd ? ', ' + wanneer(b.tijd) : ''}`;
     $('volTekst').textContent = b.tekst;
@@ -841,6 +845,7 @@
     if (gezien === bericht.id) return;
     const b = DW.berichten().find((x) => x.id === bericht.id) || bericht;
     toonVol(b);
+    $('volbericht').dataset.vanzelf = b.id;
     if (!b.antwoord) startVolGeluid(b.id);
   }
 
@@ -999,7 +1004,13 @@
     } catch (e) { /* hub not reachable: keep what is shown */ }
   }
   laadProfiel();
-  setInterval(laadProfiel, 2 * 60000);
+  setInterval(laadProfiel, 10 * 60000);  // safety net; a change on the hub comes at once (below)
+  // The hub says right away when photos or the profile changed (DW waits for changes at /api/tablet/wacht)
+  window.addEventListener('dw-wijziging', (e) => {
+    const delen = (e.detail && e.detail.delen) || [];
+    if (delen.indexOf('fotos') >= 0) laadFotos();
+    if (delen.indexOf('profiel') >= 0) laadProfiel();
+  });
 
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
   let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched
