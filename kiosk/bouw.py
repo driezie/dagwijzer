@@ -42,7 +42,7 @@ def draai(*cmd, **kw):
 def web_bundelen(assets):
     """Kopieert Dagritme met alles wat het nodig heeft, zodat het offline werkt."""
     www = os.path.join(assets, 'www')
-    for rel in ['dagritme.html', 'wit.html', 'shared/dagwijzer.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
+    for rel in ['dagritme.html', 'wit.html', 'shared/dagwijzer.js', 'shared/qr.js', 'shared/base.css', 'shared/fonts/figtree.css', 'shared/fonts/figtree.woff2']:
         doel = os.path.join(www, rel)
         os.makedirs(os.path.dirname(doel), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), doel)

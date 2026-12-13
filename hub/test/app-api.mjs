@@ -130,7 +130,20 @@ try {
   const diep = `dagwijzer://koppelen?koppel=${kaal}&amp;hub=${encodeURIComponent(BASIS)}`;
   check('/k/<code> heeft de knop naar de app met koppel= en hub=', qh.includes(`href="${diep}"`) && qh.includes('Open de Dagwijzer-app') && !qh.includes('?code='), qh.slice(0, 200));
   check('/k/<code> opent de app meteen', qh.includes(`location.href = "dagwijzer://koppelen?koppel=${kaal}&hub=${encodeURIComponent(BASIS)}"`));
-  check('/k/<code> toont de code en de uitleg', qh.includes(lkj.code) && qh.includes('Heb je de app nog niet? Installeer hem eerst, open hem en typ deze code.'));
+  check('/k/<code> toont de code en vraagt om een uitnodiging zonder APP_DOWNLOAD_URL', qh.includes(lkj.code) &&
+    qh.includes('Heb je de app nog niet? Vraag iemand van de familie om een uitnodiging.') && !qh.includes('Installeer de app eerst'));
+  {  // A second hub with APP_DOWNLOAD_URL: the page gets an install button
+    const p2 = await vrijePoort(), d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'dagwijzer-test-'));
+    const hub2 = spawn(process.execPath, ['server.js'], { cwd: HUB, stdio: 'ignore', env: { ...process.env, PORT: String(p2), VNC_POORT: String(await vrijePoort()),
+      DATA_MAP: d2, TABLET_TOKEN: 'test-tablet-token-1234567890', LIJST_TOKEN: 'test-lijst-token-1234567890', BEHEER_WACHTWOORD: 'testwachtwoord',
+      RESEND_API_KEY: '', AGENDA_ICAL_URL: '', PUBLIEKE_URL: '', GOOGLE_CLIENT_ID: '', APP_DOWNLOAD_URL: 'https://testflight.apple.com/join/abc&def' } });
+    let h2 = '';
+    for (let i = 0; i < 50 && !h2; i++) { try { const r = await fetch(`http://127.0.0.1:${p2}/k/${kaal}`); if (r.ok) h2 = await r.text(); } catch { /* not up yet */ } if (!h2) await wacht(100); }
+    hub2.kill();
+    check('/k/<code> met APP_DOWNLOAD_URL: knop "Installeer de app eerst"', h2.includes('<a class="knop tweede" href="https://testflight.apple.com/join/abc&amp;def">Installeer de app eerst</a>') &&
+      h2.includes('Typ daarna deze code in de app.') && h2.includes(lkj.code) && !h2.includes('uitnodiging'), h2.slice(0, 300));
+    check('/k/<code> zonder PUBLIEKE_URL gebruikt het adres van het verzoek', h2.includes(`hub=${encodeURIComponent(`http://127.0.0.1:${p2}`)}`));
+  }
   check('/k/<code> zonder gedachtestreepjes', !/—|--/.test(qh.replace(/<!--[\s\S]*?-->/g, '')));
   const onbekend = await fk('/k/22222222');
   check('/k/ met een onbekende code ziet er hetzelfde uit (geen orakel)', onbekend.status === 200 && (await onbekend.text()).includes('22222222'.slice(0, 4) + '-2222'));

@@ -36,6 +36,8 @@ const CFG = {
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
+  // Optional: where the app can be installed (TestFlight invite, later the App Store); only https links
+  appDownload: /^https:\/\//.test(process.env.APP_DOWNLOAD_URL || '') ? process.env.APP_DOWNLOAD_URL : '',
   googleId: process.env.GOOGLE_CLIENT_ID || '',
   googleGeheim: process.env.GOOGLE_CLIENT_SECRET || '',
   toegestaan: (process.env.TOEGESTANE_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
@@ -256,6 +258,7 @@ function koppelPagina(code, hub) {
   p { font-size: 18px; line-height: 1.5; margin: 0; text-wrap: pretty; }
   .knop { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 24px; border-radius: 28px;
           background: #0B2A3F; color: #fff; font-size: 20px; font-weight: 600; text-decoration: none; }
+  .knop.tweede { background: transparent; color: #0B2A3F; box-shadow: inset 0 0 0 2px #0B2A3F; }
   .code { font-size: 40px; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; user-select: all; }
 </style>
 </head>
@@ -263,7 +266,10 @@ function koppelPagina(code, hub) {
 <main>
   <h1>Koppel je telefoon aan Dagwijzer</h1>
   <a class="knop" href="${escHtml(app)}">Open de Dagwijzer-app</a>
-  <p>Heb je de app nog niet? Installeer hem eerst, open hem en typ deze code.</p>
+${CFG.appDownload
+    ? `  <a class="knop tweede" href="${escHtml(CFG.appDownload)}">Installeer de app eerst</a>
+  <p>Typ daarna deze code in de app.</p>`
+    : '  <p>Heb je de app nog niet? Vraag iemand van de familie om een uitnodiging.</p>'}
   <p class="code">${leesbaar}</p>
 </main>
 <script>location.href = ${JSON.stringify(app).replace(/</g, '\\u003c')};</script>
