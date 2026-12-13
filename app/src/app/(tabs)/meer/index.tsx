@@ -30,7 +30,7 @@ export default function Instellingen() {
       ] },
       { titel: 'Schermen bij oma', rijen: [
         { titel: 'Kleurthema', sub: 'De kleuren van het scherm', icon: 'palette', tegel: 'tegelPaars', onPress: () => router.push('/thema') },
-        { titel: 'Onderhoud', sub: 'Geluid, helderheid, herladen', icon: 'wrench', tegel: 'tegelGrijs', onPress: () => router.push('/onderhoud') },
+        { titel: 'Onderhoud', sub: 'Fotolijst herladen, updates, live meekijken', icon: 'wrench', tegel: 'tegelGrijs', onPress: () => router.push('/onderhoud') },
         { titel: 'Live meekijken', sub: 'De fotolijst bekijken en bedienen', icon: 'live', tegel: 'tegelGroen', onPress: () => router.push('/live') },
       ] },
       { titel: 'Overzicht', rijen: [

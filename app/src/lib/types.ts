@@ -8,9 +8,9 @@ export type Status = {
     berichtGelezen?: { id: string; tijd: number } | null;
   };
   screenshotTijd: number;
-  lijst: { laatst?: number; versie?: string; nu?: string; online: boolean; live: boolean; fout?: string | null; wachtend: number };
+  lijst: { laatst?: number; hartslag?: number; versie?: string; nu?: string; online: boolean; paginaOnline?: boolean; live: boolean; fout?: string | null; wachtend: number };
   agenda: { aantal: number; bijgewerkt: number; fout: string | null; bron: string | null };
-  laatsteBericht: { id: string; tijd: number; van: string; tekst: string; opties?: string[]; tot?: string | null } | null;
+  laatsteBericht: { id: string; tijd: number; van: string; tekst: string; opties?: string[]; tot?: string | null; gelezen?: { tijd: number; door?: string } | null } | null;
   antwoord: { id: string; tekst: string; tijd: number } | null;
   log: { tijd: number; tekst: string }[];
 };
@@ -29,3 +29,6 @@ export type Apparaat = { id: string; naam: string; platform: string; gemaakt: nu
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
 export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
+
+/** The old tablet (dagritme.html) only counts while it has been seen in the past week; the photo frame is the main screen. */
+export const tabletInGebruik = (s: Status) => !!s.laatsteHartslag && Date.now() - s.laatsteHartslag < 7 * 24 * 3600e3;

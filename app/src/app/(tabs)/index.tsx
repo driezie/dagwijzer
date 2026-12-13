@@ -15,7 +15,7 @@ import { geleden, uur } from '@/lib/format';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
 import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
-import type { Fotos, Moment, Status } from '@/lib/types';
+import { tabletInGebruik, type Fotos, type Moment, type Status } from '@/lib/types';
 
 const tz = 'Europe/Amsterdam';
 function groet(nu: Date) {
@@ -49,10 +49,11 @@ export default function Vandaag() {
   const t = s?.tablet ?? {};
   const lb = s?.laatsteBericht;
   const aw = s?.antwoord && lb && s.antwoord.id === lb.id ? s.antwoord : null;
-  const gelezen = lb && t.berichtGelezen?.id === lb.id ? t.berichtGelezen : null;
+  // Read on the photo frame (on the message itself) or on the old tablet
+  const gelezen = lb ? (lb.gelezen ?? (t.berichtGelezen?.id === lb.id ? t.berichtGelezen : null)) : null;
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme, nu);
-  const allesGoed = s ? s.online && s.lijst.online : null;
+  const allesGoed = s ? s.lijst.online && (!tabletInGebruik(s) || s.online) : null;
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
     setMelding(null);
@@ -82,22 +83,24 @@ export default function Vandaag() {
       }>
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
-      <Section titel="Schermen" actie={allesGoed === null ? null : <Chip soort={allesGoed ? 'ok' : 'mis'} label={allesGoed ? 'Alles werkt' : 'Let op'} />}>
+      <Section titel="Bij oma" actie={allesGoed === null ? null : <Chip soort={allesGoed ? 'ok' : 'mis'} label={allesGoed ? 'Alles werkt' : 'Let op'} />}>
         <Group>
-          <Row
-            icon="scherm" tegel={{ bg: 'tegelBlauw' }}
-            titel="Scherm"
-            sub={s ? (s.online ? `Online${t.nu ? `, toont ${t.nu}` : ''}` : `Offline, gezien ${geleden(s.laatsteHartslag)}`) : 'Laden…'}
-            onPress={() => router.push('/onderhoud')}
-            hint="Opent onderhoud van het scherm"
-          />
           <Row
             icon="frame" tegel={{ bg: 'tegelGroen' }}
             titel="Fotolijst"
-            sub={s ? (s.lijst.online ? `Online${s.lijst.nu ? `, toont ${s.lijst.nu}` : ''}` : `Offline, gezien ${geleden(s.lijst.laatst)}`) : 'Laden…'}
+            sub={s ? (s.lijst.online ? `Online${s.lijst.nu ? `, toont ${s.lijst.nu}` : ''}` : s.lijst.laatst ? `Offline, gezien ${geleden(s.lijst.laatst)}` : 'Offline') : 'Laden…'}
             onPress={() => router.push('/live')}
             hint="Live meekijken op de fotolijst"
           />
+          {s && tabletInGebruik(s) ? (
+            <Row
+              icon="scherm" tegel={{ bg: 'tegelBlauw' }}
+              titel="Tablet"
+              sub={s.online ? `Online${t.nu ? `, toont ${t.nu}` : ''}` : `Offline, gezien ${geleden(s.laatsteHartslag)}`}
+              onPress={() => router.push('/onderhoud')}
+              hint="Opent onderhoud van de tablet"
+            />
+          ) : null}
         </Group>
       </Section>
 
