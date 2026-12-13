@@ -25,8 +25,9 @@
   .uitleg { font-size: 3.4vmin; line-height: 1.4; text-wrap: pretty; color: var(--wit); }
   .stappen { display: grid; row-gap: var(--s3); margin-top: var(--s2); }
   .stap { display: grid; grid-template-columns: 5vmin 1fr; column-gap: var(--s4); align-items: center; font-size: 3.2vmin; color: var(--grijs); }
-  /* Every circle is the same 5vmin disc: open steps and the current one get a faded fill inside their ring */
-  .stap .bol { width: 5vmin; height: 5vmin; border-radius: 50%; border: 0.5vmin solid var(--grijs); background: rgba(156, 192, 210, 0.16);
+  /* Every circle is the same 5vmin disc. An open step is only a faded fill: its border is there for the size but
+     transparent, so the fill (painted under the border) shows through and no ring is seen. */
+  .stap .bol { width: 5vmin; height: 5vmin; border-radius: 50%; border: 0.5vmin solid transparent; background: rgba(156, 192, 210, 0.16);
                display: grid; place-items: center; }
   .stap .bol svg { width: 60%; height: 60%; display: none; }
   .stap.nu { color: var(--wit); font-weight: 700; }
