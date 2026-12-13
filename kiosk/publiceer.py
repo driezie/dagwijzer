@@ -6,6 +6,9 @@ Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
                                         → de fotolijst (uit uit-frameo/, kanaal "lijst" op de hub)
           python publiceer.py --config config.testlijst.json --app
                                         → alleen de app van de testlijst (kanaal "testlijst")
+          python publiceer.py --config config.nuenzo.json [--app]
+                                        → alle schermen die met de app zijn ingesteld (kanaal "nieuw",
+                                          zonder sleutel in de app; uit uit-nuenzo/)
 Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
 """
 import getpass, http.cookiejar, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -15,7 +18,11 @@ cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
 UIT, KANAAL = os.path.join(HIER, 'uit'), ''
 if '--config' in sys.argv:
     naam = re.sub(r'^config\.|\.json$', '', os.path.basename(sys.argv[sys.argv.index('--config') + 1]))
-    UIT, KANAAL = os.path.join(HIER, 'uit-' + naam), '?kanaal=testlijst' if naam == 'testlijst' else '?kanaal=lijst'
+    # Channel per config. Only oma's own frame (config.frameo.json) may use "lijst": that build carries her hub key
+    kanalen = {'frameo': 'lijst', 'testlijst': 'testlijst', 'nuenzo': 'nieuw', 'nieuw': 'nieuw'}
+    if naam not in kanalen:
+        sys.exit(f'Onbekende config {naam}: kies uit ' + ', '.join(kanalen))
+    UIT, KANAAL = os.path.join(HIER, 'uit-' + naam), '?kanaal=' + kanalen[naam]
 versie = json.load(open(os.path.join(UIT, 'versie.json'), encoding='utf-8'))
 hub = cfg['hubUrl'].rstrip('/')
 
@@ -50,6 +57,13 @@ def stuur(pad, bestand, kop):
         print(f'{pad}: hub niet bereikbaar ({fout}), poging {poging}; over 20 seconden opnieuw')
         time.sleep(20)
     sys.exit(f'{pad}: hub bleef onbereikbaar')
+
+# An older hub files an unknown channel under the tablet: check that it really knows "nieuw" before sending anything
+if KANAAL == '?kanaal=nieuw':
+    vraag = urllib.request.Request(hub + '/api/beheer/update' + KANAAL, headers={'Authorization': 'Bearer ' + sleutel} if sleutel else {})
+    gekend = json.loads(web.open(vraag, timeout=60).read()).get('kanaal')
+    if gekend != 'nieuw':
+        sys.exit(f'De hub kent het kanaal "nieuw" nog niet (antwoord: {gekend}); niets verstuurd')
 
 # The test frame takes its page from the photo frame's channel: only its own app goes to its channel
 if KANAAL != '?kanaal=testlijst':

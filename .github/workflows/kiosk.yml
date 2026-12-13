@@ -86,10 +86,19 @@ jobs:
       - name: Fotolijst naar de hub sturen
         run: python3 kiosk/publiceer.py --config config.frameo.json ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
 
+      # Screens set up through the app: build without any key (config.nuenzo.json), channel "nieuw" on the hub.
+      # Never send these screens the "lijst" build: that one carries oma's hub key
+      - name: Nieuwe schermen bouwen
+        run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py --config config.nuenzo.json
+
+      - name: Nieuwe schermen naar de hub sturen
+        run: python3 kiosk/publiceer.py --config config.nuenzo.json ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: dagwijzer-kiosk
           path: |
             kiosk/uit/
             kiosk/uit-frameo/
+            kiosk/uit-nuenzo/
           retention-days: 14
