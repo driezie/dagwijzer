@@ -4,10 +4,29 @@
     {
       "name": "dagwijzer-app-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8110"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8110"
+      ],
       "cwd": "app",
-      "env": { "EXPO_PUBLIC_HUB_URL": "http://localhost:5264", "EXPO_NO_TELEMETRY": "1" },
+      "env": {
+        "EXPO_PUBLIC_HUB_URL": "http://localhost:5264",
+        "EXPO_NO_TELEMETRY": "1"
+      },
       "port": 8110
+    },
+    {
+      "name": "nuenzo-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "C:/Users/deepo/.claude/skills/klantsite-bouwen/scripts/serve.py",
+        "4620",
+        "site"
+      ],
+      "port": 4620
     }
   ]
 }
