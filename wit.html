@@ -314,7 +314,7 @@
   .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
   .groteknop small:empty { display: none; }
   .groteknop[hidden], .instelling[hidden] { display: none; }
-  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; padding: var(--s5) var(--s6);
+  .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; flex: 1 1 0; padding: var(--s5) var(--s6);
                       background: var(--blauw); color: var(--wit); isolation: isolate; }
   .groteknop.widget .achter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 600ms ease; }
   .groteknop.widget .achter.zicht { opacity: 1; }
@@ -431,7 +431,7 @@
           <img class="achter" alt="">
           <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
         </button>
-        <div class="instelling">
+        <div class="instelling" hidden><!-- not for oma: more room for the photos -->
           <p class="label">Letters</p>
           <div class="keuzes groot" id="keuzeTekst">
             <button class="knop" data-waarde="normaal">Gewoon</button>
