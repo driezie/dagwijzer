@@ -49,6 +49,14 @@
     --zwart: #16361F; --rij: #214A2D; --grijs: #B8D7BD; --wolk: #E1EFDD; }
   html[data-kleur="lavendel"] { --ijs: #F6F3FB; --aqua: #DDD4F4; --blauw: #5A3E9E; --navy: #271C49; --ink: #271C49; --zacht: #5B5080;
     --zwart: #271C49; --rij: #382B66; --grijs: #CBC1EB; --wolk: #E9E3F7; }
+  html[data-kleur="roos"] { --ijs: #FCF3F5; --aqua: #F6D3DC; --blauw: #9C3557; --navy: #3F1424; --ink: #3F1424; --zacht: #74404F;
+    --zwart: #3F1424; --rij: #57203A; --grijs: #EBC3CF; --wolk: #F7E3E9; }
+  html[data-kleur="oker"] { --ijs: #FCF8EC; --aqua: #F5E3A8; --blauw: #7A5000; --navy: #33260A; --ink: #33260A; --zacht: #66542A;
+    --zwart: #33260A; --rij: #4A3A14; --grijs: #E8D59A; --wolk: #F6EDCF; }
+  html[data-kleur="mint"] { --ijs: #EFF8F6; --aqua: #C4EAE2; --blauw: #1D6B5F; --navy: #0F3530; --ink: #0F3530; --zacht: #3F625C;
+    --zwart: #0F3530; --rij: #184A43; --grijs: #B0DAD2; --wolk: #DDF1EC; }
+  html[data-kleur="leisteen"] { --ijs: #F3F5F7; --aqua: #D5DDE5; --blauw: #3E5568; --navy: #1C2631; --ink: #1C2631; --zacht: #4C5966;
+    --zwart: #1C2631; --rij: #2A3846; --grijs: #C2CDD8; --wolk: #E5EAEF; }
   html[data-kleur="contrast"] { --ijs: #FFFFFF; --aqua: #FFE14D; --blauw: #000000; --navy: #000000; --ink: #000000; --zacht: #2B2B2B;
     --zwart: #000000; --rij: #262626; --grijs: #E6E6E6; --wolk: #EDEDED; }
   body {
@@ -1110,6 +1118,10 @@
     { id: 'zand', naam: 'Zand', links: '#FBF5EA', rechts: '#3A2414' },
     { id: 'bos', naam: 'Bos', links: '#F1F7EF', rechts: '#16361F' },
     { id: 'lavendel', naam: 'Lavendel', links: '#F6F3FB', rechts: '#271C49' },
+    { id: 'roos', naam: 'Roos', links: '#FCF3F5', rechts: '#3F1424' },
+    { id: 'oker', naam: 'Oker', links: '#FCF8EC', rechts: '#33260A' },
+    { id: 'mint', naam: 'Mint', links: '#EFF8F6', rechts: '#0F3530' },
+    { id: 'leisteen', naam: 'Leisteen', links: '#F3F5F7', rechts: '#1C2631' },
     { id: 'contrast', naam: 'Contrast', links: '#FFFFFF', rechts: '#000000' },
   ];
   $('keuzeKleur').innerHTML = KLEUREN.map((k) => `<button class="kleur" data-waarde="${k.id}" aria-pressed="false">

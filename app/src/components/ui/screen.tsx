@@ -20,7 +20,6 @@ import { T } from '@/components/ui';
 import { C, MaxWidth, Size, Space } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
-import { useWebTabRuimte } from './web-tabs';
 
 const BAR_RIJ = Size.button;
 /** Room under the last card for the floating native tab bar. */
@@ -38,9 +37,8 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const webTabs = useWebTabRuimte();
   const { height: schermHoogte } = useWindowDimensions();
-  const boven = insets.top + webTabs;
+  const boven = insets.top;
   const bar = boven + Space.sm + BAR_RIJ + Space.sm;
   const beeld = hoogte + boven;
   // White as soon as the light (faded) part of the photo reaches the bar.

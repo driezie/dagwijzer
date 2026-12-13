@@ -8,7 +8,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
-import { useWebTabRuimte } from '@/components/ui/web-tabs';
 import { binnenOmhoog, schuif, weg } from '@/components/ui/motion';
 import Animated from 'react-native-reanimated';
 import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
@@ -28,8 +27,7 @@ export function Scherm({ titel, intro, children, vernieuw, bezig = false, kop = 
   titel?: string; intro?: string; children: ReactNode; vernieuw?: () => void; bezig?: boolean; kop?: boolean; blad?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const webTabs = useWebTabRuimte();
-  const boven = blad ? Space.xl : (kop ? insets.top : 0) + Space.lg + webTabs;
+  const boven = blad ? Space.xl : (kop ? insets.top : 0) + Space.lg;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: C.background }}

@@ -12,6 +12,10 @@ const KLEUREN = [
   { id: 'zand', naam: 'Zand', links: '#FBF5EA', rechts: '#3A2414' },
   { id: 'bos', naam: 'Bos', links: '#F1F7EF', rechts: '#16361F' },
   { id: 'lavendel', naam: 'Lavendel', links: '#F6F3FB', rechts: '#271C49' },
+  { id: 'roos', naam: 'Roos', links: '#FCF3F5', rechts: '#3F1424' },
+  { id: 'oker', naam: 'Oker', links: '#FCF8EC', rechts: '#33260A' },
+  { id: 'mint', naam: 'Mint', links: '#EFF8F6', rechts: '#0F3530' },
+  { id: 'leisteen', naam: 'Leisteen', links: '#F3F5F7', rechts: '#1C2631' },
   { id: 'contrast', naam: 'Contrast', links: '#FFFFFF', rechts: '#000000' },
 ];
 
