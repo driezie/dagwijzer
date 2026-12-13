@@ -35,6 +35,9 @@ const CFG = {
   lijstToken: process.env.LIJST_TOKEN || '',
   // A second frame to test on: sees the same as the photo frame, but changes nothing and takes no commands
   lijstTestToken: process.env.LIJST_TEST_TOKEN || '',
+  // Optional: one fixed pairing code for App Review (only on a demo hub, never on a family's own hub). Reusable,
+  // gives a normal phone key (not the owner); 8 characters from the code alphabet, e.g. REVIEW_CODE=TEST-2345
+  reviewCode: process.env.REVIEW_CODE || '',
   tijdzone: process.env.TIJDZONE || 'Europe/Amsterdam',
   // Inloggen met Google en Google Agenda koppelen
   publiekeUrl: (process.env.PUBLIEKE_URL || '').replace(/\/$/, ''),
@@ -290,6 +293,11 @@ function koppelcodeStatus(invoer) {
   if (g) return { gebruikt: true, naam: g.naam, verlopen: false };
   const open = koppelcodes.some((x) => gelijk(x.hash, h) && x.verloopt > Date.now());
   return { gebruikt: false, verlopen: !open };
+}
+// The App Review code (CFG.reviewCode): only when it has a valid form, so an empty or short value never matches
+function reviewCodeKlopt(invoer) {
+  const r = normaliseerCode(CFG.reviewCode);
+  return codeGeldigVorm(r) && gelijk(sha256(normaliseerCode(invoer)), sha256(r));
 }
 const codeGeldigVorm = (c) => c.length === 8 && [...c].every((t) => CODE_TEKENS.includes(t));
 // The hub's public address: PUBLIEKE_URL, otherwise from the request (behind Traefik: X-Forwarded-Proto)
@@ -1402,6 +1410,7 @@ const server = http.createServer(async (req, res) => {
         const uitdaging = crypto.createHash('sha256').update(String(invoer.verifier || '')).digest('base64url');
         if (w && w.verloopt > Date.now() && gelijk(uitdaging, w.uitdaging)) door = `google:${w.email}`;
       } else if (gebruikKoppelcode(invoer.code, tekstVeld(invoer.naam, 40))) door = 'koppelcode';
+      else if (reviewCodeKlopt(invoer.code)) door = 'review';
       else if ((scherm = schermVanCode(invoer.code))) {
         // A new screen's code: whoever sets it up first becomes the owner. Once there is one, a new screen
         // is added from the owner's app (POST /api/beheer/scherm/koppelen), never with only the code.

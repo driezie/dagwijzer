@@ -73,6 +73,12 @@ Routes van het scherm zelf (CORS open, geen cookie):
 Zodra het scherm is ingesteld, werkt zijn `dws_`-sleutel overal waar de sleutel van de fotolijst werkt. Een scherm dat
 binnen een dag niemand instelt, vergeet de hub. `apparaten` en `/api/app/ik` hebben een veld `eigenaar`.
 
+### Vaste code voor App Review
+Alleen op een demo-hub, nooit op de hub van een gezin: met `REVIEW_CODE=XXXX-XXXX` in de omgeving (8 tekens uit
+hetzelfde alfabet als de koppelcode) werkt die code steeds opnieuw bij `POST /api/app/koppel`. Elke keer komt er een
+gewone telefoon bij (`door: 'review'`, geen eigenaar). Uitloggen in de app haalt hem weer weg. Zonder deze variabele
+bestaat de code niet.
+
 ## 3. Koppelen met Google
 
 Hergebruikt de bestaande Google-inlog (zelfde redirect-URI `/auth/google/terug`, geen nieuwe Google-client).

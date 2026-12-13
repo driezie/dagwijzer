@@ -33,7 +33,7 @@ const hub = spawn(process.execPath, ['server.js'], {
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
     BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', LIJST_TEST_TOKEN: 'test-testlijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
-    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2' },
+    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2', REVIEW_CODE: 'TEST-2345' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let uitvoer = '';
@@ -96,6 +96,16 @@ try {
   const goed = await koppel({ code: ` ${kc.json.code.toLowerCase().replace('-', ' ')} `, naam: 'Sanne', platform: 'ios' });
   check('code inwisselen geeft sleutel', goed.status === 200 && /^dwa_[A-Za-z0-9_-]{43}$/.test(goed.json.sleutel) && goed.json.apparaat.naam === 'Sanne', JSON.stringify(goed.json));
   const sleutel = goed.json.sleutel;
+
+  console.log('Code voor App Review');
+  const r1 = await koppel({ code: 'test 2345', naam: 'App Review', platform: 'ios' });
+  const r2 = await koppel({ code: 'TEST-2345', naam: 'App Review 2', platform: 'ios' });
+  check('reviewcode geeft een sleutel en mag vaker', r1.status === 200 && r2.status === 200 && r1.json?.sleutel?.startsWith('dwa_') && r2.json?.sleutel !== r1.json?.sleutel);
+  check('reviewcode maakt geen eigenaar', !r1.json?.apparaat?.eigenaar && !r1.json?.nieuwScherm);
+  check('reviewsleutel werkt in de app', (await vraag('/api/app/ik', { sleutel: r1.json?.sleutel })).status === 200);
+  // Log both out again, so the phone counts further on stay as they were
+  for (const r of [r1, r2]) await vraag('/api/app/uitloggen', { methode: 'POST', sleutel: r.json?.sleutel });
+
   check('dubbel inwisselen geeft 401', (await koppel({ code: kc.json.code, naam: 'Nog een', platform: 'android' })).status === 401);
 
   console.log('Koppelen vanaf de fotolijst (code en QR)');
