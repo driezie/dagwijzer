@@ -388,6 +388,22 @@ try {
   const foto = await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Kees' }) });
   check('foto via familielink', foto.status === 200);
+  // Family link: see and remove photos; the photo frame removes one too
+  const famH = { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' };
+  const famLijst = await (await fetch(BASIS + '/api/familie/fotos', { headers: famH })).json();
+  const famId = (await foto.clone().json()).foto.id;
+  check('familielink ziet de foto\'s', famLijst.fotos.some((f) => f.id === famId));
+  check('familielink haalt een foto op', (await fetch(BASIS + `/api/familie/foto/${famId}.jpg`, { headers: famH })).status === 200);
+  check('foto\'s zien zonder sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos')).status === 401);
+  check('weghalen met verkeerde sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: { Authorization: 'Bearer fout' }, body: JSON.stringify({ id: famId }) })).status === 401);
+  const tweedeFoto = await (await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: famH, body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64') }) })).json();
+  check('familielink haalt een foto weg', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: famH, body: JSON.stringify({ id: tweedeFoto.foto.id }) })).status === 200);
+  check('nog eens weghalen geeft 404', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: famH, body: JSON.stringify({ id: tweedeFoto.foto.id }) })).status === 404);
+  const derdeFoto = await (await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: famH, body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64') }) })).json();
+  check('fotolijst zonder sleutel mag niets weghalen', (await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', body: JSON.stringify({ id: derdeFoto.foto.id }) })).status === 401);
+  check('fotolijst haalt een foto weg', (await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: JSON.stringify({ id: derdeFoto.foto.id }) })).status === 200);
+  const naWeg = await (await fetch(BASIS + '/api/tablet/fotos', { headers: { Authorization: 'Bearer test-lijst-token-1234567890' } })).json();
+  check('weggehaalde foto\'s staan niet meer in de lijst', !naWeg.fotos.some((f) => f.id === tweedeFoto.foto.id || f.id === derdeFoto.foto.id) && naWeg.fotos.some((f) => f.id === famId));
   for (let i = 0; i < 30 && pushes.length < 2; i++) await wacht(100);
   const p1 = pushes.find((b) => b.to === 'ExponentPushToken[abc123]');
   check('pushmelding nieuwe foto', p1 && p1.title === 'Nieuwe foto' && p1.body === 'Kees stuurde een foto' && p1.data.url === '/fotos' &&

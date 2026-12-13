@@ -388,6 +388,14 @@
   .dia .bijschrift .tekst { font-size: 3.6vmin; font-weight: 700; line-height: 1.25; text-wrap: balance; }
   .dia .bijschrift .van { font-size: 2.6vmin; margin-top: var(--s1); color: #E6E6E6; }
   .dia .bijschrift:empty { display: none; }
+  /* Hold a photo 2 s: ask whether it may go (for family; oma confirms nothing by accident) */
+  .dia .weg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80vw, 90vmin); background: var(--wit); color: var(--ink);
+              border-radius: 4vmin; padding: var(--s6); text-align: center; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.35); }
+  .dia .weg h2 { font-size: 4.4vmin; line-height: 1.2; text-wrap: balance; }
+  .dia .weg p { font-size: 3vmin; margin-top: var(--s2); color: var(--ink); opacity: .75; text-wrap: pretty; }
+  .dia .weg .rij { display: flex; gap: var(--s4); justify-content: center; margin-top: var(--s6); }
+  .dia .weg .knop { border: 0.4vmin solid var(--ink); }
+  .dia .weg .knop.rood { background: #A3231A; border-color: #A3231A; color: #fff; }
   html.groot .lijst, html.groot .vel .items, html.groot .vel .dagitems { zoom: 1.18; }
 
 </style>
@@ -546,6 +554,11 @@
     <img alt=""><img alt="">
     <div class="vak wanneer"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
     <div class="vak bijschrift" id="diaTekst"></div>
+    <div class="weg" id="diaWeg" hidden role="dialog" aria-labelledby="diaWegTitel">
+      <h2 id="diaWegTitel">Deze foto weghalen?</h2>
+      <p>Dan komt hij niet meer in de diavoorstelling.</p>
+      <div class="rij"><button class="knop" id="diaHouden">Laten staan</button><button class="knop rood" id="diaWeghalen">Weghalen</button></div>
+    </div>
   </section>
 
   <!-- Maintenance: hold the clock for 5 seconds. Not for oma, for family setting up wifi. -->
@@ -1354,7 +1367,8 @@
   }
   function stopDia() {
     if (!diaAan) return;
-    diaAan = false; diaHand = false; diaRonde++; clearInterval(diaKlok);
+    diaAan = false; diaHand = false; diaRonde++; clearInterval(diaKlok); diaKlok = null;
+    clearTimeout(wegKlok); $('diaWeg').hidden = true; wegFoto = null;
     $('dia').classList.remove('aan'); $('dia').setAttribute('aria-hidden', 'true');
     setTimeout(() => {
       if (diaAan) return;
@@ -1464,7 +1478,45 @@
     if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
+  // Hold a photo 2 seconds: ask whether it may go. While asking, the slideshow stands still on that photo.
+  let diaHoud = null, diaGehouden = false, wegFoto = null, wegKlok = null;
+  function sluitWeg() {
+    clearTimeout(wegKlok); $('diaWeg').hidden = true; wegFoto = null;
+    if (diaAan && !diaKlok) diaKlok = setInterval(volgendeFoto, DIA_WISSEL_MS);
+  }
+  $('dia').addEventListener('pointerdown', (e) => {
+    diaGehouden = false;
+    if (!$('diaWeg').hidden || !diaVorige || !DW.HUB) return;
+    clearTimeout(diaHoud);
+    diaHoud = setTimeout(() => {
+      diaHoud = null; diaGehouden = true;
+      if (!diaAan || !diaVorige) return;
+      wegFoto = diaVorige;
+      clearInterval(diaKlok); diaKlok = null;
+      $('diaWeghalen').disabled = false; $('diaWeghalen').textContent = 'Weghalen';
+      $('diaWeg').hidden = false;
+      wegKlok = setTimeout(sluitWeg, 30000);  // nobody answers: the photo stays
+    }, 2000);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => $('dia').addEventListener(n, () => { clearTimeout(diaHoud); diaHoud = null; }));
+  $('dia').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('diaWeg').addEventListener('click', (e) => e.stopPropagation());  // a tap here does not close the slideshow
+  $('diaHouden').addEventListener('click', sluitWeg);
+  $('diaWeghalen').addEventListener('click', async () => {
+    const f = wegFoto; if (!f) return;
+    $('diaWeghalen').disabled = true; $('diaWeghalen').textContent = 'Bezig';
+    try {
+      const r = await DW.hubFetch('/api/tablet/foto/weg', { method: 'POST', body: JSON.stringify({ id: f.id }) });
+      if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status);
+    } catch (e) { $('diaWeghalen').disabled = false; $('diaWeghalen').textContent = 'Lukte niet, nog eens'; return; }
+    fotos = fotos.filter((x) => x.id !== f.id); diaRij = diaRij.filter((x) => x.id !== f.id);
+    try { localStorage.setItem(FOTOCACHE, JSON.stringify(fotos)); } catch (e) { /* full */ }
+    sluitWeg(); toonMelding('Foto weggehaald');
+    if (fotos.length) volgendeFoto(); else stopDia();
+  });
   $('dia').addEventListener('click', () => {
+    if (diaGehouden) { diaGehouden = false; return; }  // the end of a long press is not a tap
+    if (!$('diaWeg').hidden) return;
     laatsteAanraking = Date.now();
     stopDia();
     if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));

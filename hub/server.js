@@ -523,6 +523,17 @@ function bewaarFoto(body, door) {
   if (door === 'familie') push('foto', 'Nieuwe foto', foto.van ? `${foto.van} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   return foto;
 }
+// Remove a photo; the same for the admin page, the family link and the photo frame (hold a photo 2 s)
+function verwijderFoto(id, door) {
+  const voor = staat.fotos.length;
+  staat.fotos = staat.fotos.filter((f) => f.id !== id);
+  if (staat.fotos.length === voor) return false;
+  fs.rm(fotoPad(id), { force: true }, () => {});
+  naarLijst('fotos');
+  bewaar(); gewijzigd('fotos', 'opdrachten');
+  log(`Foto weggehaald${door === 'familie' ? ' (familielink)' : door === 'fotolijst' ? ' op de fotolijst' : ''}`);
+  return true;
+}
 function stuurFoto(res, id) {
   if (!/^[a-z0-9]{8,40}$/.test(id) || !staat.fotos.some((f) => f.id === id) || !fs.existsSync(fotoPad(id))) return stuur(res, 404, { fout: 'geen foto' });
   // A photo never changes (a new one gets a new id), so the frame may keep it as long as it likes
@@ -976,6 +987,12 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      // The photo frame removes a photo: hold it 2 seconds in the slideshow and confirm
+      if (p === '/api/tablet/foto/weg' && req.method === 'POST') {
+        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
+        const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+        return verwijderFoto(String(id || ''), 'fotolijst') ? stuur(res, 200, { ok: true }) : stuur(res, 404, { fout: 'geen foto' });
+      }
       // Photos for the slideshow: the photo frame and the tablet may both read them
       if ((p === '/api/tablet/fotos' || p.startsWith('/api/tablet/foto/')) && req.method === 'GET') {
         if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
@@ -1112,6 +1129,16 @@ const server = http.createServer(async (req, res) => {
       if (familieTeVeel(ip)) return stuur(res, 429, { fout: 'Even genoeg foto\'s voor nu. Probeer het over een uur opnieuw.' });
       try { return stuur(res, 200, { ok: true, foto: bewaarFoto(await leesBody(req, 4 * 1024 * 1024), 'familie') }); }
       catch (e) { return stuur(res, 400, { fout: e.message }); }
+    }
+    // Family link: see the photos and remove one
+    if ((p === '/api/familie/fotos' || p.startsWith('/api/familie/foto/') || p === '/api/familie/fotos/weg') && !familieMag(req)) {
+      await new Promise((r) => setTimeout(r, 1000)); return stuur(res, 401, { fout: 'Deze link werkt niet meer. Vraag een nieuwe link.' });
+    }
+    if (p === '/api/familie/fotos' && req.method === 'GET') return stuur(res, 200, { fotos: fotoLijst() });
+    if (p.startsWith('/api/familie/foto/') && req.method === 'GET') return stuurFoto(res, path.basename(p, '.jpg'));
+    if (p === '/api/familie/fotos/weg' && req.method === 'POST') {
+      const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
+      return verwijderFoto(String(id || ''), 'familie') ? stuur(res, 200, { ok: true }) : stuur(res, 404, { fout: 'Deze foto is al weg.' });
     }
     if (p === '/api/familie/check' && req.method === 'GET') return stuur(res, familieMag(req) ? 200 : 401, { ok: familieMag(req) });
 
@@ -1353,12 +1380,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/beheer/foto/') && req.method === 'GET') return stuurFoto(res, path.basename(p, '.jpg'));
     if (p === '/api/beheer/fotos/weg' && req.method === 'POST') {
       const { id } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
-      const voor = staat.fotos.length;
-      staat.fotos = staat.fotos.filter((f) => f.id !== id);
-      if (staat.fotos.length === voor) return stuur(res, 404, { fout: 'geen foto' });
-      fs.rm(fotoPad(id), { force: true }, () => {});
-      naarLijst('fotos');
-      bewaar(); gewijzigd('fotos', 'opdrachten'); log('Foto weggehaald');
+      if (!verwijderFoto(String(id || ''), 'beheer')) return stuur(res, 404, { fout: 'geen foto' });
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/familielink/nieuw' && req.method === 'POST') {
