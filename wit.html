@@ -502,7 +502,7 @@
             <p class="label">Scherm 's nachts uit</p>
             <div class="keuzes" id="keuzeNacht">
               <button class="knop" data-waarde="nee">Nee, blijft aan</button>
-              <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
+              <button class="knop" data-waarde="ja">Ja, van 0:00 tot 7:00</button>
             </div>
           </div>
           <div class="instelling">
@@ -766,11 +766,11 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wakker(); });
   function slaap(dd) {
     // Only when switched on in the profile (off by default: never while you are working on the frame)
-    if (dd.key !== 'nacht' || !inst.nachtUit || !(window.Kiosk && Kiosk.schermUit)) return;
+    // Off from midnight until the morning, not from bedtime: the evening screen stays on until 0:00
+    const wek = new Date();   // the real clock, not a test time
+    if (wek.getHours() >= DW.DAGDELEN.ochtend || !inst.nachtUit || !(window.Kiosk && Kiosk.schermUit)) return;
     if (Date.now() - wakkerSinds < 30000 || Date.now() - laatsteSlaap < 30000) return;
     laatsteSlaap = Date.now();
-    const wek = new Date();   // the real clock, not a test time
-    if (wek.getHours() >= DW.DAGDELEN.ochtend) wek.setDate(wek.getDate() + 1);
     wek.setHours(DW.DAGDELEN.ochtend, 0, 0, 0);
     Kiosk.schermUit(wek.getTime());
   }
