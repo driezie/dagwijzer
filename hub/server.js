@@ -90,15 +90,25 @@ function log(tekst) {
 // The screen and the photo frame wait at /api/tablet/wacht (long poll, at most 25 s, under the Traefik timeout)
 // and are woken at once by any change; then they fetch only the part that changed.
 // Starts at the clock, so after a restart every waiting screen sees a higher version and catches up.
-const DELEN = ['bericht', 'fotos', 'profiel', 'ritme', 'agenda', 'opdrachten'];
+const DELEN = ['bericht', 'fotos', 'profiel', 'ritme', 'agenda', 'thema', 'opdrachten'];
 const wijziging = { versie: Date.now(), delen: Object.fromEntries(DELEN.map((d) => [d, 0])) };
 const wachtende = new Set();  // { res, timer }
 const wachtAntwoord = () => ({ versie: wijziging.versie, delen: wijziging.delen });
+// Open WebSockets on /stroom (see "Live stream" below); ws.rol is 'scherm', 'fotolijst' or 'app'
+const stroom = new Set();
+function naarStroom(rollen, data) {
+  const tekst = JSON.stringify(data);
+  for (const ws of stroom) if (rollen.includes(ws.rol) && ws.readyState === ws.OPEN && ws.bufferedAmount < 1e6) ws.send(tekst);
+}
+const APP_DELEN = ['fotos', 'profiel', 'ritme', 'agenda', 'thema'];  // parts the app hears about ('opdrachten' is for the screens)
 function gewijzigd(...delen) {
   wijziging.versie = Math.max(wijziging.versie + 1, Date.now());
   for (const d of delen) wijziging.delen[d] = wijziging.versie;
   for (const w of wachtende) { clearTimeout(w.timer); w.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); w.res.end(JSON.stringify(wachtAntwoord())); }
   wachtende.clear();
+  naarStroom(['scherm', 'fotolijst'], { type: 'wijziging', ...wachtAntwoord() });
+  for (const d of delen) if (APP_DELEN.includes(d)) naarStroom(['app'], { type: 'gewijzigd', deel: d, versie: wijziging.versie });
+  if (delen.includes('bericht')) meldBericht();
 }
 
 // ── Hulpfuncties ──────────────────────────────────────────────────────
@@ -164,8 +174,9 @@ if (!Array.isArray(staat.apparaten)) staat.apparaten = [];
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 let apparatenBewaard = 0;
-function appApparaat(req) {
-  const sleutel = bearer(req);
+const appApparaat = (req) => appVanSleutel(bearer(req));
+function appVanSleutel(sleutel) {
+  sleutel = String(sleutel || '');
   if (!sleutel.startsWith('dwa_')) return null;
   const h = sha256(sleutel);
   const a = staat.apparaten.find((x) => gelijk(x.hash, h));
@@ -570,6 +581,7 @@ if (!staat.lijst) staat.lijst = { laatst: 0 };
 if (!Array.isArray(staat.lijstOpdrachten)) staat.lijstOpdrachten = [];
 function lijstGezien() {
   staat.lijst.laatst = Date.now();
+  meldStatus();
   if (staat.lijst.offlineGemeld) {
     staat.lijst.offlineGemeld = false; bewaar();
     log('Fotolijst weer online');
@@ -596,6 +608,7 @@ const liveWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 // A phone that is unpaired or logs out stops watching at once
 function sluitLive(apparaatId) {
   for (const ws of live.kijkers) if (ws.apparaatId === apparaatId) ws.close(4001, 'Telefoon ontkoppeld');
+  for (const ws of stroom) if (ws.apparaatId === apparaatId) ws.close(4001, 'Telefoon ontkoppeld');
 }
 liveWss.on('connection', (ws) => {
   live.kijkers.add(ws);
@@ -635,11 +648,11 @@ wss.on('connection', (ws) => {
 // Oma's answer to a message (yes/no/…), from the screen or the photo frame: reported once, also when it comes in late.
 // Every screen sends its last answer with every heartbeat, so only an answer newer than the last one counts;
 // otherwise two screens with different last answers would take turns and mail every few seconds.
-function verwerkAntwoord(a) {
+function verwerkAntwoord(a, door) {
   if (!a || !a.id || !a.tekst) return;
   const tijd = Number(a.tijd) || 0;
   if (staat.antwoord && (tijd <= staat.antwoord.tijd || (staat.antwoord.id === String(a.id) && staat.antwoord.tijd === tijd))) return;
-  staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: tijd || Date.now() };
+  staat.antwoord = { id: String(a.id), tekst: String(a.tekst).slice(0, 80), tijd: tijd || Date.now(), door };
   const lb = staat.laatsteBericht && staat.laatsteBericht.id === staat.antwoord.id ? staat.laatsteBericht : null;
   log(`Oma antwoordde: ${staat.antwoord.tekst}`);
   mail(`Dagwijzer: oma antwoordde "${staat.antwoord.tekst}"`,
@@ -648,6 +661,104 @@ function verwerkAntwoord(a) {
   push('antwoord', 'Oma antwoordde', `"${staat.antwoord.tekst}"${lb ? ` op: ${String(lb.tekst || '').slice(0, 60)}` : ''}`);
   bewaar(); gewijzigd('bericht');
 }
+// The screens report which message they have (received) and which one oma has seen (read), with every heartbeat
+function verwerkBerichtStatus(info, door) {
+  const b = staat.laatsteBericht;
+  if (!b || !b.id) return;
+  let anders = false;
+  if (info.berichtOntvangen && String(info.berichtOntvangen) === b.id && !(b.afgeleverd && b.afgeleverd[door])) {
+    b.afgeleverd = { ...(b.afgeleverd || {}), [door]: Date.now() }; anders = true;
+  }
+  const g = info.berichtGelezen;
+  if (g && String(g.id) === b.id && !b.gelezen) { b.gelezen = { tijd: Math.min(Number(g.tijd) || Date.now(), Date.now()), door }; anders = true; }
+  if (anders) { bewaar(); meldBericht(); }
+}
+
+// ── Live stream (WebSocket /stroom): changes to the screens, events to the app, within a second ──
+// The key comes in the first message, {"type":"hallo","sleutel":"..."}: a browser cannot set headers on a WebSocket,
+// and a key in the address would end up in proxy logs. A header (Authorization: Bearer ...) works too.
+// Screens get {"type":"wijziging",...} (as /api/tablet/wacht) at every change; phones get status, bericht and gewijzigd.
+// Every 25 seconds a ping, under the Traefik timeout; a connection that misses a ping is closed.
+const stroomWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const stroomMax = { scherm: 4, fotolijst: 4, app: 100 };
+let stroomWachtend = 0;  // connections that have not said who they are yet (at most 20)
+function rolVan(sleutel) {
+  sleutel = String(sleutel || '');
+  if (!sleutel) return null;
+  if (gelijk(sleutel, CFG.tabletToken)) return { rol: 'scherm' };
+  if (CFG.lijstToken.length >= 16 && gelijk(sleutel, CFG.lijstToken)) return { rol: 'fotolijst' };
+  const apparaat = appVanSleutel(sleutel);
+  return apparaat ? { rol: 'app', apparaat } : null;
+}
+function welkom(ws, wie) {
+  ws.rol = wie.rol;
+  if (wie.apparaat) ws.apparaatId = wie.apparaat.id;
+  const zelfde = [...stroom].filter((x) => x.rol === ws.rol);
+  if (zelfde.length >= stroomMax[ws.rol]) zelfde[0].close(4002, 'Te veel verbindingen');  // the oldest goes
+  stroom.add(ws);
+  if (ws.rol === 'app') ws.send(JSON.stringify({ type: 'hallo', versie: wijziging.versie, status: statusVoorApp(), bericht: berichtVoorApp() }));
+  else ws.send(JSON.stringify({ type: 'wijziging', ...wachtAntwoord() }));
+  if (ws.rol === 'fotolijst') lijstGezien();
+  meldStatus();
+}
+stroomWss.on('connection', (ws, req, wie) => {
+  ws.levend = true;
+  ws.on('pong', () => { ws.levend = true; });
+  let wachtKlok = null;
+  if (wie) welkom(ws, wie);
+  else {
+    stroomWachtend++; ws.wacht = true;
+    wachtKlok = setTimeout(() => ws.close(4001, 'Niet aangemeld'), 5000);
+  }
+  const klaarMetWachten = () => { if (ws.wacht) { ws.wacht = false; stroomWachtend--; clearTimeout(wachtKlok); } };
+  ws.on('message', (d) => {
+    if (ws.rol || !ws.wacht) return;  // after "hallo" the stream only goes one way
+    let o = null;
+    try { o = JSON.parse(d.toString()); } catch { /* not JSON */ }
+    const nieuw = o && o.type === 'hallo' ? rolVan(o.sleutel) : null;
+    klaarMetWachten();
+    if (nieuw) welkom(ws, nieuw);
+    else setTimeout(() => ws.close(4001, 'Onbekende sleutel'), 1000);  // a wrong key: slowly
+  });
+  ws.on('close', () => { klaarMetWachten(); if (stroom.delete(ws)) meldStatus(); });
+  ws.on('error', () => {});
+});
+setInterval(() => {
+  for (const ws of stroom) {
+    if (!ws.levend) { ws.terminate(); continue; }
+    ws.levend = false;
+    try { ws.ping(); ws.send('{"type":"ping"}'); } catch { /* closing */ }
+  }
+}, 25000);
+// What the app sees: is each screen online, connected right now, and what is on it
+function statusVoorApp() {
+  const nu = Date.now(), verbonden = (rol) => [...stroom].some((ws) => ws.rol === rol);
+  const t = staat.tablet || {}, l = staat.lijst || {};
+  return {
+    scherm: { online: verbonden('scherm') || nu - (staat.laatsteHartslag || 0) < CFG.offlineMinuten * 60e3, verbonden: verbonden('scherm'),
+      laatst: staat.laatsteHartslag || null, nu: t.nu || null, pagina: t.pagina || null, thema: t.thema || null },
+    fotolijst: { online: verbonden('fotolijst') || nu - (l.laatst || 0) < 3 * 60e3, verbonden: verbonden('fotolijst'),
+      laatst: l.laatst || null, nu: l.nu || null },
+  };
+}
+let laatsteStatus = '';
+function meldStatus() {
+  const s = statusVoorApp();
+  const sleutel = JSON.stringify([s.scherm.online, s.scherm.verbonden, s.scherm.nu, s.scherm.pagina, s.scherm.thema,
+    s.fotolijst.online, s.fotolijst.verbonden, s.fotolijst.nu]);  // not 'laatst': that changes with every heartbeat
+  if (sleutel === laatsteStatus) return;
+  laatsteStatus = sleutel;
+  naarStroom(['app'], { type: 'status', ...s });
+}
+setInterval(meldStatus, 5000);  // online turns to offline by the clock
+function berichtVoorApp() {
+  const b = staat.laatsteBericht;
+  if (!b || !b.id) return null;
+  const a = staat.antwoord && staat.antwoord.id === b.id ? staat.antwoord : null;
+  return { id: b.id, van: b.van || '', tekst: b.tekst || '', tijd: b.tijd || null, opties: Array.isArray(b.opties) ? b.opties : [],
+    afgeleverd: b.afgeleverd || {}, gelezen: b.gelezen || null, antwoord: a ? { tekst: a.tekst, tijd: a.tijd, door: a.door || null } : null };
+}
+function meldBericht() { naarStroom(['app'], { type: 'bericht', bericht: berichtVoorApp() }); }
 
 // ── Statische bestanden ───────────────────────────────────────────────
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
@@ -743,7 +854,8 @@ const server = http.createServer(async (req, res) => {
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
           staat.lijst = { ...staat.lijst, versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
           lijstGezien();
-          verwerkAntwoord(info.antwoord);  // oma can answer a message on the frame too
+          verwerkAntwoord(info.antwoord, 'fotolijst');  // oma can answer a message on the frame too
+          verwerkBerichtStatus(info, 'fotolijst');
           const opdrachten = staat.lijstOpdrachten.splice(0);
           bewaar();
           return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
@@ -776,13 +888,15 @@ const server = http.createServer(async (req, res) => {
         staat.laatsteHartslag = Date.now();
         staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
         noteerBatterij(info);
-        verwerkAntwoord(info.antwoord);
+        verwerkAntwoord(info.antwoord, 'scherm');
+        verwerkBerichtStatus(info, 'scherm');
         if (wasOffline) {
           staat.offlineGemeld = false;
           log('Scherm weer online');
           storingsmail('Dagwijzer: het scherm is weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
           push('storing', 'Scherm weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
         }
+        meldStatus();
         // The screen is always on the mains: no battery warning (battery fields in the heartbeat are kept but not shown)
         const opdrachten = staat.opdrachten; staat.opdrachten = [];
         bewaar();
@@ -1036,7 +1150,7 @@ const server = http.createServer(async (req, res) => {
       staat.opdrachten.push({ type, waarde: waarde ?? null, tijd });
       if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
       if (type === 'bericht-weg') staat.laatsteBericht = null;
-      gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []));
+      gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []), ...(type === 'thema' ? ['thema'] : []));
       const kort = waarde == null ? '' : typeof waarde === 'object' ? (waarde.tekst || JSON.stringify(waarde)) : String(waarde);
       log(`Opdracht klaargezet: ${type}${kort ? ` (${kort.slice(0, 40)})` : ''}`);
       return stuur(res, 200, { ok: true });
@@ -1126,6 +1240,12 @@ const server = http.createServer(async (req, res) => {
 
 server.on('upgrade', (req, sock, head) => {
   const pad = new URL(req.url, 'http://x').pathname;
+  // The live stream: screens and phones; who it is comes from the header or the first message
+  if (pad === '/stroom') {
+    const wie = rolVan(bearer(req));
+    if (!wie && stroomWachtend >= 20) { sock.destroy(); return; }
+    return stroomWss.handleUpgrade(req, sock, head, (ws) => stroomWss.emit('connection', ws, req, wie));
+  }
   // Live viewing of the photo frame also takes the app's key (Authorization: Bearer dwa_...); remote control of the tablet does not
   const sessie = sessieGeldig(req);
   const apparaat = !sessie && pad === '/live' ? appApparaat(req) : null;

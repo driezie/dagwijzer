@@ -198,6 +198,99 @@ try {
   check('daarna geen bericht meer', (await (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: TABLET } })).json()).bericht === null);
   await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
 
+  console.log('Live stroom (WebSocket /stroom)');
+  // A client that keeps every JSON message with the moment it came in
+  function stroomKlant({ kop, hallo } = {}) {
+    return new Promise((ok) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${poort}/stroom`, kop ? { headers: { Authorization: kop } } : undefined);
+      ws.ontvangen = [];
+      ws.dicht = new Promise((d) => ws.on('close', (code) => d(code)));
+      ws.on('message', (d) => ws.ontvangen.push({ t: Date.now(), j: JSON.parse(d.toString()) }));
+      ws.on('open', () => { if (hallo) ws.send(JSON.stringify({ type: 'hallo', sleutel: hallo })); ok(ws); });
+      ws.on('error', () => ok(ws));
+    });
+  }
+  async function eerste(ws, test, na = 0, ms = 2000) {
+    for (const eind = Date.now() + ms; Date.now() < eind; await wacht(5)) {
+      const m = ws.ontvangen.find((x) => x.t >= na && test(x.j));
+      if (m) return m;
+    }
+    return null;
+  }
+  const app = await stroomKlant({ kop: `Bearer ${sleutel}` });
+  const appHallo = await eerste(app, (j) => j.type === 'hallo');
+  check('app met sleutel in de header krijgt hallo met status', appHallo && appHallo.j.status && 'online' in appHallo.j.status.scherm &&
+    'verbonden' in appHallo.j.status.fotolijst && 'bericht' in appHallo.j, JSON.stringify(appHallo && appHallo.j));
+  const app2 = await stroomKlant({ hallo: sleutel });
+  check('app met sleutel in het eerste bericht krijgt hallo', !!(await eerste(app2, (j) => j.type === 'hallo')));
+  app2.close();
+  const tSchermOpen = Date.now();
+  const scherm = await stroomKlant({ hallo: 'test-tablet-token-1234567890' });
+  const lijstS = await stroomKlant({ hallo: 'test-lijst-token-1234567890' });
+  check('scherm krijgt meteen de versie', !!(await eerste(scherm, (j) => j.type === 'wijziging' && j.delen && 'bericht' in j.delen)));
+  check('fotolijst krijgt meteen de versie', !!(await eerste(lijstS, (j) => j.type === 'wijziging')));
+  check('app hoort dat scherm en fotolijst verbonden zijn', !!(await eerste(app, (j) => j.type === 'status' && j.scherm.verbonden && j.fotolijst.verbonden && j.fotolijst.online, tSchermOpen)));
+  const foutS = await stroomKlant({ hallo: 'dwa_onzin' });
+  check('onbekende sleutel wordt gesloten (4001)', (await binnen(foutS.dicht, 3000)) === 4001 && !foutS.ontvangen.length);
+  const fout2 = await stroomKlant({ hallo: `Bearer ${sleutel}`.slice(0, 10) });
+  check('half sleutel wordt gesloten', (await binnen(fout2.dicht, 3000)) === 4001);
+  // A new message: both screens within a second, and the app hears about it
+  const tB = Date.now();
+  await vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Kees', tekst: 'Via de stroom', opties: ['Ja', 'Nee'] } }, cookie });
+  const sB = await eerste(scherm, (j) => j.type === 'wijziging' && j.delen.bericht >= tB, tB);
+  const lB = await eerste(lijstS, (j) => j.type === 'wijziging' && j.delen.bericht >= tB, tB);
+  const aB = await eerste(app, (j) => j.type === 'bericht' && j.bericht && j.bericht.tekst === 'Via de stroom', tB);
+  check(`bericht via de stroom op scherm (${sB && sB.t - tB} ms) en fotolijst (${lB && lB.t - tB} ms)`, sB && lB && sB.t - tB < 1000 && lB.t - tB < 1000);
+  check(`app krijgt het bericht (${aB && aB.t - tB} ms)`, aB && aB.t - tB < 1000 && aB.j.bericht.gelezen === null && aB.j.bericht.antwoord === null &&
+    Object.keys(aB.j.bericht.afgeleverd).length === 0, JSON.stringify(aB && aB.j));
+  const id = aB && aB.j.bericht.id;
+  // The frame reports it has the message, the screen that oma read it, then she answers on the screen
+  let t = Date.now();
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: JSON.stringify({ berichtOntvangen: id }) });
+  const af = await eerste(app, (j) => j.type === 'bericht' && j.bericht && j.bericht.afgeleverd.fotolijst, t);
+  check(`app hoort: afgeleverd op de fotolijst (${af && af.t - t} ms)`, af && af.t - t < 1000 && !af.j.bericht.afgeleverd.scherm);
+  t = Date.now();
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: JSON.stringify({ berichtOntvangen: id, berichtGelezen: { id, tijd: Date.now() } }) });
+  const ge = await eerste(app, (j) => j.type === 'bericht' && j.bericht && j.bericht.gelezen, t);
+  check(`app hoort: gelezen op het scherm (${ge && ge.t - t} ms)`, ge && ge.t - t < 1000 && ge.j.bericht.gelezen.door === 'scherm' && ge.j.bericht.afgeleverd.scherm > 0);
+  const dubbel = app.ontvangen.length;
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: JSON.stringify({ berichtOntvangen: id, berichtGelezen: { id, tijd: Date.now() } }) });
+  await wacht(200);
+  check('dezelfde hartslag nog eens geeft geen nieuw bericht-event', !app.ontvangen.slice(dubbel).some((m) => m.j.type === 'bericht'));
+  t = Date.now();
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: JSON.stringify({ antwoord: { id, tekst: 'Nee', tijd: Date.now() } }) });
+  const an = await eerste(app, (j) => j.type === 'bericht' && j.bericht && j.bericht.antwoord, t);
+  check(`app hoort het antwoord (${an && an.t - t} ms)`, an && an.t - t < 1000 && an.j.bericht.antwoord.tekst === 'Nee' && an.j.bericht.antwoord.door === 'scherm');
+  const stS = (await vraag('/api/beheer/status', { cookie })).json;
+  check('status op de beheerpagina kent afgeleverd en gelezen', stS.laatsteBericht.afgeleverd.fotolijst > 0 && stS.laatsteBericht.gelezen.door === 'scherm');
+  // Photos, profile, routine and theme: the app hears what changed
+  async function gewijzigdEvent(deel, actie) {
+    const t0 = Date.now();
+    await actie();
+    const m = await eerste(app, (j) => j.type === 'gewijzigd' && j.deel === deel, t0);
+    return m ? m.t - t0 : null;
+  }
+  let ms = await gewijzigdEvent('profiel', () => vraag('/api/beheer/profiel', { body: { naam: 'Oma Truus' }, cookie }));
+  check(`app hoort: profiel veranderd (${ms} ms)`, ms !== null && ms < 1000);
+  ms = await gewijzigdEvent('fotos', () => vraag('/api/beheer/fotos', { body: { data: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(2000)]).toString('base64') }, cookie }));
+  check(`app hoort: foto's veranderd (${ms} ms)`, ms !== null && ms < 1000);
+  ms = await gewijzigdEvent('ritme', () => vraag('/api/beheer/ritme', { body: { ritme: [{ tijd: '12:30', duur: 30, titel: 'Lunch' }], dagdelen: { ochtend: 7, nacht: 22 } }, cookie }));
+  check(`app hoort: dagritme veranderd (${ms} ms)`, ms !== null && ms < 1000);
+  const tThema = Date.now();
+  ms = await gewijzigdEvent('thema', () => vraag('/api/beheer/opdracht', { body: { type: 'thema', waarde: 'donker' }, sleutel }));
+  check(`app hoort: thema veranderd (${ms} ms)`, ms !== null && ms < 1000);
+  check('scherm krijgt het thema als opdracht', !!(await eerste(scherm, (j) => j.type === 'wijziging' && j.delen.opdrachten >= tThema && j.delen.thema >= tThema, tThema)));
+  check('app krijgt geen opdrachten-events', !app.ontvangen.some((m) => m.j.type === 'gewijzigd' && m.j.deel === 'opdrachten'));
+  // The screen goes away: the app hears it at once
+  t = Date.now();
+  scherm.close();
+  const los = await eerste(app, (j) => j.type === 'status' && !j.scherm.verbonden, t);
+  check(`app hoort dat het scherm de verbinding verbrak (${los && los.t - t} ms)`, los && los.t - t < 1000 && los.j.fotolijst.verbonden);
+  lijstS.close(); app.close();
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
+  const stil = await stroomKlant({});
+  check('stroom zonder aanmelding sluit na 5 seconden', (await binnen(stil.dicht, 7000)) === 4001);
+
   // A second phone (made with the first phone's key), to unpair later
   const kc2 = await vraag('/api/beheer/koppelcode', { body: {}, sleutel });
   check('koppelcode maken met app-sleutel', kc2.status === 200);
@@ -250,9 +343,11 @@ try {
   console.log('Ontkoppelen en uitloggen');
   check('ontkoppelen onbekend id geeft 404', (await vraag('/api/beheer/apparaten/weg', { body: { id: 'bestaatniet' }, cookie })).status === 404);
   const live2 = wsHouden(tweede.json.sleutel), live1 = wsHouden(sleutel);
+  const stroom2 = await stroomKlant({ hallo: tweede.json.sleutel });
   check('beide telefoons kijken live mee', (await live2.open) && (await live1.open));
   check('ontkoppelen tweede telefoon', (await vraag('/api/beheer/apparaten/weg', { body: { id: tweede.json.apparaat.id }, cookie })).status === 200);
   check('ontkoppelen sluit zijn live-verbinding', (await binnen(live2.dicht, 2000)) === 4001);
+  check('ontkoppelen sluit zijn stroom', (await binnen(stroom2.dicht, 2000)) === 4001);
   check('live-verbinding van de andere telefoon blijft open', (await binnen(live1.dicht, 300)) === 'te laat');
   check('ontkoppelde sleutel geeft 401', (await vraag('/api/beheer/status', { sleutel: tweede.json.sleutel })).status === 401);
   check('uitloggen', (await vraag('/api/app/uitloggen', { body: {}, sleutel })).json?.ok === true);

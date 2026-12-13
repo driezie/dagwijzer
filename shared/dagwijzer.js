@@ -523,6 +523,7 @@ const DW = (() => {
           sheet: BRON.ritme ? laatsteSucces : null,
           berichtGelezen: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-gelezen')); } catch (e) { return null; } })(),
           antwoord: (() => { try { return JSON.parse(localStorage.getItem('dagwijzer-antwoord')); } catch (e) { return null; } })(),
+          berichtOntvangen: (hubBericht() || {}).id || null,  // receipt: this screen has the family's message
           vnc: KIOSK && KIOSK.vncStatus ? KIOSK.vncStatus() : null,
         }),
       });
@@ -560,13 +561,57 @@ const DW = (() => {
     if (heeft('ritme') || heeft('agenda')) taken.push(laadAgenda());
     if (heeft('opdrachten')) taken.push(hartslag());
     await Promise.all(taken);
+    if (heeft('bericht')) hartslag();  // tell the hub at once that the message arrived
     // Photos and profile belong to the page itself (wit.html listens)
     window.dispatchEvent(new CustomEvent('dw-wijziging', { detail: { delen } }));
     run();
   }
+  // Which version of each part this page has seen, shared by the stream and the long poll.
+  // The first answer counts as new for everything: that catches what changed while this page was loading.
+  let bekend = null;
+  function nieuweDelen(delen) {
+    const nieuw = Object.keys(delen || {}).filter((d) => !bekend || (delen[d] || 0) > (bekend[d] || 0));
+    bekend = Object.assign({}, bekend, delen);
+    return nieuw;
+  }
+  // ── Live stream (WebSocket /stroom): changes within a second ──
+  // While it is open the long poll below rests. When it cannot connect (an older hub, a proxy without WebSockets)
+  // the long poll and the intervals carry on. Reconnects after 2 s, growing to 5 minutes; a connection that has
+  // not heard the hub's ping (every 25 s) for 70 s counts as dead.
+  let stroomOpen = false;
+  function stroomLus(run) {
+    if (!window.WebSocket) return;
+    let pauze = 2000;
+    const verbind = () => {
+      let ws = null, stil = null, klaar = false;
+      const weg = (lang) => {
+        if (klaar) return;
+        klaar = true; stroomOpen = false; clearTimeout(stil);
+        try { ws.close(); } catch (e) { /* already gone */ }
+        setTimeout(verbind, lang ? 5 * 60000 : pauze);
+        pauze = Math.min(pauze * 2, 5 * 60000);
+      };
+      const wacht = () => { clearTimeout(stil); stil = setTimeout(() => weg(false), 70000); };
+      try { ws = new WebSocket(HUB.url.replace(/^http/, 'ws') + '/stroom'); } catch (e) { weg(false); return; }
+      ws.onopen = () => { ws.send(JSON.stringify({ type: 'hallo', sleutel: HUB.token })); wacht(); };
+      ws.onmessage = (e) => {
+        wacht();
+        let j = null;
+        try { j = JSON.parse(e.data); } catch (x) { return; }
+        if (!j || j.type !== 'wijziging') return;
+        stroomOpen = true; pauze = 2000;
+        const nieuw = nieuweDelen(j.delen);
+        if (nieuw.length) verwerkWijziging(nieuw, run);
+      };
+      ws.onclose = (e) => weg(e.code === 4001);  // 4001: unknown key, try again much later
+    };
+    verbind();
+  }
   async function wachtLus(run) {
-    let sinds = 0, bekend = null, pauze = 2000;
+    let sinds = 0, pauze = 2000;
+    await slaap(3000);  // give the stream a moment first
     for (;;) {
+      if (stroomOpen) { await slaap(5000); continue; }
       const begin = Date.now();
       try {
         // Give up on a request that hangs (wifi gone without the connection closing)
@@ -578,10 +623,8 @@ const DW = (() => {
         if (r.status === 404 || r.status === 401) { await slaap(5 * 60000); continue; }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
-        const delen = j.delen || {};
-        // The first answer counts as new for everything: that catches what changed while this page was loading
-        const nieuw = Object.keys(delen).filter((d) => !bekend || (delen[d] || 0) > (bekend[d] || 0));
-        sinds = Number(j.versie) || 0; bekend = delen; pauze = 2000;
+        const nieuw = nieuweDelen(j.delen);
+        sinds = Number(j.versie) || 0; pauze = 2000;
         if (nieuw.length) await verwerkWijziging(nieuw, run);
         else if (Date.now() - begin < 1000) await slaap(5000);  // an immediate answer without news (hub busy): wait a bit
       } catch (e) {
@@ -636,6 +679,7 @@ const DW = (() => {
       hartslag(run);
       // Every 10 seconds "still alive"; messages, photos, routine and commands come at once through wachtLus
       setInterval(() => hartslag(run), 10000);
+      stroomLus(run);
       wachtLus(run);
     }
     run();

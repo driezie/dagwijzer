@@ -12,7 +12,7 @@ Kleine server (Node, draait op Coolify) tussen het scherm bij oma en jou (in de 
 
 - **App voor familie** (iOS en Android, contract in `app/docs/API.md`): elke telefoon krijgt een eigen sleutel (`dwa_...`), de hub bewaart alleen de sha256 ervan. Koppelen met een koppelcode (beheerpagina, kaart "Telefoons met de app", 10 minuten, eenmalig) of met Google (`/auth/google?doel=app`, PKCE). De sleutel mag alles onder `/api/beheer/*` behalve het VNC-wachtwoord en updates klaarzetten, en live meekijken via `/live`. Elke telefoon is op de beheerpagina te ontkoppelen.
 - **Profiel van oma**: naam en foto voor de fotolijst, aan te passen in de app of op de beheerpagina (`/api/beheer/profiel`, foto in `/data/profiel.img`). De fotolijst haalt het op via `/api/tablet/profiel` en valt zonder profiel of zonder hub terug op "Oma" en `img/profiel/oma.jpg`.
-- **Direct bijwerken**: het scherm en de fotolijst wachten op `GET /api/tablet/wacht?sinds=<versie>` (hoogstens 25 seconden per verzoek). Elke wijziging (bericht, foto's, profiel, ritme, agenda, opdrachten) maakt ze meteen wakker, dus iets uit de app of de beheerpagina staat binnen een seconde op beide schermen. Het bericht zelf halen ze op via `GET /api/tablet/bericht`. De oude intervallen blijven als vangnet.
+- **Direct bijwerken**: het scherm en de fotolijst houden een WebSocket open op `/stroom` (zie hieronder) en krijgen elke wijziging (bericht, foto's, profiel, ritme, agenda, thema, opdrachten) binnen een seconde. Lukt de WebSocket niet, dan wachten ze op `GET /api/tablet/wacht?sinds=<versie>` (hoogstens 25 seconden per verzoek), en daarnaast blijven de oude intervallen als vangnet. Het bericht zelf halen ze op via `GET /api/tablet/bericht`. Met elke hartslag melden ze `berichtOntvangen` (id van het bericht dat ze hebben) en `berichtGelezen`.
 - **Pushmeldingen** via Expo, naast de mails: antwoord van oma, scherm offline en weer online, nieuwe foto via de familielink, en (alleen push) fotolijst offline en weer online. Per telefoon aan en uit te zetten in de app.
 
 ## Instellingen (omgevingsvariabelen in Coolify)
@@ -41,3 +41,30 @@ Test van de app-API (start zelf een hub met testwaarden in een tijdelijke map, e
 ```bash
 node hub/test/app-api.mjs
 ```
+
+## Live stroom: `/stroom` (WebSocket)
+
+Eén WebSocket voor het scherm, de fotolijst en de app: `wss://dagwijzer.driezie.studio/stroom`.
+
+**Aanmelden.** Stuur direct na het openen `{"type":"hallo","sleutel":"<sleutel>"}`, binnen 5 seconden. De app mag in plaats daarvan
+`Authorization: Bearer dwa_...` meesturen bij het openen (React Native: `new WebSocket(url, undefined, { headers })`). De sleutel bepaalt
+de rol: `TABLET_TOKEN` is het scherm, `LIJST_TOKEN` de fotolijst, een app-sleutel `dwa_...` een telefoon. Een onbekende sleutel wordt
+na 1 seconde gesloten met code 4001; een telefoon die ontkoppeld wordt of uitlogt ook. Na `hallo` stuurt alleen de hub nog berichten.
+
+**Ping.** Elke 25 seconden een WebSocket-ping en `{"type":"ping"}` (Traefik sluit stille verbindingen). Wie een ping mist, wordt gesloten.
+Hoor je 70 seconden niets, verbind dan opnieuw, met een oplopende pauze (2 seconden tot 5 minuten).
+
+**Naar het scherm en de fotolijst**: bij het aanmelden en bij elke wijziging
+`{"type":"wijziging","versie":1797120867322,"delen":{"bericht":1797120867322,"fotos":0,"profiel":0,"ritme":0,"agenda":0,"thema":0,"opdrachten":1797120867322}}`
+(hetzelfde als `/api/tablet/wacht`). Een deel met een hogere versie dan je kende is veranderd; haal dat deel op.
+
+**Naar de app**
+- Bij het aanmelden: `{"type":"hallo","versie":...,"status":{...zoals status...},"bericht":{...zoals bericht, of null}}`
+- `{"type":"status","scherm":{"online":true,"verbonden":true,"laatst":1797120867000,"nu":"Koffie","pagina":"dagritme.html","thema":"licht"},"fotolijst":{"online":true,"verbonden":false,"laatst":1797120860000,"nu":"vrije tijd"}}`
+  bij elke verandering van online, verbonden of wat er op het scherm staat (`nu` is het huidige moment, of `nacht` / `vrije tijd`).
+  `verbonden` is de live verbinding nu; `online` is verbonden of een hartslag binnen de offline-grens (scherm `OFFLINE_MINUTEN`, fotolijst 3 minuten).
+- `{"type":"bericht","bericht":{"id":"1797120867322","van":"Sanne","tekst":"...","tijd":1797120867322,"opties":["Ja","Nee"],"afgeleverd":{"scherm":1797120867333,"fotolijst":1797120867332},"gelezen":{"tijd":1797120885268,"door":"scherm"},"antwoord":{"tekst":"Ja","tijd":1797120885268,"door":"scherm"}}}`
+  bij een nieuw of weggehaald bericht (`bericht: null`), en zodra een scherm het heeft (`afgeleverd`), oma het gelezen heeft of antwoordt.
+  `afgeleverd` betekent dat de pagina op dat scherm het bericht binnen heeft; 's nachts staat het er pas 's ochtends op.
+- `{"type":"gewijzigd","deel":"fotos","versie":...}` met `deel` = `fotos`, `profiel`, `ritme`, `agenda` of `thema`: haal het opnieuw op.
+- `{"type":"ping"}`: niets mee doen.
