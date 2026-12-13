@@ -202,6 +202,8 @@
   .vastkaart.compact .antwoorden { flex: none; flex-wrap: nowrap; }
   .vastkaart.compact .antwoorden .knop { height: 7vmin; padding: 0 var(--s5); font-size: 2.8vmin; }
   .vastkaart.compact .klaar { white-space: nowrap; padding-right: var(--s3); }
+  .vastkaart .knop.lees { flex: none; height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; font-weight: 600; border-radius: 99999px; }
+  .vastkaart.klein .inhoud { -webkit-line-clamp: 1; }
   .knop { min-height: 44px; height: 9vmin; padding: 0 var(--s7); border-radius: 4.5vmin; background: var(--wit); color: var(--ink); font-size: 3vmin; flex: none; }
 
   .week { display: flex; flex-direction: column; gap: var(--s3); }
@@ -723,37 +725,30 @@
     render(DW.nu());  // the week key changes, so the list is rebuilt with the sideways slide
   }
 
-  // ── The family's current message as a fixed card: in Vandaag in full, in Week and one day compact ──
-  // It stays after reading and after answering ("Je antwoordde"), until the family takes it away, its "tot" date
-  // has passed (DW.BERICHT is then empty) or it is night. Answering works the same everywhere, through DW.beantwoord.
+  // ── A small bar above the list with the latest message oma has not read yet (also at night) ──
+  // Tapping it opens the message on the whole screen, with the answer buttons. Once read or answered it goes away.
   let vastSleutel = null;
-  function vastBerichtNu(d) {
-    const b = DW.BERICHT;
-    if (!b || !b.id || !b.tekst || DW.dagdeel(d).key === 'nacht') return null;
+  function vastBerichtNu() {
+    const b = bericht;  // set in render(): the current message, only while unread
+    if (!b || !b.id || !b.tekst) return null;
     const h = DW.berichten().find((x) => x.id === b.id);
     return { id: b.id, van: b.van, tekst: b.tekst, opties: b.opties && b.opties.length ? b.opties : ANTWOORDEN,
       antwoord: (h && h.antwoord) || null, tijd: h && h.tijd };
   }
   function vastBerichtKaart(v, compact) {
-    const k = el('div', 'vastkaart' + (compact ? ' compact' : ''));
-    const t = el('button', 'tekst');  // tap the text: read it on the whole screen
+    const k = el('div', 'vastkaart compact' + (compact ? ' klein' : ''));
+    const lees = () => toonVol(DW.berichten().find((x) => x.id === v.id) || v, true);
+    const t = el('button', 'tekst');  // tap the text or Lezen: read it on the whole screen
     t.setAttribute('aria-label', `Bericht van ${v.van} lezen`);
     t.append(el('span', 'van', `Bericht van ${v.van}`), el('span', 'inhoud', v.tekst));
-    t.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === v.id) || v, true));
-    const rij = el('div', 'antwoorden');
-    if (v.antwoord) rij.append(el('p', 'klaar', `Je antwoordde: ${v.antwoord}`));
-    else {
-      for (const o of v.opties) {
-        const knop = el('button', 'knop', o);
-        knop.addEventListener('click', () => { DW.beantwoord(v.id, o); render(DW.nu()); });
-        rij.append(knop);
-      }
-    }
-    k.append(t, rij);
+    t.addEventListener('click', lees);
+    const knop = el('button', 'knop lees', 'Lezen');
+    knop.addEventListener('click', lees);
+    k.append(t, knop);
     return k;
   }
-  function tekenVastBericht(d) {
-    const v = vastBerichtNu(d);
+  function tekenVastBericht() {
+    const v = vastBerichtNu();
     const sleutel = JSON.stringify([v, tab]);
     if (sleutel === vastSleutel) return;
     vastSleutel = sleutel;
@@ -797,7 +792,7 @@
 
     links(d, dd);
     diaTijd(d, dd);
-    tekenVastBericht(d);
+    tekenVastBericht();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
       tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key]);

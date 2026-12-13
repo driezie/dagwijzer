@@ -318,13 +318,9 @@ const DW = (() => {
 
   const digitaal = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   // Na middernacht is het nog "dinsdagnacht": de dag wisselt pas als het ochtend wordt
-  const logisch = (d) => {
-    const x = new Date(d);
-    if (x.getHours() < DAGDELEN.ochtend) x.setDate(x.getDate() - 1);
-    return x;
-  };
-  // Day name and date switch at midnight (the calendar date). The day's schedule still runs on the logical day
-  // above, so at night the list keeps showing the evening that just passed and Sunday's moments start in the morning.
+  // The day runs from midnight to midnight, like the calendar: after 0:00 Vandaag shows the new day's moments
+  // (the part of the day still says "nacht" until the morning). The name is kept so older callers keep working.
+  const logisch = (d) => new Date(d);
   const dagNaam = (d) => DAGEN[new Date(d).getDay()];
   const datum = (d) => { const x = new Date(d); return `${x.getDate()} ${MAANDEN[x.getMonth()]} ${x.getFullYear()}`; };
   const volledigeDatum = (d) => `${dagNaam(d)} ${datum(d)}`;
@@ -341,10 +337,9 @@ const DW = (() => {
   function status(d) {
     const t = minVan(d);
     const nacht = dagdeel(d).key === 'nacht';
-    const naMiddernacht = t < DAGDELEN.ochtend * 60;
     const items = vandaag(logisch(d)).map((i) => ({
       ...i,
-      fase: i.heleDag ? 'heledag' : naMiddernacht || t >= i.eind ? 'klaar' : t >= i.start ? 'nu' : 'straks',
+      fase: i.heleDag ? 'heledag' : t >= i.eind ? 'klaar' : t >= i.start ? 'nu' : 'straks',  // after midnight it is a new day: all still to come
     }));
     return {
       items,
