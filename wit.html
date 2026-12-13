@@ -271,6 +271,7 @@
   .volbericht .tekst { font-size: 6.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; max-width: 80vw; text-wrap: balance; }
   .volbericht .antwoorden { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4); margin-top: var(--s4); }
   .volbericht .antwoorden .knop { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; }
+  .volbericht .gelezen { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; background: var(--aqua); color: var(--navy); }
   .volbericht .later { background: transparent; color: var(--grijs); height: 9vmin; font-size: 3vmin; }
   .volbericht .klaar { font-size: 4vmin; color: var(--aqua); }
   .volbericht.erin > * { animation: erin 420ms cubic-bezier(.2,.8,.2,1) both; }
@@ -466,6 +467,7 @@
     <p class="van" id="volVan"></p>
     <p class="tekst" id="volTekst"></p>
     <div class="antwoorden" id="volAntwoorden"></div>
+    <button class="knop gelezen" id="volGelezen">Gelezen</button>
     <button class="knop later" id="volLater">Later lezen</button>
   </section>
 
@@ -687,7 +689,7 @@
     for (const i of uniek(s.items)) {
       const titel = plat(i.titel);
       const r = el('div', 'rij ' + (i.fase === 'nu' ? 'nu' : i.fase === 'klaar' ? 'klaar' : ''));
-      r.dataset.k = `${i.tijd}|${titel}`;
+      r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
@@ -796,7 +798,7 @@
     return items.length ? items.map((i) => {
       const titel = plat(i.titel);
       const r = el('div', 'rij');
-      r.dataset.k = `${i.tijd}|${titel}`;
+      r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
       const tekst = el('div'); tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
       if (i.hint) tekst.append(el('p', 'hint', plat(i.hint)));
@@ -935,18 +937,21 @@
       }));
     }
     const v = $('volbericht');
+    volId = b.id;
     v.hidden = false; v.classList.remove('erin'); void v.offsetWidth; v.classList.add('erin');
     try { localStorage.setItem(GEZIEN, b.id); } catch (e) { /* no storage */ }
   }
+  let volId = null;  // the message open on the whole screen
   // Fades out with a small shift (DW.inUit); the 'erin' class goes first, so the fading copy does not slide in again
   function verbergVol() { $('volbericht').classList.remove('erin'); DW.inUit($('volbericht'), false); }
   function sluitVol() {
     stopVolGeluid();
     verbergVol();
-    if (bericht) DW.markeerGelezen(bericht.id);
+    if (volId) DW.markeerGelezen(volId);
     render(DW.nu());
   }
   $('volLater').addEventListener('click', () => { stopVolGeluid(); verbergVol(); });
+  $('volGelezen').addEventListener('click', sluitVol);  // always there, also when there is nothing to answer
   // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
   // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered.
   // A message that arrives at night stays silent, also once the morning starts while it is still open.
