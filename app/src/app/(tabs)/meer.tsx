@@ -41,8 +41,8 @@ export default function Instellingen() {
         <GroepRij titel={profiel.naam} sub="Naam en foto aanpassen" beeld={<Avatar profiel={profiel} size={52} />} speel="sprong" onPress={() => router.push('/profiel')} />
       </Groep>
       <Groep titel="Fotolijst">
-        <GroepRij titel="Kleuren" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
-        <GroepRij titel="Afspraken" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
+        <GroepRij titel="Thema" sub="Voor het scherm van de fotolijst, niet de app" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
+        <GroepRij titel="Afspraken" sub="Of de agenda goed binnenkomt" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
       </Groep>
       <Groep titel="Jij">
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />

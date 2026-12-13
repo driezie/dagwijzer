@@ -39,7 +39,7 @@ export default function Thema() {
   }
 
   return (
-    <Pagina titel="Kleuren" terug intro="Tik op een kleur voor de fotolijst.">
+    <Pagina titel="Thema" terug intro="Het thema van het scherm van de fotolijst. De app zelf blijft zoals hij is.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;
