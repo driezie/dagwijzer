@@ -6,7 +6,7 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["expo", "start", "--web", "--port", "8110"],
       "cwd": "app",
-      "env": { "EXPO_PUBLIC_HUB_URL": "http://localhost:5264", "CI": "1" },
+      "env": { "EXPO_PUBLIC_HUB_URL": "http://localhost:5264", "EXPO_NO_TELEMETRY": "1" },
       "port": 8110
     }
   ]
