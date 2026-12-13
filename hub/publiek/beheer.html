@@ -288,12 +288,14 @@
   // ── Fotolijst: status and live view ──
   let liveWs = null, liveUrl = null, liveTeller = [], liveWachtKlok = null;
   const lijstMelding = (t, fout) => { const m = $('lijstMelding'); m.textContent = t; m.style.display = t ? 'block' : 'none'; m.style.background = fout ? '#FBE3DC' : '#DDF2E3'; };
+  // The page on the frame sends its own heartbeat; "online" alone can also come from the app around it
+  const paginaGezien = (l) => `pagina gezien ${geleden(l.hartslag)}`;
   function toonLijst(l) {
     if (!l) return;
     const st = $('lijstStatus');
     st.textContent = l.online ? 'online' : l.laatst ? `offline, laatst ${geleden(l.laatst)}` : 'nog nooit gezien';
     st.className = 'pil ' + (l.online ? 'online' : 'offline');
-    $('lijstVersie').textContent = [l.versie, l.nu ? `nu: ${l.nu}` : ''].filter(Boolean).join(' · ');
+    $('lijstVersie').textContent = [paginaGezien(l), l.versie, l.nu ? `nu: ${l.nu}` : ''].filter(Boolean).join(' · ');
     lijstFout = l.fout ? `De fotolijst meldt: ${l.fout} (${geleden(l.foutTijd)})` : '';
     if (liveWs && lijstFout && $('liveBeeld').hidden) $('liveUitleg').textContent = lijstFout;
   }
@@ -529,6 +531,7 @@
     const l = s.lijst || {};
     $('status').innerHTML = `
       <span class="pil ${l.online ? 'online' : 'offline'}">Fotolijst ${l.online ? 'online' : 'offline'} · ${geleden(l.laatst)}</span>
+      ${l.online ? `<span class="pil ${l.paginaOnline ? '' : 'offline'}">${paginaGezien(l)}</span>` : ''}
       ${l.nu ? `<span class="pil">Nu: ${escape(l.nu)}</span>` : ''}
       ${l.versie ? `<span class="pil">versie ${escape(l.versie)}</span>` : ''}
       ${s.email ? '' : '<span class="pil offline">e-mail niet ingesteld</span>'}`;

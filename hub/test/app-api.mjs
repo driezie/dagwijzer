@@ -33,7 +33,7 @@ const hub = spawn(process.execPath, ['server.js'], {
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
     BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
-    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '' },
+    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let uitvoer = '';
@@ -397,6 +397,45 @@ try {
   for (let i = 0; i < 19; i++) codes.push(await vraag('/api/beheer/koppelcode', { body: {}, cookie }));
   check('tot 20 koppelcodes per uur', codes.slice(0, 18).every((r) => r.status === 200));
   check('daarboven 429', codes[18].status === 429 && codes[18].json.fout === 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.', JSON.stringify(codes.map((r) => r.status)));
+
+  console.log('Hartslag van de pagina op de fotolijst');
+  const LIJSTH = { Authorization: 'Bearer test-lijst-token-1234567890' };
+  const hartslagMet = (sleutel, body) => fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: sleutel }, body: JSON.stringify(body) });
+  const statusNu = async () => (await vraag('/api/beheer/status', { cookie })).json;
+  const logSinds = async (t0, tekst) => (await statusNu()).log.filter((r) => r.tijd >= t0 && r.tekst.includes(tekst)).length;
+  const pg0 = Date.now();
+  await hartslagMet(LIJSTH.Authorization, { pagina: 'wit.html', versie: 'web test' });
+  let sp = await statusNu();
+  check('hartslag van de pagina zet lijst.hartslag', sp.lijst.hartslag >= pg0 && sp.lijst.paginaOnline === true && sp.lijst.pagina === 'wit.html');
+  check('wit.html met de fotolijstsleutel geeft geen meldingslog', await logSinds(pg0, 'passen niet') === 0);
+  // Only the app's own requests (wait, live long poll) for longer than the window: online, but the page is silent
+  const pollTot = Date.now() + 3500;
+  while (Date.now() < pollTot) {
+    await fetch(BASIS + '/api/tablet/wacht?sinds=999999999', { headers: LIJSTH, signal: AbortSignal.timeout(400) }).catch(() => {});
+  }
+  sp = await statusNu();
+  check('alleen de app: fotolijst blijft online', sp.lijst.online === true && !sp.lijst.offlineGemeld);
+  check('alleen de app: pagina niet meer gezien', sp.lijst.paginaOnline === false && sp.lijst.hartslag < Date.now() - 2000);
+  check('log meldt één keer dat de pagina zich niet meldt', await logSinds(pg0, 'Fotolijst: pagina meldt zich niet (app wel)') === 1,
+    JSON.stringify(sp.log.slice(0, 5)));
+  check('geen offline-melding door een stille pagina', await logSinds(pg0, 'Fotolijst offline') === 0);
+  await hartslagMet(LIJSTH.Authorization, { pagina: 'wit.html' });
+  sp = await statusNu();
+  check('pagina weer gezien na een hartslag', sp.lijst.paginaOnline === true && await logSinds(pg0, 'Fotolijst: pagina meldt zich weer') === 1);
+  // Page and key do not fit: log once per combination
+  const pg1 = Date.now();
+  await hartslagMet('Bearer test-tablet-token-1234567890', { pagina: 'wit.html' });
+  await hartslagMet('Bearer test-tablet-token-1234567890', { pagina: 'wit.html' });
+  await hartslagMet(LIJSTH.Authorization, { pagina: 'dagritme.html' });
+  await hartslagMet(LIJSTH.Authorization, { pagina: 'wit.html' });
+  await hartslagMet('Bearer test-tablet-token-1234567890', { pagina: 'dagritme.html' });
+  check('wit.html met de schermsleutel: één keer gelogd', await logSinds(pg1, 'Hartslag van wit.html met de sleutel van het scherm') === 1);
+  check('dagritme.html met de fotolijstsleutel: één keer gelogd', await logSinds(pg1, 'Hartslag van dagritme.html met de sleutel van de fotolijst') === 1);
+  check('passende pagina en sleutel: geen log', await logSinds(pg1, 'passen niet') === 2);
+  sp = await statusNu();
+  check('scherm heeft een eigen hartslagtijd', sp.tablet.hartslag >= pg1);
+  const beheerHtml = await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text();
+  check('beheerpagina toont "pagina gezien"', beheerHtml.includes('pagina gezien'));
 
   console.log('Bestaand gedrag');
   check('tablet-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-tablet-token-1234567890' }, body: '{}' })).status === 200);

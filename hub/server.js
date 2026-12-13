@@ -280,6 +280,27 @@ setInterval(() => {
     meldStatus();
   }
 }, 60e3);
+// The app on the frame still checks in (live long poll, stream, wait), but the page itself sends no heartbeat:
+// log it once, it is not "offline". Not right after a restart: the page needs a moment.
+const HUB_START = Date.now();
+const PAGINA_STIL = Number(process.env.PAGINA_STIL_SEC || 180) * 1000;  // the page sends a heartbeat every 10 s; env only for the tests
+setInterval(() => {
+  const l = staat.lijst, nu = Date.now();
+  if (!l || !l.laatst || l.paginaStilGemeld) return;
+  if (nu - l.laatst < PAGINA_STIL && nu - (l.hartslag || 0) > PAGINA_STIL && nu - HUB_START > PAGINA_STIL) {
+    l.paginaStilGemeld = true; bewaar(); log('Fotolijst: pagina meldt zich niet (app wel)');
+  }
+}, Math.min(60e3, PAGINA_STIL / 4));
+// A heartbeat whose page does not fit the key (e.g. wit.html with the screen key): log once per combination
+const verkeerdePagina = new Set();
+function controleerPagina(rol, pagina) {
+  if (!pagina) return;
+  const past = rol === 'fotolijst' ? pagina === 'wit.html' : pagina !== 'wit.html';
+  const sleutel = `${rol}:${pagina}`;
+  if (past || verkeerdePagina.has(sleutel)) return;
+  verkeerdePagina.add(sleutel);
+  log(`Hartslag van ${pagina} met de sleutel van ${rol === 'fotolijst' ? 'de fotolijst' : 'het scherm'}: pagina en sleutel passen niet`);
+}
 
 // ── Google (OAuth): inloggen en agenda ─────────────────────────────────
 const GOOGLE_BESTAND = path.join(CFG.data, 'google.json');
@@ -849,7 +870,11 @@ const server = http.createServer(async (req, res) => {
         if (p === '/api/tablet/hartslag' && req.method === 'POST') {
           // Status for the admin page (online, version), and the few commands the frame accepts
           const info = JSON.parse((await leesBody(req, 20000)).toString() || '{}');
-          staat.lijst = { ...staat.lijst, versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60) };
+          const pagina = tekstVeld(info.pagina, 60);
+          controleerPagina('fotolijst', pagina);
+          // 'hartslag' proves the page itself runs; 'laatst' is also set by the app's long polls and the stream
+          staat.lijst = { ...staat.lijst, versie: tekstVeld(info.versie, 60), nu: tekstVeld(info.nu, 60), pagina, hartslag: Date.now() };
+          if (staat.lijst.paginaStilGemeld) { staat.lijst.paginaStilGemeld = false; log('Fotolijst: pagina meldt zich weer'); }
           lijstGezien();
           verwerkAntwoord(info.antwoord, 'fotolijst');  // oma can answer a message on the frame too
           verwerkBerichtStatus(info, 'fotolijst');
@@ -883,7 +908,8 @@ const server = http.createServer(async (req, res) => {
         const info = JSON.parse((await leesBody(req)).toString() || '{}');
         const wasOffline = staat.offlineGemeld;
         staat.laatsteHartslag = Date.now();
-        staat.tablet = { ...info, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
+        controleerPagina('scherm', tekstVeld(info.pagina, 60));
+        staat.tablet = { ...info, hartslag: staat.laatsteHartslag, ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress };
         noteerBatterij(info);
         verwerkAntwoord(info.antwoord, 'scherm');
         verwerkBerichtStatus(info, 'scherm');
@@ -1095,7 +1121,8 @@ const server = http.createServer(async (req, res) => {
         opdrachtenWachtend: staat.opdrachten,
         screenshotTijd: staat.screenshotTijd,
         vncKlaar: !!tabletVnc,
-        lijst: { ...staat.lijst, online: Date.now() - (staat.lijst.laatst || 0) < 3 * 60e3, live: live.kijkers.size > 0,
+        lijst: { ...staat.lijst, online: Date.now() - (staat.lijst.laatst || 0) < 3 * 60e3,
+          paginaOnline: Date.now() - (staat.lijst.hartslag || 0) < PAGINA_STIL, live: live.kijkers.size > 0,
           beeldTijd: live.beeldTijd, wachtend: staat.lijstOpdrachten.length },
         agenda: { aantal: agenda.items.length, bijgewerkt: agenda.bijgewerkt, fout: agenda.fout, bron: agenda.bron || null },
         email: !!(CFG.resendKey && CFG.meldingAan),
