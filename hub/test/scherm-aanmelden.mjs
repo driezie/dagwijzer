@@ -97,8 +97,6 @@ try {
   check('lijst met telefoons toont de eigenaar', lijst.j.apparaten.filter((a) => a.eigenaar).map((a) => a.naam).join() === 'Jelte', JSON.stringify(lijst.j));
   const tweede = (await json(await post('/api/tablet/aanmelden', {}))).j.sleutel;
   const code2 = (await json(await post('/api/tablet/aanmelden/code', {}, bij(tweede)))).j.code;
-  const vreemd = await json(await post('/api/app/koppel', { code: code2, naam: 'Vreemde', platform: 'ios' }));
-  check('met eigenaar: code van een nieuw scherm alleen is niet genoeg', vreemd.status === 403, JSON.stringify(vreemd));
   check('familielid kan geen scherm toevoegen', (await post('/api/beheer/scherm/koppelen', { code: code2 }, bij(fam.j.sleutel))).status === 403);
   const erbij = await json(await post('/api/beheer/scherm/koppelen', { code: code2 }, app));
   check('eigenaar voegt een tweede scherm toe', erbij.status === 200, JSON.stringify(erbij));
@@ -109,7 +107,7 @@ try {
   hub = start(); await omhoog();
   check('ingesteld scherm blijft werken', (await fetch(BASIS + '/api/tablet/fotos', { headers: bij(sleutel) })).status === 200);
   check('eigenaar blijft eigenaar', (await json(await fetch(BASIS + '/api/app/ik', { headers: app }))).j?.apparaat?.eigenaar === true);
-  const staat = fs.readFileSync(path.join(data, 'staat.json'), 'utf8');
+  const staat = fs.readdirSync(path.join(data, 'households')).map((id) => fs.readFileSync(path.join(data, 'households', id, 'state.json'), 'utf8')).join();
   check('sleutel van het scherm staat niet leesbaar in de opslag', !staat.includes(sleutel) && !staat.includes(tweede));
 } catch (e) {
   fouten++;

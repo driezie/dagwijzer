@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server.js ./
+COPY src ./src
 COPY publiek ./publiek
 RUN mkdir -p /data && chown node:node /data
 ENV NODE_ENV=production DATA_MAP=/data PORT=3000 VNC_POORT=5500

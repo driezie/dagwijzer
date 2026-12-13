@@ -410,8 +410,8 @@ try {
   check('apparatenlijst', lijst.status === 200 && lijst.json.apparaten.length === 2);
   check('apparatenlijst zonder hash of pushtoken', !rauw.includes('hash') && !rauw.includes(sleutel) && !rauw.includes('PushToken'));
   check('ikzelf klopt', lijst.json.apparaten.find((a) => a.naam === 'Sanne').ikzelf === true && lijst.json.apparaten.find((a) => a.naam === 'Telefoon').ikzelf === false);
-  const opgeslagen = await (async () => { await wacht(500); return fs.readFileSync(path.join(data, 'staat.json'), 'utf8'); })();
-  check('staat.json bevat de sleutel zelf niet', !opgeslagen.includes(sleutel) && !opgeslagen.includes(tweede.json.sleutel));
+  const opgeslagen = await (async () => { await wacht(500); return fs.readFileSync(path.join(data, 'households', '1', 'state.json'), 'utf8'); })();
+  check('state.json bevat de sleutel zelf niet', !opgeslagen.includes(sleutel) && !opgeslagen.includes(tweede.json.sleutel));
 
   console.log('Pushmeldingen');
   check('ongeldig pushtoken geeft 400', (await vraag('/api/app/push', { body: { token: 'geen-token' }, sleutel })).status === 400);

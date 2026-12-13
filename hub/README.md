@@ -27,7 +27,22 @@ Voor de agenda: `AGENDA_ICAL_URL`. Voor e-mail: `RESEND_API_KEY` en `MELDING_AAN
 
 Voor de app: optioneel `EXPO_ACCESS_TOKEN` (pushmeldingen werken ook zonder). `APP_DEV=aan` staat Google-koppelen vanuit Expo Go toe (terugadres `exp://`); laat dit live uit.
 
-Gegevens staan in `/data` (volume): toestand (ook de gekoppelde telefoons), screenshot en updates.
+Gegevens staan in `/data` (volume), per huishouden een eigen map: `households/<id>/` met `state.json`, foto's,
+profielfoto, Google-koppeling en screenshot. Oma's huishouden is `households/1`. `households.json` is de lijst met
+huishoudens en schermen die nog niemand instelde; `updates/` is voor alle schermen samen. Zie `HUISHOUDENS.md`.
+`MAX_HOUSEHOLDS` (standaard 50) is het hoogste aantal huishoudens.
+
+## Code
+
+Alle code is Engels; teksten voor gebruikers zijn Nederlands. Adressen, JSON-velden en omgevingsvariabelen
+die schermen, app en Coolify al gebruiken bleven zoals ze waren.
+
+- `server.js`: start, http-server, websockets, klokken
+- `src/config.js`, `src/http.js`, `src/limits.js`, `src/auth.js`: instellingen, hulpjes, remmen, wie belt er
+- `src/households/`: `household.js` (één huishouden), `registry.js` (alle huishoudens, sleutel naar huishouden), `migrate.js`
+- `src/features/`: schermen, telefoons, koppelen, foto's, profiel, ritme, berichten, agenda, updates
+- `src/realtime/`: `/stroom`, live meekijken, VNC
+- `src/routes/`: per soort beller: `screen.js` (`/api/tablet`), `app.js`, `admin.js` (`/api/beheer`), `family.js`, `auth.js`
 
 ## Poorten
 
@@ -45,6 +60,10 @@ Test van de app-API (start zelf een hub met testwaarden in een tijdelijke map, e
 
 ```bash
 node hub/test/app-api.mjs
+node hub/test/huishoudens.mjs      # huishoudens kunnen niets van elkaar zien of veranderen
+node hub/test/migratie.mjs         # oma's oude gegevens naar huishouden 1, en terug
+node hub/test/scherm-aanmelden.mjs
+node hub/test/agenda-verstoppen.mjs
 ```
 
 ## Lokale hub in Docker (nieuwe schermen instellen)
@@ -69,8 +88,8 @@ Het scherm zelf: `kiosk/config.nieuw.json`, zie kiosk/README.md. Test: `node hub
 
 Nieuwe schermen kunnen zich alleen aanmelden met `NIEUWE_SCHERMEN=aan` (de lokale hub en oma's hub zetten dat aan).
 Zonder die instelling weigert de hub nieuwe schermen en geeft hij een scherm dat nog niemand instelde geen code.
-Aan is veilig zodra de hub een eigenaar heeft: dan koppelt alleen de eigenaar een nieuw scherm, een code alleen is
-niet genoeg. Zolang er geen eigenaar is, wordt wie als eerste een scherm instelt de eigenaar van dat gezin.
+Elk nieuw scherm dat een telefoon instelt, begint een eigen huishouden; die telefoon is daar de eigenaar.
+Een scherm erbij in een bestaand huishouden koppelt alleen de eigenaar (`POST /api/beheer/scherm/koppelen`).
 
 ## Live stroom: `/stroom` (WebSocket)
 

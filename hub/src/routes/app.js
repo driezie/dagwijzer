@@ -1,0 +1,87 @@
+// /api/app/*: pairing a phone, and the phone's own settings. After pairing, a phone only reaches its own household.
+import { config } from '../config.js';
+import { clientIp, readJson, sendJson, sleep, textField } from '../http.js';
+import { pairAttempts, pairFailures, tooManyAttempts, windowOf } from '../limits.js';
+import { canCreateHousehold, createHousehold, mainHousehold } from '../households/registry.js';
+import { createPhone, PLATFORMS, phoneForApp, removePhone } from '../features/phones.js';
+import { linkScreen, pendingScreenByCode, usePairingCode } from '../features/pairing.js';
+import { NOTIFICATION_KINDS, notificationSettings } from '../notify.js';
+import { closePhoneConnections } from '../realtime/live.js';
+import { useExchangeCode } from './auth.js';
+
+// Pairing (no key yet): with a pairing code (joins the household that made it), with the code of a new screen
+// (starts a new household, this phone is its owner), or with the exchange code from Google plus the PKCE verifier.
+export async function pairRoute(req, res) {
+  const reply = (status, data) => { sendJson(res, status, data); return true; };
+  const ip = clientIp(req);
+  let input = {};
+  try { input = await readJson(req, 4000); } catch { return reply(400, { fout: 'ongeldig verzoek' }); }
+  const platform = String(input.platform || '');
+  if (!PLATFORMS.has(platform)) return reply(400, { fout: 'onbekend platform' });
+  if (windowOf(pairFailures, 10 * 60e3).n >= 30 || tooManyAttempts(ip, pairAttempts)) {
+    return reply(429, { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' });
+  }
+  const givenName = textField(input.naam, 40);
+  let household = null, pairedBy = null, pending = null;
+  if (input.google) {
+    const email = useExchangeCode(input.google, input.verifier);
+    if (email) { household = mainHousehold(); pairedBy = `google:${email}`; }
+  } else if ((household = usePairingCode(input.code, givenName))) {
+    pairedBy = 'koppelcode';
+  } else if (config.newScreensAllowed && (pending = pendingScreenByCode(input.code))) {
+    if (!canCreateHousehold()) return reply(503, { fout: 'Er kunnen op dit moment geen nieuwe gezinnen bij. Probeer het later opnieuw.' });
+    pairedBy = 'eigenaar';
+  }
+  if (!pairedBy) {
+    if (windowOf(pairFailures, 10 * 60e3).n++ === 29) mainHousehold().log('Telefoon koppelen: te veel foute pogingen, 10 minuten op slot');
+    await sleep(1000);
+    return reply(401, { fout: 'Deze code klopt niet of is verlopen.' });
+  }
+  pairAttempts.delete(ip);
+  const name = givenName || (pairedBy.startsWith('google:') ? pairedBy.slice(7).split('@')[0] : 'Telefoon');
+
+  if (pending) {
+    // The code of a new screen: a new household, with this phone as owner. The screen waits for the app's setup steps.
+    const h = createHousehold();
+    h.log('Nieuw gezin gemaakt met een nieuw scherm');
+    const paired = createPhone(h, { name, platform, pairedBy, owner: true });
+    linkScreen(h, pending, givenName, paired.apparaat.id, false);
+    return reply(200, { ...paired, nieuwScherm: true });
+  }
+  return reply(200, createPhone(household, { name, platform, pairedBy }));
+}
+
+// The phone's own routes; who = { household, phone }
+export async function appRoutes(req, res, url, who) {
+  const p = url.pathname, method = req.method, h = who.household, phone = who.phone;
+  const reply = (status, data) => { sendJson(res, status, data); return true; };
+  if (p === '/api/app/ik' && method === 'GET') return reply(200, { apparaat: phoneForApp(phone) });
+  if (p === '/api/app/uitloggen' && method === 'POST') {
+    removePhone(h, phone);
+    closePhoneConnections(h, phone.id);
+    h.log(`Telefoon uitgelogd: ${phone.name}`);
+    return reply(200, { ok: true });
+  }
+  // The app asks for the name after pairing (first-run steps)
+  if (p === '/api/app/naam' && method === 'POST') {
+    let input = {};
+    try { input = await readJson(req, 2000); } catch { return reply(400, { fout: 'Vul een naam in.' }); }
+    const name = textField(typeof input.naam === 'string' ? input.naam : '', 40);
+    if (!name) return reply(400, { fout: 'Vul een naam in.' });
+    phone.name = name;
+    h.save(); h.log(`Telefoon heet nu ${name}`);
+    return reply(200, { ok: true, apparaat: phoneForApp(phone) });
+  }
+  if (p === '/api/app/push' && method === 'POST') {
+    const { token, meldingen } = await readJson(req, 4000);
+    if (token !== null && !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/.test(String(token))) return reply(400, { fout: 'ongeldig pushtoken' });
+    phone.push = token;
+    if (meldingen && typeof meldingen === 'object') {
+      phone.notifications ||= {};
+      for (const kind of NOTIFICATION_KINDS) if (typeof meldingen[kind] === 'boolean') phone.notifications[kind] = meldingen[kind];
+    }
+    h.save();
+    return reply(200, { ok: true, meldingen: notificationSettings(phone) });
+  }
+  return reply(404, { fout: 'onbekend' });
+}
