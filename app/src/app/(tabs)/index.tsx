@@ -106,7 +106,7 @@ export default function Vandaag() {
 
       <View style={st.acties}>
         <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/bericht')} />
-        <Actie icon="camera" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
+        <Actie icon="camera2" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
         <Actie icon="live" titel="Meekijken" onPress={() => router.push('/live')} />
         <Actie icon="clock" titel="Dagritme" onPress={() => router.push('/ritme')} />
       </View>
@@ -151,7 +151,7 @@ export default function Vandaag() {
         <Section titel="Straks" onPress={() => router.push('/ritme')} actie={<LinkButton label="Dagritme" onPress={() => router.push('/ritme')} />}>
           <Card onPress={() => router.push('/ritme')} label={`Om ${volgende.tijd}: ${volgende.titel}`} hint="Opent het dagritme">
             <View style={st.rij}>
-              <IconTile icon="clock" kleur="warnInk" bg="warnBg" />
+              <IconTile icon="clock" />
               <View style={st.tekst}>
                 <T v="headline">{volgende.titel}</T>
                 <T v="subhead" kleur={C.muted}>Om {volgende.tijd}{volgende.hint ? `, ${volgende.hint}` : ''}</T>
@@ -168,13 +168,17 @@ export default function Vandaag() {
   );
 }
 
-/** A big, plain button with an icon: the four main things to do. The icon plays a little move when tapped. */
+/**
+ * A big, plain button with an icon: the four main things to do. Same icon tile (size, outline icons, colour)
+ * as the cards on this page, so the icons sit in proportion with the text. The icon plays a little move
+ * when tapped.
+ */
 function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
-  const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera' ? 'kantel' : 'sprong');
+  const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera2' ? 'kantel' : 'sprong');
   return (
     <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
       style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} size={48} /></Animated.View>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} /></Animated.View>
       <T v="headline">{titel}</T>
     </Pressable>
   );
@@ -182,7 +186,7 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
 
 const st = StyleSheet.create({
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: Space.lg, gap: Space.sm, borderRadius: Radius.xl,
+  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
     backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
