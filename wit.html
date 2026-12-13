@@ -276,6 +276,7 @@
   .volbericht .tekst { font-size: 6.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; max-width: 80vw; text-wrap: balance; }
   .volbericht .antwoorden { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4); margin-top: var(--s4); }
   .volbericht .antwoorden .knop { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; }
+  .volbericht .gelezen[hidden] { display: none; }
   .volbericht .gelezen { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; background: var(--aqua); color: var(--navy); }
   .volbericht .later { background: transparent; color: var(--grijs); height: 9vmin; font-size: 3vmin; }
   .volbericht .klaar { font-size: 4vmin; color: var(--aqua); }
@@ -947,15 +948,18 @@
     $('volVan').textContent = `Van ${b.van}${b.tijd ? ', ' + wanneer(b.tijd) : ''}`;
     $('volTekst').textContent = b.tekst;
     const rij = $('volAntwoorden');
+    // Answer buttons only when the family gave them; otherwise (or once answered) one button: Gelezen
+    const opties = !b.antwoord && DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties ? DW.BERICHT.opties : [];
+    $('volGelezen').hidden = opties.length > 0;
     if (b.antwoord) rij.replaceChildren(el('p', 'klaar', `Je antwoordde: ${b.antwoord}`));
     else {
-      const opties = (DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties && DW.BERICHT.opties.length) ? DW.BERICHT.opties : ANTWOORDEN;
       rij.replaceChildren(...opties.map((o) => {
         const k = el('button', 'knop', o);
         k.addEventListener('click', () => {
           stopVolGeluid();
           DW.beantwoord(b.id, o);
           rij.replaceChildren(el('p', 'klaar', `Verstuurd: ${o}`));
+          $('volGelezen').hidden = true;
           setTimeout(sluitVol, 2500);
           render(DW.nu());
         });
@@ -978,7 +982,7 @@
     render(DW.nu());
   }
   $('volLater').addEventListener('click', () => { stopVolGeluid(); verbergVol(); });
-  $('volGelezen').addEventListener('click', sluitVol);  // always there, also when there is nothing to answer
+  $('volGelezen').addEventListener('click', sluitVol);  // only when there is nothing to answer
   // A new message sounds once (DW.geluid: never at night, never twice close together, the sound chosen on the
   // admin page), and up to 3 more times, every 5 minutes, while it is still open and unanswered.
   // A message that arrives at night stays silent, also once the morning starts while it is still open.
@@ -1016,13 +1020,13 @@
     if (b.antwoord) k.append(el('p', 'gestuurd', `Je antwoordde: ${b.antwoord}`));
     else {
       const rij = el('div', 'antwoorden');
-      const opties = (DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties && DW.BERICHT.opties.length) ? DW.BERICHT.opties : ANTWOORDEN;
+      const opties = DW.BERICHT && DW.BERICHT.id === b.id && DW.BERICHT.opties ? DW.BERICHT.opties : [];
       for (const o of opties) {
         const knop = el('button', 'knop', o);
         knop.addEventListener('click', () => { DW.beantwoord(b.id, o); toonBerichten(); render(DW.nu()); });
         rij.append(knop);
       }
-      k.append(rij);
+      if (opties.length) k.append(rij);
     }
     return k;
   }
