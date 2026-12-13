@@ -79,6 +79,9 @@
       "eas": {
         "projectId": "bbfd8a6a-c569-4750-ae9b-6ce823cd06be"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bbfd8a6a-c569-4750-ae9b-6ce823cd06be"
     }
   }
 }
