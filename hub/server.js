@@ -1167,6 +1167,16 @@ const server = http.createServer(async (req, res) => {
         bewaar(); log(`Telefoon uitgelogd: ${apparaat.naam}`);
         return stuur(res, 200, { ok: true });
       }
+      // The app asks for the name after pairing (first-run steps)
+      if (p === '/api/app/naam' && req.method === 'POST') {
+        let invoer = {};
+        try { invoer = JSON.parse((await leesBody(req, 2000)).toString() || '{}'); } catch { return stuur(res, 400, { fout: 'Vul een naam in.' }); }
+        const naam = tekstVeld(typeof invoer.naam === 'string' ? invoer.naam : '', 40);
+        if (!naam) return stuur(res, 400, { fout: 'Vul een naam in.' });
+        apparaat.naam = naam;
+        bewaar(); log(`Telefoon heet nu ${naam}`);
+        return stuur(res, 200, { ok: true, apparaat: apparaatVoorApp(apparaat) });
+      }
       if (p === '/api/app/push' && req.method === 'POST') {
         const { token, meldingen } = JSON.parse((await leesBody(req, 4000)).toString() || '{}');
         if (token !== null && !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/.test(String(token))) return stuur(res, 400, { fout: 'ongeldig pushtoken' });

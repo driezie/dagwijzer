@@ -164,6 +164,18 @@ try {
   check('/api/app/ik', ik.status === 200 && ik.json.apparaat.naam === 'Sanne' && ik.json.apparaat.platform === 'ios' &&
     ik.json.apparaat.door === 'koppelcode' && ik.json.apparaat.push === false && ik.json.apparaat.meldingen.foto === true && !('hash' in ik.json.apparaat), JSON.stringify(ik.json));
   check('/api/app/ik zonder sleutel geeft 401', (await vraag('/api/app/ik')).status === 401);
+  // Name after pairing
+  check('/api/app/naam zonder sleutel geeft 401', (await vraag('/api/app/naam', { body: { naam: 'Sanne' } })).status === 401);
+  for (const fout of [{}, { naam: '' }, { naam: '   ' }, { naam: 42 }]) {
+    const r = await vraag('/api/app/naam', { body: fout, sleutel });
+    check(`/api/app/naam met ${JSON.stringify(fout)} geeft 400`, r.status === 400 && r.json.fout === 'Vul een naam in.', JSON.stringify(r.json));
+  }
+  const hernoem = await vraag('/api/app/naam', { body: { naam: '  Sanne de Vries\n' + 'x'.repeat(60) }, sleutel });
+  check('/api/app/naam zet de naam (bijgesneden tot 40 tekens)', hernoem.status === 200 && hernoem.json.ok === true &&
+    hernoem.json.apparaat.naam === ('Sanne de Vries ' + 'x'.repeat(60)).slice(0, 40) && !('hash' in hernoem.json.apparaat), JSON.stringify(hernoem.json));
+  check('/api/app/naam: logregel', (await vraag('/api/beheer/status', { cookie })).json.log.some((r) => r.tekst.startsWith('Telefoon heet nu Sanne de Vries')));
+  const terug = await vraag('/api/app/naam', { body: { naam: 'Sanne' }, sleutel });
+  check('/api/app/naam terug naar Sanne, /api/app/ik ziet het', terug.status === 200 && (await vraag('/api/app/ik', { sleutel })).json.apparaat.naam === 'Sanne');
 
   console.log('Profiel van oma');
   const LIJST = 'Bearer test-lijst-token-1234567890', TABLET = 'Bearer test-tablet-token-1234567890';
