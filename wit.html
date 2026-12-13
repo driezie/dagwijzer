@@ -1341,7 +1341,9 @@
   }
   async function nieuweKoppelcode() {
     stopKoppel();
-    $('koppelNieuw').hidden = true; $('koppelQr').classList.add('uit'); $('koppelCode').textContent = '····-····';
+    $('koppelNieuw').hidden = true; $('koppelNieuw').textContent = 'Nieuwe code'; $('koppelQr').classList.add('uit');
+    $('koppelCode').textContent = '····-····'; $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);
     koppelMelding('Even geduld…');
     let j;
     try {
@@ -1368,9 +1370,11 @@
         const s = await r.json();
         if (s.gebruikt) {
           stopKoppel(); $('koppelQr').classList.add('uit');
-          koppelMelding(''); $('koppelCode').textContent = s.naam ? `Gekoppeld met ${s.naam}` : 'Gekoppeld';
+          koppelMelding('Wil je nog een telefoon koppelen? Elke telefoon krijgt een eigen code.');
+          $('koppelCode').textContent = s.naam ? `Gekoppeld met ${s.naam}` : 'Gekoppeld';
           $('koppelCode').style.fontSize = '6vmin'; $('koppelCode').style.letterSpacing = '0';
-          setTimeout(() => { if (!$('velKoppel').hidden) sluit(); }, 5000);
+          $('koppelNieuw').textContent = 'Nog een telefoon koppelen'; $('koppelNieuw').hidden = false;
+          clearTimeout(velKlok); velKlok = setTimeout(sluit, 60000);  // nobody links another: close after a minute
         } else if (s.verlopen) verlopen();
       } catch (e) { /* try again in 3 s */ }
     }, 3000);
