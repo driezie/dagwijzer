@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getSessie, useSessie, wisSessie } from './session';
+import { luisterStroom, stroomVerbonden } from './stroom';
 
 export class HubFout extends Error {
   constructor(message: string, public status = 0) { super(message); }
@@ -54,6 +55,13 @@ export function beeldBron(pad: string) {
  * Loads data from the hub, again every `elke` ms while the app is in front, and on demand (`vernieuw`).
  * Keeps the last good data when a refresh fails.
  */
+// Which live stream events (lib/stroom.ts) make which route stale.
+const STROOM_SOORTEN: Record<string, string[]> = {
+  '/api/beheer/status': ['hallo', 'status', 'bericht', 'gewijzigd:thema', 'gewijzigd:profiel'],
+  '/api/beheer/fotos': ['gewijzigd:fotos'],
+  '/api/beheer/agenda': ['gewijzigd:agenda'],
+};
+
 export function useHub<T>(pad: string, elke = 0) {
   const [data, setData] = useState<T | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -77,11 +85,30 @@ export function useHub<T>(pad: string, elke = 0) {
     if (gezien.current) void haal();
     gezien.current = true;
   }, [haal]));
+  // The live stream says when this data changed; then load at once (bundled, bursts come in together).
+  useEffect(() => {
+    const soorten = STROOM_SOORTEN[pad.split('?')[0]];
+    if (!soorten) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const uit = luisterStroom((e) => {
+      if (!soorten.includes(e.deel ? `${e.type}:${e.deel}` : e.type)) return;
+      clearTimeout(t);
+      t = setTimeout(() => void haal(), 150);
+    });
+    return () => { uit(); clearTimeout(t); };
+  }, [pad, haal]);
   useEffect(() => {
     levend.current = true;
     void haal();
     if (!elke) return () => { levend.current = false; };
-    const t = setInterval(() => { if (AppState.currentState === 'active') void haal(); }, elke);
+    // While the live stream is open it brings changes; polling then only runs once a minute as a safety net.
+    let laatst = Date.now();
+    const t = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      if (stroomVerbonden() && Date.now() - laatst < 60000) return;
+      laatst = Date.now();
+      void haal();
+    }, elke);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void haal(); });
     return () => { levend.current = false; clearInterval(t); sub.remove(); };
   }, [haal, elke]);

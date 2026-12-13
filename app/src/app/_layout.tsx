@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { C, Radius } from '@/constants/theme';
 import { laadSessie, useSessie } from '@/lib/session';
+import { startStroom } from '@/lib/stroom';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 void laadSessie();
@@ -31,6 +32,9 @@ const blad = {
 export default function RootLayout() {
   const { geladen, sessie } = useSessie();
   useEffect(() => { if (geladen) void SplashScreen.hideAsync().catch(() => {}); }, [geladen]);
+  // Live stream from the hub while paired; a new key (pairing again) opens a new one.
+  const sleutel = sessie?.sleutel;
+  useEffect(() => (sleutel ? startStroom() : undefined), [sleutel]);
   if (!geladen) return null;
   const gekoppeld = !!sessie;
   return (

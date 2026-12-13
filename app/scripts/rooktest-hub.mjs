@@ -62,6 +62,25 @@ try {
   const lb2 = await (await fetch(BASIS + '/api/tablet/live/beeld', { method: 'POST', headers: LH, body: fs.readFileSync(FOTO) })).json();
   check('live: tik komt bij de lijst', lb.doorgaan === true && lb2.invoer?.[0]?.soort === 'tik' && lb2.invoer[0].x === 0.5);
   ws.close();
+  // Live stream (lib/stroom.ts): sign in with the key in the first message, like the app does
+  const ev = [];
+  const sw = new WebSocket(BASIS.replace('http', 'ws') + '/stroom');
+  sw.on('open', () => sw.send(JSON.stringify({ type: 'hallo', sleutel: k.sleutel })));
+  sw.on('message', (m) => ev.push(JSON.parse(String(m))));
+  const komt = async (f, ms = 2000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = ev.find(f); if (e) return Date.now() - t0; await wacht(20); } return -1; };
+  check('stroom hallo', (await komt((e) => e.type === 'hallo')) >= 0);
+  await api('/api/beheer/opdracht', { type: 'bericht', waarde: { van: 'Sanne', tekst: 'Stroomtest', tot: null, opties: ['Ja'] } });
+  const tb = await komt((e) => e.type === 'bericht' && e.bericht?.tekst === 'Stroomtest');
+  const bid = ev.find((e) => e.type === 'bericht' && e.bericht?.tekst === 'Stroomtest')?.bericht?.id;
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer rooktest-tablet-1234567890', 'Content-Type': 'application/json' }, body: JSON.stringify({ versie: 'rook', berichtOntvangen: bid }) });
+  const ta = await komt((e) => e.type === 'bericht' && e.bericht?.afgeleverd?.scherm);
+  await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer rooktest-tablet-1234567890', 'Content-Type': 'application/json' }, body: JSON.stringify({ versie: 'rook', berichtOntvangen: bid, antwoord: { id: bid, tekst: 'Ja', tijd: Date.now() } }) });
+  const tw = await komt((e) => e.type === 'bericht' && e.bericht?.antwoord?.tekst === 'Ja');
+  await api('/api/beheer/fotos', { data: `data:image/jpeg;base64,${jpg}`, tekst: '', van: 'Sanne' });
+  const tf = await komt((e) => e.type === 'gewijzigd' && e.deel === 'fotos');
+  console.log(`   stroom ms: bericht ${tb}, afgeleverd ${ta}, antwoord ${tw}, foto ${tf}`);
+  check('stroom bericht', tb >= 0); check('stroom afgeleverd', ta >= 0); check('stroom antwoord', tw >= 0); check('stroom foto', tf >= 0);
+  sw.close();
   // Oma's profile (lib/profiel.ts, app/profiel.tsx)
   const p0 = await api('/api/beheer/profiel'); check('profiel lezen', p0.s === 200 && p0.j.naam === 'Oma' && p0.j.foto === false);
   const p1 = await api('/api/beheer/profiel', { naam: 'Mien' }); check('profiel naam', p1.j?.naam === 'Mien');
