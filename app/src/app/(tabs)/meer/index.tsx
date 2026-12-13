@@ -4,9 +4,9 @@ import { useEffect } from 'react';
 import { Alert } from 'react-native';
 
 import { InstellingenLijst } from '@/components/instellingen-lijst';
-import { hub } from '@/lib/api';
+import { uitloggen } from '@/lib/api';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
-import { useSessie, wisSessie } from '@/lib/session';
+import { useSessie } from '@/lib/session';
 
 // Instellingen: a native grouped list (SwiftUI Form on iOS) with a large title that collapses into
 // the bar. Who you are on top, the screens at oma's, this phone, about, and logging out.
@@ -16,13 +16,10 @@ export default function Instellingen() {
   useEffect(() => { void laadProfiel(); }, []);
   const server = sessie?.hub.replace(/^https?:\/\//, '') ?? '';
 
-  function uitloggen() {
+  function vraagUitloggen() {
     Alert.alert('Uitloggen?', 'Deze telefoon wordt ontkoppeld. Opnieuw koppelen kan met een nieuwe koppelcode.', [
       { text: 'Annuleren', style: 'cancel' },
-      { text: 'Uitloggen', style: 'destructive', onPress: async () => {
-        await hub('/api/app/uitloggen', {}).catch(() => {});
-        await wisSessie();
-      } },
+      { text: 'Uitloggen', style: 'destructive', onPress: () => void uitloggen() },
     ]);
   }
 
@@ -49,7 +46,7 @@ export default function Instellingen() {
         { titel: 'Versie', icon: 'info', tegel: 'tegelGrijs', waarde: Constants.expoConfig?.version ?? '' },
         { titel: 'Server', icon: 'server', tegel: 'tegelGrijs', waarde: server },
       ] },
-      { rijen: [{ titel: 'Uitloggen', icon: 'logout', tegel: 'tegelRood', gevaar: true, onPress: uitloggen }],
+      { rijen: [{ titel: 'Uitloggen', icon: 'logout', tegel: 'tegelRood', gevaar: true, onPress: vraagUitloggen }],
         voet: 'Uitloggen ontkoppelt alleen deze telefoon. De schermen bij oma blijven gewoon werken.' },
     ]} />
   );

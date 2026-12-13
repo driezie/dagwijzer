@@ -10,6 +10,26 @@ export class HubFout extends Error {
   constructor(message: string, public status = 0) { super(message); }
 }
 
+// A server that is gone (wrong address, Wi-Fi without internet) must not keep a button waiting for minutes.
+const TIJDLIMIET = 30000;
+function metLimiet(ms: number) {
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
+/** Unpair this phone: forget the key here at once, then tell the hub in the background (also works offline). */
+export async function uitloggen() {
+  const s = getSessie();
+  await wisSessie();
+  if (s) {
+    void fetch(`${s.hub}/api/app/uitloggen`, {
+      method: 'POST', headers: { Authorization: `Bearer ${s.sleutel}`, 'Content-Type': 'application/json' }, body: '{}',
+      signal: metLimiet(10000),
+    }).catch(() => {});
+  }
+}
+
 export async function hub<T = unknown>(pad: string, body?: unknown, opties: { methode?: string } = {}): Promise<T> {
   const s = getSessie();
   if (!s) throw new HubFout('Niet gekoppeld', 401);
@@ -19,6 +39,7 @@ export async function hub<T = unknown>(pad: string, body?: unknown, opties: { me
       method: opties.methode ?? (body === undefined ? 'GET' : 'POST'),
       headers: { Authorization: `Bearer ${s.sleutel}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: metLimiet(TIJDLIMIET),
     });
   } catch {
     throw new HubFout('Geen verbinding met de server. Controleer je internet.');
@@ -36,7 +57,7 @@ export async function hub<T = unknown>(pad: string, body?: unknown, opties: { me
 export async function hubOpenbaar<T = unknown>(basis: string, pad: string, body: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(basis + pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    r = await fetch(basis + pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: metLimiet(TIJDLIMIET) });
   } catch {
     throw new HubFout('Geen verbinding met de server. Controleer je internet en het adres.');
   }
