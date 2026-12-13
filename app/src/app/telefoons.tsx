@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 
 import { Kaart, Knop, Laden, Melding, Rij, Scherm, T, Veld } from '@/components/ui';
+import { Beweeg, Lijst } from '@/components/ui/motion';
 import { C, Size, Space } from '@/constants/theme';
 import { hub, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
@@ -68,8 +69,10 @@ export default function Telefoons() {
       <Kaart titel="Gekoppelde telefoons">
         {!data && bezig ? <Laden /> : null}
         {data?.apparaten.length === 0 ? <T v="body" kleur={C.muted}>Nog geen telefoons gekoppeld.</T> : null}
+        <Lijst>
         {data?.apparaten.map((a, i) => (
-          <Rij key={a.id} laatste={i === data.apparaten.length - 1}
+          <Beweeg key={a.id}>
+          <Rij laatste={i === data.apparaten.length - 1}
             titel={`${a.naam}${a.ikzelf ? ' (deze telefoon)' : ''}`}
             sub={`${PLATFORM[a.platform] ?? a.platform}, laatst gezien ${geleden(a.laatst)}${a.push ? ', meldingen aan' : ''}`}
             rechts={
@@ -78,7 +81,9 @@ export default function Telefoons() {
                 <T v="subhead" kleur={C.badInk} style={{ fontWeight: '600' }}>Ontkoppelen</T>
               </Pressable>
             } />
+          </Beweeg>
         ))}
+        </Lijst>
       </Kaart>
       <Melding tekst={melding?.tekst ?? (!data ? fout : null)} fout={melding ? melding.fout : true} />
     </Scherm>
