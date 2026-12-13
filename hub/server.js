@@ -265,27 +265,19 @@ async function push(soort, title, body, url = '/') {
 }
 const klok = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: CFG.tijdzone, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
-// ── Waakhond: is de tablet nog in leven? ───────────────────────────────
+// ── Watchdog: is the photo frame still alive? (the old tablet is retired, it no longer sends mails) ──
 setInterval(() => {
-  if (!staat.laatsteHartslag) return;
-  const stil = Date.now() - staat.laatsteHartslag;
-  if (stil > CFG.offlineMinuten * 60e3 && !staat.offlineGemeld) {
-    staat.offlineGemeld = true; bewaar();
-    log('Scherm offline');
-    storingsmail('Dagwijzer: het scherm is offline',
-      `Het scherm heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.\n\n` +
-      `Mogelijke oorzaken: wifi of internet weg, de stekker zit er niet in, of het scherm staat uit.\n` +
-      `Dagwijzer blijft op het scherm zelf gewoon werken met de laatst bekende gegevens.\n`);
-    push('storing', 'Scherm offline', `Het scherm heeft zich sinds ${klok(staat.laatsteHartslag)} niet meer gemeld.`);
-  }
-}, 60e3);
-// The photo frame: push only (no mail) when it has been silent longer than OFFLINE_MINUTEN, and when it is back
-setInterval(() => {
-  if (!staat.lijst || !staat.lijst.laatst || staat.lijst.offlineGemeld) return;
-  if (Date.now() - staat.lijst.laatst > CFG.offlineMinuten * 60e3) {
-    staat.lijst.offlineGemeld = true; bewaar();
+  const l = staat.lijst;
+  if (!l || !l.laatst) return;
+  if (Date.now() - l.laatst > CFG.offlineMinuten * 60e3 && !l.offlineGemeld) {
+    l.offlineGemeld = true; bewaar();
     log('Fotolijst offline');
-    push('storing', 'Fotolijst offline', `Sinds ${klok(staat.lijst.laatst)} geen contact.`);
+    storingsmail('Dagwijzer: de fotolijst is offline',
+      `De fotolijst heeft zich sinds ${klok(l.laatst)} niet meer gemeld.\n\n` +
+      `Mogelijke oorzaken: wifi of internet weg, stekker eruit, of de fotolijst staat uit.\n` +
+      `Dagwijzer blijft op de fotolijst zelf gewoon werken met de laatst bekende gegevens.`);
+    push('storing', 'Fotolijst offline', `Sinds ${klok(l.laatst)} geen contact.`);
+    meldStatus();
   }
 }, 60e3);
 
@@ -393,7 +385,8 @@ function bewaarFoto(body, door) {
   fs.writeFileSync(fotoPad(id), jpg);
   const foto = { id, tekst: tekstVeld(tekst, 80), van: tekstVeld(van, 40), tijd: Date.now(), door };
   staat.fotos.unshift(foto);
-  bewaar(); gewijzigd('fotos');
+  naarLijst('fotos');
+  bewaar(); gewijzigd('fotos', 'opdrachten');
   log(`Foto ontvangen${foto.van ? ` van ${foto.van}` : ''}${door === 'familie' ? ' (familielink)' : ''}`);
   if (door === 'familie') push('foto', 'Nieuwe foto', foto.van ? `${foto.van} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   return foto;
@@ -449,7 +442,8 @@ function bewaarProfiel(body) {
   }
   p.versie = Date.now();
   staat.profiel = p;
-  bewaar(); gewijzigd('profiel');
+  naarLijst('profiel');
+  bewaar(); gewijzigd('profiel', 'opdrachten');
   if (wat.includes('naam')) log(`Naam van oma aangepast: ${p.naam}`);
   if (wat.includes('foto')) log('Profielfoto van oma aangepast');
   if (wat.includes('fotoweg')) log('Profielfoto van oma terug naar de standaardfoto');
@@ -579,14 +573,21 @@ net.createServer((sock) => {
 const live = { kijkers: new Set(), wachters: new Set(), invoer: [], beeld: null, beeldTijd: 0, beelden: 0 };
 if (!staat.lijst) staat.lijst = { laatst: 0 };
 if (!Array.isArray(staat.lijstOpdrachten)) staat.lijstOpdrachten = [];
+// Queue a command for the photo frame; it shows a small notice bottom right. The caller wakes the screens with
+// gewijzigd(..., 'opdrachten'), so the frame fetches it at once (live stream or long poll), at the latest with its heartbeat.
+function naarLijst(type, waarde = null) {
+  staat.lijstOpdrachten.push({ type, waarde, tijd: Date.now() });
+  if (staat.lijstOpdrachten.length > 30) staat.lijstOpdrachten.splice(0, staat.lijstOpdrachten.length - 30);
+}
 function lijstGezien() {
   staat.lijst.laatst = Date.now();
-  meldStatus();
   if (staat.lijst.offlineGemeld) {
     staat.lijst.offlineGemeld = false; bewaar();
     log('Fotolijst weer online');
+    storingsmail('Dagwijzer: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${klok(Date.now())}.`);
     push('storing', 'Fotolijst weer online', `De fotolijst heeft weer contact sinds ${klok(Date.now())}.`);
   }
+  meldStatus();
 }
 function lijstWacht(res) {
   lijstGezien();
@@ -802,6 +803,7 @@ async function bewaarUpdate(req, soort, kanaal = 'tablet') {
     log(`Nieuwe kiosk-app klaargezet (${kanaal}): ${versieCode}`);
   }
   if (kanaal === 'tablet') { staat.opdrachten.push({ type: 'update', waarde: null, tijd: Date.now() }); bewaar(); gewijzigd('opdrachten'); }
+  if (kanaal === 'lijst') { naarLijst('update'); bewaar(); gewijzigd('opdrachten'); }
   return updateInfo(kanaal);
 }
 
@@ -840,11 +842,6 @@ const server = http.createServer(async (req, res) => {
         wachtende.add(w);
         res.on('close', () => { clearTimeout(w.timer); wachtende.delete(w); });
         return;
-      }
-      // Both screens: the current message from the family (null = none or taken away), and oma's last answer
-      if (p === '/api/tablet/bericht' && req.method === 'GET') {
-        if (!lijstMag(req) && !tabletMag(req)) return stuur(res, 401, { fout: 'onbekend scherm' });
-        return stuur(res, 200, { bericht: staat.laatsteBericht || null, antwoord: staat.antwoord || null });
       }
       // The photo frame: only its own update channel, nothing else (no heartbeat, no commands)
       if (lijstMag(req)) {
@@ -890,14 +887,8 @@ const server = http.createServer(async (req, res) => {
         noteerBatterij(info);
         verwerkAntwoord(info.antwoord, 'scherm');
         verwerkBerichtStatus(info, 'scherm');
-        if (wasOffline) {
-          staat.offlineGemeld = false;
-          log('Scherm weer online');
-          storingsmail('Dagwijzer: het scherm is weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
-          push('storing', 'Scherm weer online', `Het scherm meldt zich weer sinds ${klok(Date.now())}.`);
-        }
+        if (wasOffline) { staat.offlineGemeld = false; log('Scherm weer online'); }
         meldStatus();
-        // The screen is always on the mains: no battery warning (battery fields in the heartbeat are kept but not shown)
         const opdrachten = staat.opdrachten; staat.opdrachten = [];
         bewaar();
         return stuur(res, 200, { opdrachten, serverTijd: Date.now() });
@@ -1148,6 +1139,7 @@ const server = http.createServer(async (req, res) => {
       if (!OPDRACHTEN.has(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
       const tijd = Date.now();
       staat.opdrachten.push({ type, waarde: waarde ?? null, tijd });
+      if (type === 'bericht' || type === 'bericht-weg') staat.lijstOpdrachten.push({ type, waarde: waarde ?? null, tijd });
       if (type === 'bericht') staat.laatsteBericht = { ...waarde, id: String(tijd), tijd };
       if (type === 'bericht-weg') staat.laatsteBericht = null;
       gewijzigd('opdrachten', ...(type === 'bericht' || type === 'bericht-weg' ? ['bericht'] : []), ...(type === 'thema' ? ['thema'] : []));
@@ -1167,7 +1159,8 @@ const server = http.createServer(async (req, res) => {
       staat.fotos = staat.fotos.filter((f) => f.id !== id);
       if (staat.fotos.length === voor) return stuur(res, 404, { fout: 'geen foto' });
       fs.rm(fotoPad(id), { force: true }, () => {});
-      bewaar(); gewijzigd('fotos'); log('Foto weggehaald');
+      naarLijst('fotos');
+      bewaar(); gewijzigd('fotos', 'opdrachten'); log('Foto weggehaald');
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/familielink/nieuw' && req.method === 'POST') {
@@ -1184,7 +1177,8 @@ const server = http.createServer(async (req, res) => {
         if (invoer.standaard) { staat.ritme = null; staat.dagdelen = null; }
         else { staat.ritme = controleerRitme(invoer.ritme); staat.dagdelen = controleerDagdelen(invoer.dagdelen || {}); }
       } catch (e) { return stuur(res, 400, { fout: e.message }); }
-      staat.opdrachten.push({ type: 'ritme', waarde: null, tijd: Date.now() });  // older screens fetch it with this command
+      staat.opdrachten.push({ type: 'ritme', waarde: null, tijd: Date.now() });  // the screen fetches it at once
+      naarLijst('ritme');
       bewaar(); gewijzigd('ritme', 'opdrachten');
       log(invoer.standaard ? 'Dagritme terug naar het standaardritme' : `Dagritme opgeslagen (${staat.ritme.length} momenten)`);
       return stuur(res, 200, { ok: true });
@@ -1193,9 +1187,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/beheer/lijst/opdracht' && req.method === 'POST') {
       const { type } = JSON.parse((await leesBody(req, 2000)).toString() || '{}');
       if (!['herladen', 'update'].includes(type)) return stuur(res, 400, { fout: 'onbekende opdracht' });
-      staat.lijstOpdrachten.push({ type, waarde: null, tijd: Date.now() });
-      gewijzigd('opdrachten');
-      bewaar(); log(`Fotolijst: opdracht klaargezet (${type})`);
+      naarLijst(type);
+      bewaar(); gewijzigd('opdrachten'); log(`Fotolijst: opdracht klaargezet (${type})`);
       return stuur(res, 200, { ok: true });
     }
     if (p === '/api/beheer/screenshot') {

@@ -448,7 +448,7 @@ const DW = (() => {
   }
 
   function voerUit(o) {
-    const herlaad = () => setTimeout(() => location.reload(), 300);
+    const herlaad = () => setTimeout(() => location.reload(), 1500);  // long enough to see the notice first
     if (o.type === 'herladen') herlaad();
     else if (o.type === 'ritme') laadAgenda();  // routine changed on the admin page: fetch it now
     else if (o.type === 'bericht') localStorage.setItem('dagwijzer-bericht-hub', JSON.stringify(Object.assign({}, o.waarde, { id: String(o.tijd) })));
@@ -473,6 +473,8 @@ const DW = (() => {
     else if (o.type === 'onderhoud' && KIOSK && KIOSK.onderhoud) KIOSK.onderhoud(Number(o.waarde) || 10);
     else if (o.type === 'kiosk-opheffen' && KIOSK && KIOSK.kioskOpheffen) KIOSK.kioskOpheffen();
     else if (o.type === 'update' && KIOSK && KIOSK.zoekUpdate) KIOSK.zoekUpdate();
+    else if (o.type === 'fotos') window.dispatchEvent(new CustomEvent('dw-fotos'));
+    else if (o.type === 'profiel') window.dispatchEvent(new CustomEvent('dw-profiel'));
   }
 
   // Geschiedenis: elk bericht dat ooit op de tablet kwam, nieuwste eerst (de laatste 30)
@@ -529,41 +531,25 @@ const DW = (() => {
       });
       if (r.ok) {
         const j = await r.json();
-        (j.opdrachten || []).forEach(voerUit);
+        (j.opdrachten || []).forEach((o) => { voerUit(o); window.dispatchEvent(new CustomEvent('dw-opdracht', { detail: o })); });
         if ((j.opdrachten || []).length && naRun) naRun();
+        // A new message: tell the hub at once that it arrived (berichtOntvangen), not 10 seconds later
+        if ((j.opdrachten || []).some((o) => o.type === 'bericht')) hartslag();
       }
     } catch (e) { /* offline: de hub stuurt jou na 10 minuten een e-mail */ }
   }
 
-  // ── Changes from the hub straight away (long poll at /api/tablet/wacht) ──
-  // The hub keeps the request open until something changes (at most 25 s), then this screen fetches only the
-  // part that changed. The intervals in start() stay as a safety net. After an error the pause grows
-  // (2 s up to a minute), so a wifi drop never gives a flood of requests.
+  // ── Changes from the hub straight away: the live stream (WebSocket /stroom), or the long poll at /api/tablet/wacht ──
+  // They only wake this screen. What changed still comes the one way it always did: as commands with the
+  // heartbeat (message, photos, routine, profile, ...), and the agenda from /api/tablet/agenda.
+  // The intervals in start() stay as a safety net. After an error the pause grows, so a wifi drop never gives a flood of requests.
   const slaap = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const BERICHTHUB = 'dagwijzer-bericht-hub';
-  // The current message as state (both screens), next to the one-off 'bericht' command of older hubs
-  async function laadBericht() {
-    const r = await hubFetch('/api/tablet/bericht');
-    if (!r.ok) return;
-    const b = (await r.json()).bericht;
-    let huidig = null;
-    try { huidig = JSON.parse(localStorage.getItem(BERICHTHUB)); } catch (e) { /* none */ }
-    if (b && b.id) {
-      if (!huidig || huidig.id !== b.id) {
-        localStorage.setItem(BERICHTHUB, JSON.stringify({ van: b.van, tekst: b.tekst, tot: b.tot || null, opties: b.opties || [], id: String(b.id) }));
-      }
-    } else if (huidig && !huidig.weg) localStorage.setItem(BERICHTHUB, JSON.stringify({ weg: true }));
-  }
   async function verwerkWijziging(delen, run) {
     const heeft = (d) => delen.indexOf(d) >= 0;
     const taken = [];
-    if (heeft('bericht')) taken.push(laadBericht().catch(() => {}));
-    if (heeft('ritme') || heeft('agenda')) taken.push(laadAgenda());
-    if (heeft('opdrachten')) taken.push(hartslag());
+    if (heeft('agenda')) taken.push(laadAgenda());
+    if (heeft('opdrachten')) taken.push(hartslag(run));
     await Promise.all(taken);
-    if (heeft('bericht')) hartslag();  // tell the hub at once that the message arrived
-    // Photos and profile belong to the page itself (wit.html listens)
-    window.dispatchEvent(new CustomEvent('dw-wijziging', { detail: { delen } }));
     run();
   }
   // Which version of each part this page has seen, shared by the stream and the long poll.

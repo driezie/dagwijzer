@@ -173,13 +173,17 @@ try {
   const nieuwBericht = await wekTijd(() => vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Sanne', tekst: 'Snel bericht', opties: ['Ja', 'Nee'] } }, cookie }));
   check(`nieuw bericht maakt beide wachtenden wakker (${nieuwBericht.ms} ms)`, !nieuwBericht.vroeg && nieuwBericht.ms < 1000 &&
     nieuwBericht.j.delen.bericht > nieuwBericht.versie && nieuwBericht.j.delen.opdrachten > nieuwBericht.versie, JSON.stringify(nieuwBericht));
-  const hb = await (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: LIJST } })).json();
-  check('fotolijst leest het bericht', hb.bericht && hb.bericht.tekst === 'Snel bericht' && hb.bericht.opties.length === 2 && /^\d+$/.test(hb.bericht.id), JSON.stringify(hb));
-  check('bericht voor schermen met app-sleutel geeft 401', (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: `Bearer ${sleutel}` } })).status === 401);
+  // The frame gets the message as a command with its heartbeat (the one way content reaches the screens)
+  const lijstHs = await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json();
+  const bo = (lijstHs.opdrachten || []).find((o) => o.type === 'bericht');
+  check('fotolijst krijgt het bericht als opdracht', bo && bo.waarde.tekst === 'Snel bericht' && bo.waarde.opties.length === 2, JSON.stringify(lijstHs));
+  const hb = { bericht: { id: String(bo && bo.tijd) } };
   const fotoW = await wekTijd(() => vraag('/api/beheer/fotos', { body: { data: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(2000)]).toString('base64') }, cookie }));
   check(`nieuwe foto maakt wakker (${fotoW.ms} ms)`, !fotoW.vroeg && fotoW.ms < 1000 && fotoW.j.delen.fotos > fotoW.versie);
   const profielW = await wekTijd(() => vraag('/api/beheer/profiel', { body: { naam: 'Oma Truus' }, cookie }));
   check(`profiel maakt wakker (${profielW.ms} ms)`, !profielW.vroeg && profielW.ms < 1000 && profielW.j.delen.profiel > profielW.versie);
+  const lijstOpdrachten = (await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json()).opdrachten.map((o) => o.type);
+  check("fotolijst krijgt foto's en profiel als opdracht", lijstOpdrachten.includes('fotos') && lijstOpdrachten.includes('profiel'), JSON.stringify(lijstOpdrachten));
   const ritmeW = await wekTijd(() => vraag('/api/beheer/ritme', { body: { ritme: [{ tijd: '12:30', duur: 30, titel: 'Lunch' }], dagdelen: { ochtend: 7, nacht: 22 } }, cookie }));
   check(`dagritme maakt wakker (${ritmeW.ms} ms)`, !ritmeW.vroeg && ritmeW.ms < 1000 && ritmeW.j.delen.ritme > ritmeW.versie);
   const lijstOpdr = await wekTijd(() => vraag('/api/beheer/lijst/opdracht', { body: { type: 'herladen' }, cookie }));
@@ -195,7 +199,9 @@ try {
   check('antwoord één keer in het logboek', stNa.log.filter((l) => l.tekst === 'Oma antwoordde: Ja').length === 1 && !stNa.log.some((l) => l.tekst === 'Oma antwoordde: Oud'));
   const wegW = await wekTijd(() => vraag('/api/beheer/opdracht', { body: { type: 'bericht-weg' }, cookie }));
   check(`bericht weghalen maakt wakker (${wegW.ms} ms)`, !wegW.vroeg && wegW.ms < 1000 && wegW.j.delen.bericht > wegW.versie);
-  check('daarna geen bericht meer', (await (await fetch(BASIS + '/api/tablet/bericht', { headers: { Authorization: TABLET } })).json()).bericht === null);
+  check('daarna geen bericht meer', (await vraag('/api/beheer/status', { cookie })).json.laatsteBericht === null);
+  const wegOpdr = (await (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: LIJST }, body: '{}' })).json()).opdrachten;
+  check('fotolijst krijgt het weghalen als opdracht', wegOpdr.some((o) => o.type === 'bericht-weg'), JSON.stringify(wegOpdr));
   await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: TABLET }, body: '{}' });  // empty the screen's command queue
 
   console.log('Live stroom (WebSocket /stroom)');
@@ -397,7 +403,7 @@ try {
   check('fotolijst-hartslag werkt nog', (await fetch(BASIS + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: '{}' })).status === 200);
   const pagina = await (await fetch(BASIS + '/', { headers: { Cookie: cookie } })).text();
   check('beheerpagina met cookie', pagina.includes('Telefoons met de app'));
-  check('beheerpagina zegt scherm, niet tablet, en toont geen batterij', pagina.includes('Scherm van oma') && !/tablet|batterij|🔋/i.test(pagina.replace(/s\.tablet/g, '')));
+  check('beheerpagina zegt scherm, niet tablet, en toont geen batterij', pagina.includes('Oud scherm') && !/tablet|batterij|🔋/i.test(pagina.replace(/s\.tablet/g, '')));
   check('WebSocket /live met cookie', await new Promise((ok) => {
     const ws = new WebSocket(`ws://127.0.0.1:${poort}/live`, { headers: { Cookie: cookie } });
     ws.on('open', () => { ws.close(); ok(true); }); ws.on('error', () => ok(false));

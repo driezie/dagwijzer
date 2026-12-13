@@ -77,13 +77,20 @@
   .l-wolk { position: absolute; fill: var(--wolk); animation: wolkDrijf 70s ease-in-out infinite alternate; will-change: transform; }
   .l-wolk.donker { fill: rgba(14,53,80,.16); }
   @keyframes wolkDrijf { from { transform: translateX(-6%); } to { transform: translateX(16%); } }
-  .l-druppel { position: absolute; top: -6vmin; width: .45vmin; height: 3.6vmin; border-radius: 9px; background: rgba(14,102,151,.32);
-               animation: valt linear infinite; will-change: transform; }
   @keyframes valt { to { transform: translateY(110vh); } }
   .l-vlok { position: absolute; top: -3vmin; width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(111,221,214,.45);
             animation: valt linear infinite; will-change: transform; }
   .l-mist { position: absolute; left: -20%; width: 140%; height: 11vmin; border-radius: 99px; background: rgba(255,255,255,.75);
             animation: wolkDrijf 40s ease-in-out infinite alternate; }
+  /* Rain: two layers of drops, each one surface that slides down and repeats seamlessly (one tile is the whole panel,
+     so drops never line up in a visible pattern; the layer moves one tile). Only a transform on one composited layer each, so the graphics chip
+     does the work and it can run all the time, smoothly, even on the slow frame. The back layer is lighter and slower. */
+  .l-regen { position: absolute; left: -10%; width: 120%; top: -100%; height: 200%; background-size: 100% 50%; background-repeat: repeat-y;
+             animation: regenValt 1.3s linear infinite; will-change: transform; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+  .l-regen.voor { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='549.8' y='730.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='530.8' y='64.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='354.1' y='326.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='317.7' y='100.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='118.9' y='342.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='136.0' y='350.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='20.6' y='66.0' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='423.5' y='324.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='307.4' y='565.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='217.1' y='44.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3C/svg%3E"); }
+  .l-regen.achter { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='466.5' y='459.5' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='392.9' y='484.4' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='576.8' y='283.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='452.8' y='287.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.4' y='515.2' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='190.9' y='66.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='284.8' y='560.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='353.3' y='349.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='383.7' y='142.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='111.0' y='252.3' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='485.7' y='152.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='73.2' y='76.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='28.9' y='214.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.8' y='640.1' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3C/svg%3E"); background-size: 100% 50%; animation-duration: 3.1s; }
+  @keyframes regenValt { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 50%, 0); } }
+  .lucht .l-regen { animation-play-state: running !important; }
   @media (prefers-reduced-motion: reduce) { .lucht * { animation: none !important; } }
   /* The sky stands still by default. On the frame any running animation makes every layout ~200 ms slower
      and halves the frame rate, so it only drifts in short spells while nobody touches the screen. */
@@ -144,8 +151,8 @@
   .lijst.wissel .week > *:nth-child(n+4) { animation-delay: 120ms; }
   @media (prefers-reduced-motion: reduce) { .tabs .schuif { transition: none; } .lijst.wissel > *, .lijst.wissel .week > * { animation: none; } }
   .ruimte { flex: 1; }
-  .pil { display: flex; align-items: center; gap: var(--s3); min-height: 44px; height: 8vmin; padding: 0 var(--s6);
-         border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 2.8vmin; }
+  .pil { display: flex; align-items: center; gap: var(--s3); min-height: calc(44px + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); padding: 0 var(--s6);
+         border-radius: 99999px; background: var(--rij); color: var(--wit); font-size: 2.8vmin; }
   .pil svg { width: 3.4vmin; height: 3.4vmin; }
   .pil.nieuw { background: var(--wit); color: var(--ink); }
   .teller { min-width: 3.6vmin; height: 3.6vmin; padding: 0 var(--s2); border-radius: 1.8vmin; background: var(--navy); color: var(--wit);
@@ -233,7 +240,8 @@
   .volbericht { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--wit);
                 display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--rand); gap: var(--s5); }
   .volbericht[hidden] { display: none; }
-  html[data-deel="nacht"] .volbericht { display: none; }
+  /* At night a new message does not jump onto the screen by itself, but tapping Lezen always opens it */
+  html[data-deel="nacht"] .volbericht:not(.hand) { display: none; }
   .volbericht .label { position: absolute; top: var(--rand); left: var(--rand); display: flex; align-items: center; gap: var(--s3); font-size: 3vmin; color: var(--aqua); }
   .volbericht .label svg { width: 3.4vmin; height: 3.4vmin; }
   .volbericht .afzender { width: 18vmin; height: 18vmin; border-radius: 50%; background: var(--aqua); color: var(--navy);
@@ -259,13 +267,31 @@
   .vel .item.nieuw .gestuurd { color: var(--zacht); }
   /* Profile: settings */
   .vel .profielraster { flex: 1; display: grid; grid-template-columns: 40fr 60fr; gap: var(--s7); min-height: 0; }
-  .instellingen { display: flex; flex-direction: column; gap: var(--s5); overflow-y: auto; }
-  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s5) var(--s6); }
+  .instellingen { display: flex; flex-direction: column; gap: var(--s4); overflow-y: auto; scrollbar-width: none; }
+  .instellingen::-webkit-scrollbar { display: none; }
+  .instelling { background: var(--rij); border-radius: 4vmin; padding: var(--s4) var(--s6); }
   .instelling .label { font-size: 3vmin; color: var(--grijs); margin-bottom: var(--s3); }
   .keuzes { display: flex; gap: var(--s3); }
   .keuzes .knop { flex: 1; height: 8vmin; padding: 0 var(--s4); font-size: 3vmin; background: var(--zwart); color: var(--wit); }
   .keuzes .knop[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .instelling .waarde { font-size: 3.6vmin; font-weight: 700; }
+  /* Oma's buttons: big, one thing each, picture + word */
+  .groteknop { display: flex; align-items: center; gap: var(--s5); width: 100%; min-height: 13vmin; padding: var(--s3) var(--s6);
+               border-radius: 4vmin; background: var(--wit); color: var(--ink); text-align: left; flex: none; }
+  .groteknop .beeld { width: 10vmin; height: 10vmin; flex: none; object-fit: contain; }
+  .groteknop svg.beeld { width: 8vmin; height: 8vmin; margin: 0 var(--s1); color: var(--blauw); }
+  .groteknop span { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+  .groteknop b { font-size: 4.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .groteknop small { font-size: 2.8vmin; color: var(--zacht); text-wrap: pretty; }
+  .groteknop small:empty { display: none; }
+  .groteknop[hidden] { display: none; }
+  .keuzes.groot .knop { height: 10vmin; font-size: 3.8vmin; font-weight: 600; }
+  .instelling .label { font-size: 3.2vmin; }
+  /* Family settings: one quiet button at the bottom, opens the rest */
+  .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
+                 color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
+  .familie { display: flex; flex-direction: column; gap: var(--s4); }
+  .familie[hidden] { display: none; }
   .kleuren { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s3); }
   .kleur { display: flex; flex-direction: column; align-items: center; gap: var(--s2); min-height: 44px; padding: var(--s3) var(--s2);
            border-radius: 3vmin; background: var(--zwart); color: var(--wit); font-size: 2.6vmin; box-shadow: inset 0 0 0 .3vmin transparent; }
@@ -274,6 +300,14 @@
   .kleur .staal i { display: block; }
   .kleur[aria-pressed="true"] { background: var(--wit); color: var(--ink); }
   .kleur[aria-pressed="true"] .naam::before { content: '✓ '; }
+  /* ── Small notice bottom right: a change from the family has arrived. Quiet, for the family, gone after 5 s. ── */
+  .melding { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 40; display: flex; align-items: center; gap: var(--s3);
+             padding: var(--s3) var(--s5); border-radius: 99999px; background: var(--wit); color: var(--ink); font-size: 2.4vmin; font-weight: 600;
+             box-shadow: 0 .4vmin 2vmin rgba(0,0,0,.18); opacity: 0; transform: translateY(2vmin); pointer-events: none;
+             transition: opacity 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1); }
+  .melding.aan { opacity: 1; transform: none; }
+  .melding .stip { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #2e9d5b; flex: none; }
+  @media (prefers-reduced-motion: reduce) { .melding { transition: none; } }
   /* ── Slideshow: family photos when nobody has touched the screen for a while ──
      The time, day and part of the day stay big in the corner, so it still tells you what time it is.
      Only opacity changes (cheap on the frame): no blur, no moving photos. */
@@ -345,58 +379,64 @@
         <div class="avatar" id="profielLetter"></div>
         <p class="naam" id="profielNaam"></p>
         <p class="info" id="profielInfo"></p>
+        <p class="info" id="profielDag"></p>
       </div>
+      <!-- For oma: a few big buttons. Settings for the family sit behind one small button at the bottom. -->
       <div class="instellingen">
+        <button class="groteknop" id="fotosNu">
+          <!-- Font Awesome Free 6.7.2 image (regular), CC BY 4.0, https://fontawesome.com/license/free -->
+          <svg class="beeld" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M448 80c8.8 0 16 7.2 16 16l0 319.8-5-6.5-136-176c-4.5-5.9-11.6-9.3-19-9.3s-14.4 3.4-19 9.3L202 340.7l-30.5-42.7C167 291.7 159.8 288 152 288s-15 3.7-19.5 10.1l-80 112L48 416.3l0-.3L48 96c0-8.8 7.2-16 16-16l384 0zM64 32C28.7 32 0 60.7 0 96L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-320c0-35.3-28.7-64-64-64L64 32zm80 192a48 48 0 1 0 0-96 48 48 0 1 0 0 96z"/></svg>
+          <span><b>Foto's bekijken</b><small id="fotosNuTekst">Van de familie</small></span>
+        </button>
+        <button class="groteknop" id="knopJarig">
+          <img class="beeld" src="img/ill/verjaardag.png" alt="">
+          <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
+        </button>
         <div class="instelling">
-          <p class="label">Vandaag</p>
-          <p class="waarde" id="profielDag"></p>
-        </div>
-        <div class="instelling">
-          <p class="label">Verjaardagen</p>
-          <p class="waarde" id="profielJarig"></p>
-          <div class="keuzes"><button class="knop" id="knopJarig">Bekijk verjaardagen</button></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Kleuren</p>
-          <div class="kleuren" id="keuzeKleur"></div>
-        </div>
-        <div class="instelling">
-          <p class="label">Grootte van de tekst</p>
-          <div class="keuzes" id="keuzeTekst">
-            <button class="knop" data-waarde="normaal">Normaal</button>
-            <button class="knop" data-waarde="groot">Groter</button>
+          <p class="label">Letters</p>
+          <div class="keuzes groot" id="keuzeTekst">
+            <button class="knop" data-waarde="normaal">Gewoon</button>
+            <button class="knop" data-waarde="groot">Groot</button>
           </div>
-        </div>
-        <div class="instelling" id="instellingNacht">
-          <p class="label">Scherm 's nachts uit</p>
-          <div class="keuzes" id="keuzeNacht">
-            <button class="knop" data-waarde="nee">Nee, blijft aan</button>
-            <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
-          </div>
-        </div>
-        <div class="instelling" id="instellingFotos">
-          <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
-          <div class="keuzes" id="keuzeFotos">
-            <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
-            <button class="knop" data-waarde="nee">Nee</button>
-          </div>
-          <div class="keuzes" style="margin-top: var(--s3)"><button class="knop" id="fotosNu">Nu bekijken</button></div>
         </div>
         <div class="instelling" id="instellingLicht">
-          <p class="label">Helderheid van het scherm</p>
-          <div class="keuzes" id="keuzeLicht">
+          <p class="label">Licht van het scherm</p>
+          <div class="keuzes groot" id="keuzeLicht">
             <button class="knop" data-waarde="35">Zacht</button>
-            <button class="knop" data-waarde="65">Normaal</button>
+            <button class="knop" data-waarde="65">Gewoon</button>
             <button class="knop" data-waarde="100">Fel</button>
           </div>
         </div>
-        <div class="instelling">
-          <p class="label">Over deze lijst</p>
-          <p class="waarde" id="profielOver"></p>
+        <button class="familieknop" id="knopFamilie" aria-expanded="false" aria-controls="familie">Instellingen voor familie</button>
+        <div class="familie" id="familie" hidden>
+          <div class="instelling">
+            <p class="label">Kleuren</p>
+            <div class="kleuren" id="keuzeKleur"></div>
+          </div>
+          <div class="instelling" id="instellingFotos">
+            <p class="label">Foto's laten zien als niemand het scherm aanraakt</p>
+            <div class="keuzes" id="keuzeFotos">
+              <button class="knop" data-waarde="ja">Ja, na 3 minuten</button>
+              <button class="knop" data-waarde="nee">Nee</button>
+            </div>
+          </div>
+          <div class="instelling" id="instellingNacht">
+            <p class="label">Scherm 's nachts uit</p>
+            <div class="keuzes" id="keuzeNacht">
+              <button class="knop" data-waarde="nee">Nee, blijft aan</button>
+              <button class="knop" data-waarde="ja">Ja, van 22:00 tot 7:00</button>
+            </div>
+          </div>
+          <div class="instelling">
+            <p class="label">Over deze lijst</p>
+            <p class="waarde" id="profielOver"></p>
+          </div>
         </div>
       </div>
     </div>
   </section>
+
+  <div class="melding" id="melding" role="status" aria-live="polite"><span class="stip" aria-hidden="true"></span><span id="meldingTekst"></span></div>
 
   <section class="volbericht" id="volbericht" hidden role="dialog" aria-label="Nieuw bericht">
     <p class="label"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"/></svg>Nieuw bericht</p>
@@ -502,8 +542,7 @@
     if (w) {
       if (w.type === 'zon' || w.type === 'halfbewolkt') h += '<div class="l-zon"></div>';
       for (let i = 0; i < (WOLKEN[w.type] || 0); i++) h += wolk(i, w.type === 'onweer');
-      if (w.type === 'regen' || w.type === 'onweer')
-        for (let i = 0; i < 22; i++) h += `<i class="l-druppel" style="left:${rnd(2, 98)}%;animation-duration:${rnd(1.6, 2.4)}s;animation-delay:-${rnd(0, 2.4)}s"></i>`;
+      if (w.type === 'regen' || w.type === 'onweer') h += '<i class="l-regen achter"></i><i class="l-regen voor"></i>';
       if (w.type === 'sneeuw')
         for (let i = 0; i < 18; i++) h += `<i class="l-vlok" style="left:${rnd(2, 96)}%;animation-duration:${rnd(10, 15)}s;animation-delay:-${rnd(0, 15)}s"></i>`;
       if (w.type === 'mist') [22, 50, 76].forEach((t, i) => { h += `<i class="l-mist" style="top:${t}%;animation-duration:${30 + i * 8}s"></i>`; });
@@ -616,7 +655,7 @@
       const t = el('div', 'tekst');
       t.append(el('p', 'van', `Bericht van ${bericht.van}`), el('p', null, bericht.tekst));
       const knop = el('button', 'knop', 'Lezen');
-      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht));
+      knop.addEventListener('click', () => toonVol(DW.berichten().find((x) => x.id === bericht.id) || bericht, true));
       k.append(t, knop);
       lijst.push(k);
     }
@@ -749,8 +788,8 @@
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => kiesTab(t)));
 
-  // Two minutes without touching the screen: back to Vandaag
-  const TERUG_NA_MS = 120000;
+  // One minute without touching the screen: close any open sheet and go back to Vandaag, at the top
+  const TERUG_NA_MS = 60000;
   let laatsteAanraking = Date.now();
   let bezigKlok = null;
   addEventListener('pointerdown', () => {
@@ -766,10 +805,11 @@
     setTimeout(() => document.documentElement.classList.remove('beweeg'), 20000);
   }, 180000);
   setInterval(() => {
-    if (Date.now() - laatsteAanraking < TERUG_NA_MS || tab === 'vandaag') return;
-    kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
-    $('lijst').scrollTop = 0;
-  }, 10000);
+    if (Date.now() - laatsteAanraking < TERUG_NA_MS) return;
+    if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
+    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
+  }, 5000);
   addEventListener('resize', zetSchuif);
   if (document.fonts) document.fonts.ready.then(zetSchuif);
   setTimeout(zetSchuif, 0);
@@ -791,8 +831,9 @@
   };
   // ── Fullscreen message: opens by itself for a new message, or from the list ──
   const GEZIEN = 'dagwijzer-volscherm-gezien';
-  function toonVol(b) {
+  function toonVol(b, hand) {
     delete $('volbericht').dataset.vanzelf;
+    $('volbericht').classList.toggle('hand', !!hand);
     $('volAfzender').textContent = (b.van || '?').charAt(0).toUpperCase();
     $('volVan').textContent = `Van ${b.van}${b.tijd ? ', ' + wanneer(b.tijd) : ''}`;
     $('volTekst').textContent = b.tekst;
@@ -854,7 +895,7 @@
   function berichtKaart(b, nieuw) {
     const k = el('div', 'item' + (nieuw ? ' nieuw' : ''));
     k.append(el('p', 'van', `${b.van}, ${wanneer(b.tijd)}`), el('p', 'tekst', b.tekst));
-    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b); });
+    k.querySelector('.tekst').addEventListener('click', () => { sluit(); toonVol(b, true); });
     if (b.antwoord) k.append(el('p', 'gestuurd', `Je antwoordde: ${b.antwoord}`));
     else {
       const rij = el('div', 'antwoorden');
@@ -924,22 +965,48 @@
     const k = e.target.closest('.knop'); if (!k) return;
     inst.fotos = k.dataset.waarde === 'ja'; bewaar(); pasToe();
   });
-  if (!DW.HUB) $('instellingFotos').hidden = true;
+  if (!DW.HUB) { $('instellingFotos').hidden = true; $('fotosNu').hidden = true; }
   if (!(window.Kiosk && Kiosk.helderheid)) $('instellingLicht').hidden = true;
   if (!(window.Kiosk && Kiosk.schermUit)) $('instellingNacht').hidden = true;
   pasToe();
 
+  // ── Notice bottom right when a change from the admin page arrives ──
+  const MELDINGEN = { herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
+    bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
+  let meldingKlok = null;
+  function toonMelding(tekst) {
+    $('meldingTekst').textContent = tekst;
+    $('melding').classList.add('aan');
+    clearTimeout(meldingKlok); meldingKlok = setTimeout(() => $('melding').classList.remove('aan'), 5000);
+  }
+  addEventListener('dw-opdracht', (e) => { const t = MELDINGEN[e.detail && e.detail.type]; if (t) toonMelding(t); });
+  addEventListener('dw-fotos', () => { laadFotos(); });
+  addEventListener('dw-profiel', () => { laadProfiel(); });
+  // After an update: say once that the new version is there
+  try {
+    const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null, v = c && c.versie;
+    const oud = localStorage.getItem('dagwijzer-versie');
+    if (v && oud && oud !== v) setTimeout(() => toonMelding('Bijgewerkt naar de nieuwste versie'), 2500);
+    if (v) localStorage.setItem('dagwijzer-versie', v);
+  } catch (e) { /* no app */ }
+
+  $('knopFamilie').addEventListener('click', () => {
+    const open = $('familie').hidden;
+    $('familie').hidden = !open; $('knopFamilie').setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => $('knopFamilie').scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+    clearTimeout(velKlok); velKlok = setTimeout(sluit, 120000);
+  });
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   $('knopProfiel').addEventListener('click', () => {
     const d = DW.nu(), s = DW.status(d);
     $('profielInfo').textContent = `Het is ${DW.volledigeDatum(d)}.`;
-    const klaar = s.items.filter((i) => i.fase === 'klaar').length;
-    $('profielDag').textContent = s.items.length
-      ? `${klaar} van de ${s.items.length} momenten gedaan` + (s.volgend ? `. Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : '')
-      : 'Een rustige dag zonder afspraken';
+    $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
+    $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
+    $('velProfiel').querySelector('.instellingen').scrollTop = 0;
     let over = 'Dagwijzer';
     try { const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null; if (c && c.versie) over += ` ${c.versie}`; } catch (e) { /* no app */ }
     const vj = verjaardagen(d);
-    $('profielJarig').textContent = vj.length ? `Eerstvolgende: ${vj[0].kort}` + (vj.length > 1 ? `, daarna nog ${vj.length - 1}` : '') : 'Er staan nog geen verjaardagen in de agenda';
+    $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
     $('profielOver').textContent = over + (DW.HUB ? ', verbonden met de agenda' : '');
     open($('velProfiel'));
   });
@@ -1004,13 +1071,7 @@
     } catch (e) { /* hub not reachable: keep what is shown */ }
   }
   laadProfiel();
-  setInterval(laadProfiel, 10 * 60000);  // safety net; a change on the hub comes at once (below)
-  // The hub says right away when photos or the profile changed (DW waits for changes at /api/tablet/wacht)
-  window.addEventListener('dw-wijziging', (e) => {
-    const delen = (e.detail && e.detail.delen) || [];
-    if (delen.indexOf('fotos') >= 0) laadFotos();
-    if (delen.indexOf('profiel') >= 0) laadProfiel();
-  });
+  setInterval(laadProfiel, 10 * 60000);  // safety net; a change on the hub comes at once as the command 'profiel'
 
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
   let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched
@@ -1081,7 +1142,7 @@
   }
   $('fotosNu').addEventListener('click', async () => {
     if (!fotos.length) await laadFotos();
-    if (!fotos.length) { $('fotosNu').textContent = "Nog geen foto's"; setTimeout(() => { $('fotosNu').textContent = 'Nu bekijken'; }, 3000); return; }
+    if (!fotos.length) { $('fotosNuTekst').textContent = "Er zijn nog geen foto's"; setTimeout(() => { $('fotosNuTekst').textContent = 'Van de familie'; }, 4000); return; }
     sluit(); diaHand = true; startDia();
   });
   $('dia').addEventListener('click', () => {

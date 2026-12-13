@@ -92,6 +92,8 @@
   #telLijst li span { flex: 1; }
   #telLijst .weg { background: #FBE3DC; color: #7E240A; min-height: 44px; }
   .melding { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFF3D6; margin-top: 10px; display: none; }
+  details.oud { margin-top: 24px; }
+  details.oud > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: #5b5f66; }
 </style>
 </head>
 <body>
@@ -125,20 +127,6 @@
       <p class="melding" id="lijstMelding"></p>
     </section>
 
-    <section class="kaart">
-      <h2>Scherm van oma: wat staat er nu op <span class="klein" id="shotTijd"></span></h2>
-      <div class="scherm" id="schermVak">Nog geen screenshot</div>
-      <div id="vnc"></div>
-      <div class="knoppen">
-        <button id="shot">Nieuwe screenshot</button>
-        <button id="live">Scherm live overnemen</button>
-        <button class="zacht" id="liveStop" hidden>Stoppen</button>
-        <button class="zacht" id="herladen">Pagina herladen</button>
-      </div>
-      <div class="melding" id="liveMelding"></div>
-      <p class="klein" id="vncStatus"></p>
-      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op het scherm)</button></div>
-    </section>
 
     <section class="kaart">
       <h2>Bericht voor oma</h2>
@@ -169,11 +157,6 @@
       <div class="knoppen"><button id="uiterlijk">Toepassen</button></div>
     </section>
 
-    <section class="kaart" style="grid-column: 1 / -1">
-      <h2>Kleurthema van het scherm <span class="klein" id="themaInfo"></span></h2>
-      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. Het scherm past het meteen toe.</p>
-      <div class="themas" id="themas"></div>
-    </section>
 
     <section class="kaart" style="grid-column: 1 / -1">
       <h2>Foto's voor de fotolijst <span class="klein" id="fotoInfo"></span></h2>
@@ -263,6 +246,30 @@
     </section>
   </div>
 
+  <details class="oud">
+    <summary>Oud scherm met het dagritme (niet meer in gebruik)</summary>
+    <div class="grid" style="margin-top:18px">
+    <section class="kaart">
+      <h2>Oud scherm: wat staat erop <span class="klein" id="shotTijd"></span></h2>
+      <div class="scherm" id="schermVak">Nog geen screenshot</div>
+      <div id="vnc"></div>
+      <div class="knoppen">
+        <button id="shot">Nieuwe screenshot</button>
+        <button id="live">Scherm live overnemen</button>
+        <button class="zacht" id="liveStop" hidden>Stoppen</button>
+        <button class="zacht" id="herladen">Pagina herladen</button>
+      </div>
+      <div class="melding" id="liveMelding"></div>
+      <p class="klein" id="vncStatus"></p>
+      <div class="knoppen"><button class="zacht" id="toegang">Bediening op afstand aanzetten (op het scherm)</button></div>
+    </section>
+    <section class="kaart" >
+      <h2>Kleurthema van het oude scherm <span class="klein" id="themaInfo"></span></h2>
+      <p class="klein" style="margin-bottom:12px">Alle thema's werken hetzelfde en hebben overal minstens 7:1 contrast; alleen de kleuren verschillen. Het scherm past het meteen toe.</p>
+      <div class="themas" id="themas"></div>
+    </section>
+    </div>
+  </details>
 </div>
 
 <script type="module">
@@ -518,10 +525,12 @@
     const s = await api('/api/beheer/status');
     const t = s.tablet || {};
     toonLijst(s.lijst);
+    // The header shows the photo frame: that is oma's screen now (the old screen sits at the bottom, folded away)
+    const l = s.lijst || {};
     $('status').innerHTML = `
-      <span class="pil ${s.online ? 'online' : 'offline'}">${s.online ? 'Online' : 'Offline'} · ${geleden(s.laatsteHartslag)}</span>
-      ${t.nu ? `<span class="pil">Nu: ${escape(t.nu)}</span>` : ''}
-      ${t.versie ? `<span class="pil">versie ${escape(t.versie)}</span>` : ''}
+      <span class="pil ${l.online ? 'online' : 'offline'}">Fotolijst ${l.online ? 'online' : 'offline'} · ${geleden(l.laatst)}</span>
+      ${l.nu ? `<span class="pil">Nu: ${escape(l.nu)}</span>` : ''}
+      ${l.versie ? `<span class="pil">versie ${escape(l.versie)}</span>` : ''}
       ${s.email ? '' : '<span class="pil offline">e-mail niet ingesteld</span>'}`;
     if (s.screenshotTijd && s.screenshotTijd !== laatsteShot) {
       laatsteShot = s.screenshotTijd;
