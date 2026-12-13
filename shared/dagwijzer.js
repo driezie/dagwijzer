@@ -725,6 +725,8 @@ const DW = (() => {
     const van = { opacity: 0, transform: `translateY(${opties.y == null ? 8 : opties.y}px) scale(${opties.schaal || 0.98})` };
     if (ja) {
       if (el.dwSluit) { const a = el.dwSluit; el.dwSluit = null; a.cancel(); return; }  // was closing: stay
+      // Shown again while its fading copy is still there (e.g. Lezen right after Gelezen): drop the copy at once
+      if (el.dwKopie) { if (el.dwKopie.parentNode) el.dwKopie.parentNode.removeChild(el.dwKopie); el.dwKopie = null; }
       if (!el.hidden) return;
       el.hidden = false;
       if (opties.hoogte && kanBewegen()) {
@@ -752,9 +754,10 @@ const DW = (() => {
     kopie.setAttribute('aria-hidden', 'true');
     kopie.style.pointerEvents = 'none';
     el.parentNode.insertBefore(kopie, el.nextSibling);
+    el.dwKopie = kopie;
     el.hidden = true;
     const a = beweeg(kopie, [{ opacity: 1, transform: 'none' }, van], 260);
-    const weg = () => { if (kopie.parentNode) kopie.parentNode.removeChild(kopie); };
+    const weg = () => { if (kopie.parentNode) kopie.parentNode.removeChild(kopie); if (el.dwKopie === kopie) el.dwKopie = null; };
     if (a) { kopie.style.opacity = '0'; a.onfinish = weg; } else weg();
   }
   // Something on screen got new content (a name, a picture): a short soft fade

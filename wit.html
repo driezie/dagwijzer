@@ -938,6 +938,7 @@
     }
     const v = $('volbericht');
     volId = b.id;
+    if (v.dwKopie) { v.dwKopie.remove(); v.dwKopie = null; }  // still fading out (Lezen right after Gelezen): the copy goes at once
     v.hidden = false; v.classList.remove('erin'); void v.offsetWidth; v.classList.add('erin');
     try { localStorage.setItem(GEZIEN, b.id); } catch (e) { /* no storage */ }
   }
