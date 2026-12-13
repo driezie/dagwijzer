@@ -74,6 +74,11 @@
     "description": "Beheer op afstand het rustige scherm van iemand met dementie: berichten, foto's en dagritme.",
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bbfd8a6a-c569-4750-ae9b-6ce823cd06be"
+      }
     }
   }
 }
