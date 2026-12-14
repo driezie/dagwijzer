@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, useWindowDimensions, View } from 'react-native';
 
 import { Melding, Scherm, T } from '@/components/ui';
 import { Button, Knoppen } from '@/components/ui/kit';
-import { C, MaxWidth, Radius, Space } from '@/constants/theme';
+import { C, MaxWidth, Radius, Space, stijlen } from '@/constants/theme';
 import { beeldBron, hub } from '@/lib/api';
 import { geleden } from '@/lib/format';
 
@@ -51,7 +51,7 @@ export default function FotoScherm() {
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   beeld: { borderRadius: Radius.lg, backgroundColor: C.soft, alignSelf: 'center' },
   tekst: { gap: Space.xs },
-});
+}));

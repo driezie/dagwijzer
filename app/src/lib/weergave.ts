@@ -1,49 +1,45 @@
-// Light or dark. The colours are picked once when the app starts (constants/theme.ts), so every style sheet
-// gets them without change; switching restarts the app in a blink. "Automatisch" follows the phone: when the
-// phone switched while the app was away, the app restarts in the new look as soon as you come back to it.
+// Light or dark, switched while the app runs: the colours (constants/theme.ts) change and every screen draws
+// again in the new look, on the page you are on. "Automatisch" follows the phone, also when it switches
+// while the app is open.
 import * as SecureStore from 'expo-secure-store';
-import * as Updates from 'expo-updates';
-import { useEffect } from 'react';
-import { Appearance, AppState, DevSettings, Platform } from 'react-native';
+import { useEffect, useSyncExternalStore } from 'react';
+import { Appearance, AppState, Platform } from 'react-native';
 
-import { donker, laatstGevolgd, VOLG_SLEUTEL, weergave, WEERGAVE_SLEUTEL, type Weergave } from '@/constants/theme';
+import { startWeergave, WEERGAVE_SLEUTEL, zetThema, type Weergave } from '@/constants/theme';
 
-export { weergave };
+let keuze: Weergave = startWeergave;
+const luisteraars = new Set<() => void>();
+const abonneer = (f: () => void) => { luisteraars.add(f); return () => { luisteraars.delete(f); }; };
+/** The choice now: Automatisch, Licht or Donker. */
+export const useWeergave = () => useSyncExternalStore(abonneer, () => keuze, () => keuze);
 
-const bewaar = async (k: string, v: string) => {
-  if (Platform.OS === 'web') globalThis.localStorage?.setItem(k, v);
-  else await SecureStore.setItemAsync(k, v);
-};
+const telefoonDonker = () => Appearance.getColorScheme() === 'dark';
 
-async function herstart() {
-  if (Platform.OS === 'web') { globalThis.location?.reload(); return; }
-  if (__DEV__) { DevSettings.reload(); return; }
-  await Updates.reloadAsync();
+/** Put the colours in line with the choice (and, for Automatisch, the phone). */
+function pasToe() {
+  zetThema(keuze === 'donker' || (keuze === 'auto' && telefoonDonker()) ? 'donker' : 'licht');
 }
 
 export async function zetWeergave(w: Weergave) {
-  if (w === weergave) return;
-  await bewaar(WEERGAVE_SLEUTEL, w);
-  await herstart();
+  if (w === keuze) return;
+  keuze = w;
+  // Native parts (keyboard, alerts, pickers) follow too; 'unspecified' gives them back to the phone.
+  if (Platform.OS !== 'web') Appearance.setColorScheme(w === 'auto' ? 'unspecified' : w === 'donker' ? 'dark' : 'light');
+  pasToe();
+  luisteraars.forEach((f) => f());
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(WEERGAVE_SLEUTEL, w);
+  else await SecureStore.setItemAsync(WEERGAVE_SLEUTEL, w);
 }
 
-/** With "Automatisch": restart in the other look when the phone switched light or dark. */
+/** With Automatisch: follow the phone when it switches light or dark. */
 export function useVolgTelefoon() {
   useEffect(() => {
-    if (weergave !== 'auto') return;
     let wacht: ReturnType<typeof setTimeout> | undefined;
-    // iOS flips the look for a moment while taking the app-switcher picture, so only look while the app is
+    // iOS flips the look for a moment while taking the app-switcher picture, so only follow while the app is
     // in front, and give the phone a moment to settle after coming back.
     const kijk = () => {
       clearTimeout(wacht);
-      wacht = setTimeout(() => {
-        // Just restarted to follow the phone: no second restart within that time, so a phone that reports the
-        // old look for a moment at start can not cause a loop.
-        if (laatstGevolgd()) return;
-        const nu = Appearance.getColorScheme() === 'dark';
-        if (AppState.currentState !== 'active' || nu === donker) return;
-        void bewaar(VOLG_SLEUTEL, `${nu ? 'dark' : 'light'}@${Date.now()}`).then(herstart);
-      }, 400);
+      wacht = setTimeout(() => { if (keuze === 'auto' && AppState.currentState === 'active') pasToe(); }, 300);
     };
     const a = Appearance.addChangeListener(kijk);
     const b = AppState.addEventListener('change', kijk);

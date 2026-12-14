@@ -6,7 +6,7 @@ import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 
-import { C, Radius, Size, Space } from '@/constants/theme';
+import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 
 const Puls = createContext<SharedValue<number> | null>(null);
 
@@ -114,7 +114,7 @@ export function SkeletRaster({ aantal = 6, vak }: { aantal?: number; vak: number
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   rij: { minHeight: Size.tap + Space.md, justifyContent: 'center', gap: Space.xs, paddingVertical: Space.sm },
   lijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
   kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
@@ -123,4 +123,4 @@ const st = StyleSheet.create({
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   groep: { backgroundColor: C.surface, borderRadius: Radius.lg, paddingHorizontal: Space.lg },
   groepRij: { minHeight: Size.tap + Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.md },
-});
+}));

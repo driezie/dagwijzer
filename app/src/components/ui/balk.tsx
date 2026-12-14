@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { T } from '@/components/ui';
-import { C, MaxWidth, Radius, Size, Space } from '@/constants/theme';
+import { C, MaxWidth, Radius, Size, Space, stijlen } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 import { knopTik, type Speel, useIndruk, useSpeel } from './tik';
@@ -82,7 +82,7 @@ export function ZwevendeActie({ label, icon = 'plus', onPress, bezig, uit, onder
 /** Height the floating action takes, so the content can scroll out from under it. */
 export const ZWEEF_RUIMTE = Space.xl + Size.button + Space.md;
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   plat: { backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   rond: { width: Size.tap, height: Size.tap, borderRadius: Size.tap / 2, overflow: 'hidden' },
   groep: { height: Size.tap, borderRadius: Size.tap / 2, flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.xs, overflow: 'hidden' },
@@ -94,4 +94,4 @@ const st = StyleSheet.create({
     minHeight: Size.button, borderRadius: Radius.pill, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'center', gap: Space.sm, paddingHorizontal: Space.xl,
   },
-});
+}));

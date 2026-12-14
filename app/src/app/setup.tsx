@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Melding, T, Veld } from '@/components/ui';
 import { Button, IconTile } from '@/components/ui/kit';
 import type { IconName } from '@/components/ui/icon';
-import { C, Radius, Space } from '@/constants/theme';
+import { C, Radius, Space, stijlen } from '@/constants/theme';
 import { hub } from '@/lib/api';
 import { zetPushAan } from '@/lib/push';
 import { getSessie, werkSessieBij } from '@/lib/session';
@@ -179,7 +179,7 @@ function Overslaan({ label = 'Overslaan', onPress }: { label?: string; onPress: 
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   pagina: { flexGrow: 1, paddingHorizontal: Space.xl, maxWidth: 560, width: '100%', alignSelf: 'center' },
   voortgang: { flexDirection: 'row', gap: Space.xs },
   streep: { flex: 1, height: 4, borderRadius: 2 },
@@ -189,4 +189,4 @@ const st = StyleSheet.create({
   tipLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.separator },
   knoppen: { gap: Space.xs, marginTop: Space.xl },
   overslaan: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-});
+}));

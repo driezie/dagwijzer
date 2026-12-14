@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/ui/icon';
 import { binnenOmhoog, schuif, weg } from '@/components/ui/motion';
 import Animated from 'react-native-reanimated';
-import { C, MaxWidth, Radius, Size, Space, Type, type TypeVariant } from '@/constants/theme';
+import { C, MaxWidth, Radius, Size, Space, stijlen, Type, type TypeVariant } from '@/constants/theme';
 
 export function T({ v = 'body', kleur = C.ink, style, ...p }: TextProps & { v?: TypeVariant; kleur?: string }) {
   return <Text {...p} style={[Type[v] as TextStyle, { color: kleur }, style]} />;
@@ -124,7 +124,7 @@ export function Keuze<W extends string | number>({ opties, waarde, kies, label }
   );
 }
 
-export const s = StyleSheet.create({
+export const s = stijlen(() => ({
   scherm: { paddingHorizontal: Space.lg },
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', gap: Space.xl },
   kop: { gap: Space.xs },
@@ -138,4 +138,4 @@ export const s = StyleSheet.create({
   melding: { padding: Space.md, borderRadius: Radius.md },
   keuze: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   keuzeOptie: { minHeight: Size.tap, minWidth: Size.tap, paddingHorizontal: Space.md, borderRadius: Radius.md, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

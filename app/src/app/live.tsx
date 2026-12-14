@@ -5,7 +5,7 @@ import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
-import { C, Radius, Size, Space } from '@/constants/theme';
+import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 import { useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
 import { getSessie } from '@/lib/session';
@@ -123,11 +123,11 @@ function LiveKnop({ label, onPress, uit }: { label: string; onPress: () => void;
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   scherm: { flex: 1, backgroundColor: C.black, paddingHorizontal: Space.lg },
   kop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Space.sm },
   sluit: { minHeight: Size.tap, minWidth: Size.tap, justifyContent: 'center', alignItems: 'flex-end' },
   vak: { flex: 1, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: '#000000', justifyContent: 'center' },
   knoppen: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   knop: { flexGrow: 1, flexBasis: '45%', minHeight: Size.tap, borderRadius: Radius.md, backgroundColor: '#1E4A68', alignItems: 'center', justifyContent: 'center' },
-});
+}));

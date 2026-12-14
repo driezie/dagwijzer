@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { T } from '@/components/ui';
-import { C } from '@/constants/theme';
+import { C, stijlen } from '@/constants/theme';
 import { profielBron } from '@/lib/profiel';
 import type { Profiel } from '@/lib/types';
 
@@ -24,6 +24,6 @@ export function Avatar({ profiel, size = 96, ring }: { profiel: Profiel; size?: 
   );
 }
 
-const s = StyleSheet.create({
+const s = stijlen(() => ({
   rond: { backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-});
+}));

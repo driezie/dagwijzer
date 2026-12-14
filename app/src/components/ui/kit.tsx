@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { T } from '@/components/ui';
-import { C, type Kleur, Radius, Size, Space } from '@/constants/theme';
+import { C, type Kleur, Radius, Size, Space, stijlen } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 
@@ -63,19 +63,20 @@ export function Section({ titel, actie, onPress, children }: { titel: string; ac
 
 /* ---------- Buttons, in Apple's button styles ---------- */
 export type ButtonStijl = 'filled' | 'tinted' | 'bordered' | 'danger' | 'plain';
-const STIJL: Record<ButtonStijl, { bg: string; fg: Kleur; rand: string }> = {
+// A function: the colours are read when the button is drawn, so they follow light and dark.
+const STIJL = (): Record<ButtonStijl, { bg: string; fg: Kleur; rand: string }> => ({
   filled: { bg: C.primary, fg: 'onPrimary', rand: C.primary },
   tinted: { bg: C.primarySoft, fg: 'primary', rand: C.primarySoft },
   bordered: { bg: C.surface, fg: 'primary', rand: C.separator },
   danger: { bg: C.surface, fg: 'badInk', rand: C.separator },
   plain: { bg: 'transparent', fg: 'primary', rand: 'transparent' },
-};
+});
 export function Button({ label, onPress, stijl = 'filled', icon, uit, bezig, klein, hint }: {
   label: string; onPress: () => void; stijl?: ButtonStijl; icon?: IconName; uit?: boolean; bezig?: boolean;
   /** Small capsule (in a card). Keeps a 44 pt hit area via hitSlop. */
   klein?: boolean; hint?: string;
 }) {
-  const k = STIJL[stijl];
+  const k = STIJL()[stijl];
   return (
     <Pressable
       onPress={() => { tik(); onPress(); }}
@@ -144,7 +145,7 @@ export function IconTile({ icon, kleur = 'primary', bg = 'primarySoft', size = S
   );
 }
 
-const s = StyleSheet.create({
+const s = stijlen(() => ({
   card: { borderRadius: Radius.xl, padding: Space.lg, gap: Space.md, overflow: 'hidden' },
   cardLijn: { borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   cardKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm },
@@ -164,4 +165,4 @@ const s = StyleSheet.create({
   link: { minHeight: Size.tap, justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, paddingHorizontal: Space.sm, minHeight: 24, borderRadius: Radius.pill, alignSelf: 'flex-start' },
   tile: { alignItems: 'center', justifyContent: 'center' },
-});
+}));

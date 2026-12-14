@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { T } from '@/components/ui';
-import { C, Radius, Space } from '@/constants/theme';
+import { C, Radius, Space, stijlen } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 import { kiesTik, type Speel, useSpeel } from './tik';
@@ -94,7 +94,7 @@ export function SchakelRij({ titel, sub, waarde, kies, uit }: { titel: string; s
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   groep: { gap: Space.sm },
   titel: { fontWeight: '600', paddingHorizontal: Space.lg },
   vak: { backgroundColor: C.surface, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, overflow: 'hidden' },
@@ -105,4 +105,4 @@ const st = StyleSheet.create({
   icoon: { width: ICOON, alignItems: 'center' },
   tekst: { flex: 1, gap: 2 },
   achter: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-});
+}));

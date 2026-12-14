@@ -7,7 +7,8 @@ import { Melding } from '@/components/ui';
 import { Avatar } from '@/components/ui/avatar';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
-import { donker, weergave } from '@/constants/theme';
+import { useThema } from '@/constants/theme';
+import { useWeergave } from '@/lib/weergave';
 import { laadProfiel, useProfiel } from '@/lib/profiel';
 import { hub, uitloggen } from '@/lib/api';
 import { useSessie } from '@/lib/session';
@@ -28,6 +29,8 @@ function vierdeTik(tikken: number[]) {
 export default function Instellingen() {
   const { sessie } = useSessie();
   const profiel = useProfiel();
+  const thema = useThema();
+  const weergave = useWeergave();
   useEffect(() => { void laadProfiel(); }, []);
   const versie = Constants.expoConfig?.version ?? '';
   const build = Constants.expoConfig?.ios?.buildNumber;
@@ -76,7 +79,7 @@ export default function Instellingen() {
       <Groep titel="Jij">
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />
         <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
-        <GroepRij titel="Weergave" icon={donker ? 'moon' : 'sun'} waarde={{ auto: 'Automatisch', licht: 'Licht', donker: 'Donker' }[weergave]} speel="draai" onPress={() => router.push('/weergave')} />
+        <GroepRij titel="Weergave" icon={thema === 'donker' ? 'moon' : 'sun'} waarde={{ auto: 'Automatisch', licht: 'Licht', donker: 'Donker' }[weergave]} speel="draai" onPress={() => router.push('/weergave')} />
       </Groep>
       <Groep titel="Over nu en zo" voet="De app nu en zo is gemaakt door Driezie Studio uit Ede.">
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />

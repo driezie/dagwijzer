@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { Fragment, type ReactNode, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { C, donker, Radius } from '@/constants/theme';
+import { ServerWeg } from '@/components/server-weg';
+import { C, Radius, useThema } from '@/constants/theme';
 import { laadSessie, useSessie } from '@/lib/session';
 import { startStroom } from '@/lib/stroom';
 import { useVolgTelefoon } from '@/lib/weergave';
@@ -12,20 +13,29 @@ import { useVolgTelefoon } from '@/lib/weergave';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 void laadSessie();
 
-// Pages further in draw their own bar (components/ui/pagina.tsx); the stack only slides them in and back.
-const detail = { headerShown: false, contentStyle: { backgroundColor: C.background } };
-const blad = {
-  presentation: 'formSheet' as const,
-  sheetAllowedDetents: [0.9],
-  sheetGrabberVisible: true,
-  sheetCornerRadius: Radius.xl,
-  headerShown: false,
-  contentStyle: { backgroundColor: C.background },
-};
+/**
+ * Every screen is drawn inside this: when the look changes (light or dark), the key changes and the screen
+ * draws again in the new colours, while the navigation (which page, what is behind it) stays as it is.
+ */
+export function ThemaLaag({ children }: { children: ReactNode }) {
+  return <Fragment key={useThema()}>{children}</Fragment>;
+}
+const themaLaag = ({ children }: { children: ReactNode }) => <ThemaLaag>{children}</ThemaLaag>;
 
 export default function RootLayout() {
   const { geladen, sessie } = useSessie();
+  const thema = useThema();
   useVolgTelefoon();
+  // Pages further in draw their own bar (components/ui/pagina.tsx); the stack only slides them in and back.
+  const detail = { headerShown: false, contentStyle: { backgroundColor: C.background } };
+  const blad = {
+    presentation: 'formSheet' as const,
+    sheetAllowedDetents: [0.9],
+    sheetGrabberVisible: true,
+    sheetCornerRadius: Radius.xl,
+    headerShown: false,
+    contentStyle: { backgroundColor: C.background },
+  };
   useEffect(() => { if (geladen) void SplashScreen.hideAsync().catch(() => {}); }, [geladen]);
   // Live stream from the hub while paired; a new key (pairing again) opens a new one.
   const sleutel = sessie?.sleutel;
@@ -35,8 +45,8 @@ export default function RootLayout() {
   const instellen = sessie?.ingesteld === false;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.background }}>
-      <StatusBar style={donker ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.background } }}>
+      <StatusBar style={thema === 'donker' ? 'light' : 'dark'} />
+      <Stack screenLayout={themaLaag} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.background } }}>
         <Stack.Protected guard={!gekoppeld}>
           <Stack.Screen name="koppelen" />
         </Stack.Protected>
@@ -61,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="meldingen" options={detail} />
         </Stack.Protected>
       </Stack>
+      {gekoppeld ? <ServerWeg /> : null}
     </GestureHandlerRootView>
   );
 }

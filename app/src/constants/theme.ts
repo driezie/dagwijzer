@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
-import { Appearance, Platform } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { Appearance, Platform, StyleSheet } from 'react-native';
 
 /**
  * nu en zo design tokens. The colours of the brand (brand/nuenzo/kleuren.md: navy #133248, light blue #A8CDD4,
@@ -89,38 +90,57 @@ const DONKER: typeof LICHT = {
   tegelGrijs: '#6E675C',
 };
 
-/** Light, dark, or follow the phone. Kept on the phone; read once at start (see lib/weergave.ts). */
+/** Light, dark, or follow the phone. Kept on the phone (lib/weergave.ts switches it while the app runs). */
 export type Weergave = 'auto' | 'licht' | 'donker';
 export const WEERGAVE_SLEUTEL = 'nuenzo.weergave';
-/** Set right before the app restarts to follow the phone: "dark@<time>" or "light@<time>". */
-export const VOLG_SLEUTEL = 'nuenzo.weergave.gevolgd';
-/** How long after such a restart the app trusts that note over what the phone reports at start. */
-export const VOLG_RUST = 30e3;
-
-const leesOpslag = (k: string) => {
-  try { return Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItem(k); }
-  catch { return null; }
-};
 
 function leesWeergave(): Weergave {
-  const v = leesOpslag(WEERGAVE_SLEUTEL);
-  return v === 'licht' || v === 'donker' ? v : 'auto';
+  try {
+    const v = Platform.OS === 'web' ? globalThis.localStorage?.getItem(WEERGAVE_SLEUTEL) : SecureStore.getItem(WEERGAVE_SLEUTEL);
+    return v === 'licht' || v === 'donker' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
 }
 
-/** When the app just restarted to follow the phone, the look it restarted for (Expo Go reports the old look for a moment at start). */
-export function laatstGevolgd(): { donker: boolean; tijd: number } | null {
-  const [s, t] = (leesOpslag(VOLG_SLEUTEL) ?? '').split('@');
-  const tijd = Number(t);
-  return tijd && Date.now() - tijd < VOLG_RUST ? { donker: s === 'dark', tijd } : null;
-}
-
-/** The choice at the start of the app. The colours below are fixed for this run; a change restarts the app. */
-export const weergave = leesWeergave();
+/** The choice at the start of the app; lib/weergave.ts keeps it up to date after that. */
+export const startWeergave = leesWeergave();
 // Native parts (keyboard, alerts, pickers) follow the choice too.
-if (weergave !== 'auto' && Platform.OS !== 'web') Appearance.setColorScheme(weergave === 'donker' ? 'dark' : 'light');
-export const donker = weergave === 'donker' || (weergave === 'auto' && (laatstGevolgd()?.donker ?? Appearance.getColorScheme() === 'dark'));
+if (startWeergave !== 'auto' && Platform.OS !== 'web') Appearance.setColorScheme(startWeergave === 'donker' ? 'dark' : 'light');
 
-export const C = donker ? DONKER : LICHT;
+type Palet = typeof LICHT;
+let huidig: Palet = startWeergave === 'donker' || (startWeergave === 'auto' && Appearance.getColorScheme() === 'dark') ? DONKER : LICHT;
+const luisteraars = new Set<() => void>();
+
+/** The colours of the look now. Read them while drawing (not once at the top of a file): they change live. */
+export const C = {} as Palet;
+for (const k of Object.keys(LICHT) as (keyof Palet)[]) Object.defineProperty(C, k, { get: () => huidig[k], enumerable: true });
+
+export type Thema = 'licht' | 'donker';
+export const huidigThema = (): Thema => (huidig === DONKER ? 'donker' : 'licht');
+
+/** Switch the colours; every screen draws again in the new look (see screenLayout in app/_layout.tsx). */
+export function zetThema(t: Thema) {
+  const nieuw = t === 'donker' ? DONKER : LICHT;
+  if (nieuw === huidig) return;
+  huidig = nieuw;
+  luisteraars.forEach((f) => f());
+}
+
+const abonneer = (f: () => void) => { luisteraars.add(f); return () => { luisteraars.delete(f); }; };
+/** The look now, as React state: a component that uses it draws again when the look changes. */
+export const useThema = () => useSyncExternalStore(abonneer, huidigThema, huidigThema);
+
+/**
+ * StyleSheet.create for styles with theme colours: the styles are made per look (once each) and `st.x` always
+ * gives the one of the look now. Use it instead of StyleSheet.create wherever a style reads C.
+ */
+type StijlInvoer = Parameters<typeof StyleSheet.create>[0];
+export function stijlen<S extends StijlInvoer>(maak: () => S): Readonly<S> {
+  const per: Partial<Record<Thema, Readonly<S>>> = {};
+  return new Proxy({} as Readonly<S>, { get: (_, k) => (per[huidigThema()] ??= StyleSheet.create(maak()))[k as keyof S] });
+}
+
 export type Kleur = keyof typeof C;
 
 /** Type scale based on the iOS text styles; everything follows Dynamic Type. */

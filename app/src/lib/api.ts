@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { luisterTerug, zetBereik } from './bereik';
 import { getSessie, useSessie, wisSessie } from './session';
 import { luisterStroom, stroomVerbonden } from './stroom';
 
@@ -39,6 +40,13 @@ const OPNIEUW_NA = [2000, 4000, 8000];
 const herstartFout = (status: number) => new HubFout('De server start even opnieuw. Probeer het over een minuut nog eens.', status);
 const wacht = (ms: number) => new Promise((klaar) => setTimeout(klaar, ms));
 
+/**
+ * A reading call gets an address of its own each time. iOS keeps answers without cache headers (such as the
+ * "site not available" page of the proxy during an update) and would otherwise give that old page back for
+ * hours without asking the server; the hub itself always says no-store.
+ */
+const vers = (pad: string) => `${pad}${pad.includes('?') ? '&' : '?'}_=${Date.now()}`;
+
 export async function hub<T = unknown>(pad: string, body?: unknown, opties: { methode?: string } = {}): Promise<T> {
   const s = getSessie();
   if (!s) throw new HubFout('Niet gekoppeld', 401);
@@ -46,22 +54,27 @@ export async function hub<T = unknown>(pad: string, body?: unknown, opties: { me
   for (let poging = 0; ; poging++) {
     let r: Response;
     try {
-      r = await fetch(s.hub + pad, {
+      r = await fetch(s.hub + (methode === 'GET' ? vers(pad) : pad), {
         method: methode,
         headers: { Authorization: `Bearer ${s.sleutel}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: metLimiet(TIJDLIMIET),
       });
     } catch {
+      zetBereik('geenVerbinding');
       throw new HubFout('Geen verbinding met de server. Controleer je internet.');
     }
     if (r.status === 401) {
       await wisSessie();
       throw new HubFout('Deze telefoon is niet meer gekoppeld.', 401);
     }
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) return j as T;
+    const tekst = await r.text().catch(() => '');
+    let j: unknown = {};
+    try { j = tekst ? JSON.parse(tekst) : {}; } catch { /* not JSON: a page of the proxy in front of the hub */ }
     const melding = (j as { fout?: string }).fout;
+    // A 502, 503 or 504 without a message of the hub: the hub itself is not answering.
+    zetBereik(!melding && HERSTART.includes(r.status) ? 'herstart' : 'ok');
+    if (r.ok) return j as T;
     if (melding) throw new HubFout(melding, r.status);
     if (!HERSTART.includes(r.status)) throw new HubFout(`Er ging iets mis (${r.status})`, r.status);
     // Only reading calls are tried again: a POST might have arrived after all.
@@ -125,6 +138,8 @@ export function useHub<T>(pad: string, elke = 0) {
     gezien.current = true;
   }, [haal]));
   // The live stream says when this data changed; then load at once (bundled, bursts come in together).
+  // Load again as soon as the hub is back after it was gone (components/server-weg.tsx).
+  useEffect(() => luisterTerug(() => void haal()), [haal]);
   useEffect(() => {
     const soorten = STROOM_SOORTEN[pad.split('?')[0]];
     if (!soorten) return;

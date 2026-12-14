@@ -12,7 +12,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
-import { C, MaxWidth, Size, Space } from '@/constants/theme';
+import { C, MaxWidth, Size, Space, stijlen } from '@/constants/theme';
 
 import { type Actie, RondeKnop, ZWEEF_RUIMTE, ZwevendeActie } from './balk';
 
@@ -97,7 +97,7 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   vul: { flex: 1, backgroundColor: C.background },
   balk: { paddingHorizontal: Space.lg, paddingBottom: Space.sm, backgroundColor: C.background },
   balkRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md, height: BAR_RIJ, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
@@ -110,4 +110,4 @@ const st = StyleSheet.create({
   binnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', gap: Space.xl },
   fadeBoven: { position: 'absolute', top: 0, left: 0, right: 0, height: FADE },
   fadeOnder: { position: 'absolute', left: 0, right: 0 },
-});
+}));

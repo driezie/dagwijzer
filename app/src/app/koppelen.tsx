@@ -7,7 +7,7 @@ import { Melding, Scherm, T, Veld } from '@/components/ui';
 import { Icon } from '@/components/ui/icon';
 import { Button, IconTile } from '@/components/ui/kit';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { C, Radius, Size, Space } from '@/constants/theme';
+import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 import { koppelMetCode, leesKoppelLink, normaliseerHub } from '@/lib/koppelen';
 import { STANDAARD_HUB } from '@/lib/session';
 
@@ -188,7 +188,7 @@ function QrScan() {
 /** Calm staggered entrance; skipped with Reduce Motion. */
 const stap = (i: number) => FadeInDown.duration(420).delay(80 + i * 90).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   held: { alignItems: 'center', marginTop: Space.xl },
   lijst: { width: 220, aspectRatio: 1.6, padding: 10, borderRadius: 20, backgroundColor: C.ink },
   scherm: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: C.surface },
@@ -201,4 +201,4 @@ const st = StyleSheet.create({
   scanner: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },
   kader: { width: 260, height: 260, borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
   onder: { position: 'absolute', left: Space.xl, right: Space.xl, bottom: 48, gap: Space.md },
-});
+}));

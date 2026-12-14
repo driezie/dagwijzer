@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { C, MaxWidth, Space } from '@/constants/theme';
+import { C, MaxWidth, Space, stijlen } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 import { kiesTik, type Speel, useSpeel } from './tik';
@@ -67,7 +67,7 @@ function TabKnop({ titel, icon, vol, speel, actief, onPress, onLongPress }: {
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   balk: { backgroundColor: C.background, paddingTop: Space.xs, paddingHorizontal: Space.lg },
   rij: { flexDirection: 'row', height: PIL_H + Space.sm, alignItems: 'center', width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   pil: {
@@ -75,4 +75,4 @@ const st = StyleSheet.create({
     backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator,
   },
   knop: { flex: 1, height: PIL_H + Space.sm, alignItems: 'center', justifyContent: 'center' },
-});
+}));

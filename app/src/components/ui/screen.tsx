@@ -19,7 +19,7 @@ import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMoti
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
-import { C, MaxWidth, Size, Space } from '@/constants/theme';
+import { C, MaxWidth, Size, Space, stijlen } from '@/constants/theme';
 
 const BAR_RIJ = Size.button;
 /** How fast the photo moves up compared with the page: 0 is fixed, 1 scrolls along. */
@@ -127,7 +127,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
   );
 }
 
-const s = StyleSheet.create({
+const s = stijlen(() => ({
   vul: { flex: 1 },
   pagina: { paddingHorizontal: Space.lg, gap: Space.xl, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   foto: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.heldVan },
@@ -143,4 +143,4 @@ const s = StyleSheet.create({
   titelDonker: { position: 'absolute', top: 0, left: 0, right: 0 },
   barKnoppen: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   fadeOnder: { position: 'absolute', left: 0, right: 0, bottom: 0, height: Space.lg },
-});
+}));

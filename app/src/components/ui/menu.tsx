@@ -7,7 +7,7 @@ import Animated, { Easing, ReduceMotion, interpolate, useAnimatedStyle, useShare
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
-import { C, Radius, Size, Space } from '@/constants/theme';
+import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 
 import { Icon, type IconName } from './icon';
 import { kiesTik, knopTik } from './tik';
@@ -119,7 +119,7 @@ export function RijMeer({ onPress, label }: { onPress: () => void; label: string
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   achter: { backgroundColor: C.achter },
   paneel: {
     position: 'absolute', backgroundColor: C.surface, borderRadius: 28, padding: Space.sm,
@@ -131,4 +131,4 @@ const st = StyleSheet.create({
   tekst: { flex: 1, gap: 2 },
   rijMeer: { width: Size.tap, height: Size.tap, alignItems: 'center', justifyContent: 'center' },
   rijMeerRond: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

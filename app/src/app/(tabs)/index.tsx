@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -9,11 +9,11 @@ import { Beweeg } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Card, IconTile, LinkButton, Section } from '@/components/ui/kit';
-import { SkeletHeld, SkeletKaart } from '@/components/ui/skelet';
+import { SkeletHeld } from '@/components/ui/skelet';
 import { RondeKnop } from '@/components/ui/balk';
 import { HeroScreen } from '@/components/ui/screen';
 import { kiesTik, useSpeel } from '@/components/ui/tik';
-import { C, Radius, Space } from '@/constants/theme';
+import { C, Radius, Space, stijlen } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
 import { laadProfiel, useProfiel, useProfielGeladen } from '@/lib/profiel';
@@ -40,7 +40,8 @@ function volgendMoment(ritme: Moment[] | undefined, nuDatum: Date) {
 }
 
 // Home, in the style of Pootpad's Vandaag: the newest photo big on top with a greeting in its faded
-// bottom, then the two screens, the message for oma, what comes next and the latest photos.
+// bottom, right under it the four main things to do, then the message for oma and what comes next.
+// A card about the frame only shows when it cannot be reached.
 export default function Vandaag() {
   const { data: s, fout, bezig, vernieuw } = useHub<Status>('/api/beheer/status', 20000);
   const { data: f, vernieuw: fotosVernieuw } = useHub<Fotos>('/api/beheer/fotos');
@@ -55,7 +56,6 @@ export default function Vandaag() {
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme, nu);
   const aan = s ? s.lijst.online : null;
-  const statusTekst = aan === null ? 'Laden' : aan ? 'De fotolijst staat aan. Tik om mee te kijken.' : 'De fotolijst is niet bereikbaar. Tik voor hulp.';
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
     setMelding(null);
@@ -84,28 +84,28 @@ export default function Vandaag() {
       )}>
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
-      <Beweeg key={aan === null ? 'laden' : aan ? 'aan' : 'uit'}>
-        {aan === null ? <SkeletKaart /> : (
-        <Card toon={aan === false ? 'warnBg' : 'surface'} onPress={() => router.push(aan === false ? '/onderhoud' : '/live')}
-          label={statusTekst} hint={aan === false ? 'Opent hulp bij problemen' : 'Kijk mee op de fotolijst'}>
-          <View style={st.rij}>
-            <IconTile icon={aan ? 'frame' : 'wifiOff'} kleur={aan ? 'okInk' : 'warnInk'} bg={aan ? 'okBg' : 'warnBg'} />
-            <View style={st.tekst}>
-              <T v="headline">{aan ? 'De fotolijst staat aan' : 'De fotolijst is niet bereikbaar'}</T>
-              <T v="subhead" kleur={C.muted}>{aan ? 'Tik om mee te kijken' : `${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
-            </View>
-            <Icon name="chevron" size={14} kleur="muted" />
-          </View>
-        </Card>
-        )}
-      </Beweeg>
-
       <View style={st.acties}>
         <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/berichten')} />
         <Actie icon="camera2" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
         <Actie icon="live" titel="Meekijken" onPress={() => router.push('/live')} />
         <Actie icon="clock" titel="Routines" onPress={() => router.push('/ritme')} />
       </View>
+
+      {/* Only when something is wrong: a frame that is on needs no card (Meekijken is right above). */}
+      {aan === false ? (
+        <Beweeg>
+          <Card toon="warnBg" onPress={() => router.push('/onderhoud')} label="De fotolijst is niet bereikbaar. Tik voor hulp." hint="Opent hulp bij problemen">
+            <View style={st.rij}>
+              <IconTile icon="wifiOff" kleur="warnInk" bg="warnBg" />
+              <View style={st.tekst}>
+                <T v="headline">De fotolijst is niet bereikbaar</T>
+                <T v="subhead" kleur={C.muted}>{`${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
+              </View>
+              <Icon name="chevron" size={14} kleur="muted" />
+            </View>
+          </Card>
+        </Beweeg>
+      ) : null}
 
       <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/berichten')} /> : undefined}>
         <BerichtKaart s={s} nieuw={() => router.push('/berichten')} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
@@ -149,11 +149,11 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
   );
 }
 
-const st = StyleSheet.create({
+const st = stijlen(() => ({
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
     backgroundColor: C.actie, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },
-});
+}));
