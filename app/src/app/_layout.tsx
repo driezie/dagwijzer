@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ServerWeg } from '@/components/server-weg';
 import { C, Radius, useThema } from '@/constants/theme';
+import { useAppUpdates } from '@/lib/app-update';
 import { laadSessie, useSessie } from '@/lib/session';
 import { startStroom } from '@/lib/stroom';
 import { useVolgTelefoon } from '@/lib/weergave';
@@ -26,6 +27,7 @@ export default function RootLayout() {
   const { geladen, sessie } = useSessie();
   const thema = useThema();
   useVolgTelefoon();
+  useAppUpdates();
   // Pages further in draw their own bar (components/ui/pagina.tsx); the stack only slides them in and back.
   const detail = { headerShown: false, contentStyle: { backgroundColor: C.background } };
   const blad = {
