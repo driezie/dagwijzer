@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '@/components/ui';
 import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 import { useHub } from '@/lib/api';
+import { noteerEigen } from '@/lib/logboek';
 import { geleden } from '@/lib/format';
 import { getSessie } from '@/lib/session';
 import type { Status } from '@/lib/types';
@@ -48,6 +49,7 @@ export default function Live() {
     ws.current = w;
     let geopend = false;
     const wachtKlok = setTimeout(() => setTekst('De fotolijst reageert nog niet. Staat hij aan en heeft hij internet?'), 35000);
+    noteerEigen();
     w.onopen = () => { geopend = true; setTekst('Wachten op het eerste beeld van de fotolijst (tot een halve minuut)…'); };
     w.onmessage = (e) => {
       if (typeof e.data === 'string') return;
@@ -61,7 +63,7 @@ export default function Live() {
       setBeeld(null);
       setTekst(geopend ? 'De verbinding is verbroken.' : 'Kon geen verbinding maken met de server.');
     };
-    return () => { clearTimeout(wachtKlok); ws.current = null; w.close(); };
+    return () => { clearTimeout(wachtKlok); ws.current = null; w.close(); noteerEigen(); };
   }, []);
 
   const stuur = (o: Invoer) => { if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(o)); };

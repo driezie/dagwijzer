@@ -36,6 +36,8 @@ const LICHT = {
   achter: 'rgba(16,42,60,0.18)',
   okBg: '#DDF2E3',
   okInk: '#135A2B',
+  /** The little dot for something new, such as unread log lines on the bell. */
+  groen: '#1F9D55',
   badBg: '#FBE3DC',
   badInk: '#7E240A',
   warnBg: '#FFF1C9',
@@ -74,6 +76,7 @@ const DONKER: typeof LICHT = {
   achter: 'rgba(0,0,0,0.5)',
   okBg: '#16402A',
   okInk: '#9BE3B4',
+  groen: '#5FD08A',
   badBg: '#4D1C12',
   badInk: '#FFB8A6',
   warnBg: '#433400',

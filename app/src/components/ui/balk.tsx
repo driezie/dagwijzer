@@ -19,28 +19,32 @@ function Vorm({ children, style }: { children: ReactNode; style: object }) {
 }
 
 /** An icon that plays its little move when pressed. Shared by every button here. */
-function IcoonDruk({ icon, label, onPress, speel = 'veer', kleur = 'ink', grootte = 20, stip, style, uit }: {
+function IcoonDruk({ icon, label, onPress, speel = 'veer', kleur = 'ink', grootte = 20, stip, stipKleur = 'badInk', style, uit }: {
   icon: IconName; label: string; onPress: () => void; speel?: Speel; kleur?: 'ink' | 'primary' | 'muted'; grootte?: number;
-  stip?: boolean; style?: object; uit?: boolean;
+  stip?: boolean; stipKleur?: 'badInk' | 'groen'; style?: object; uit?: boolean;
 }) {
   const { stijl, speel: doe } = useSpeel(speel);
   return (
     <Pressable onPress={() => { knopTik(); doe(); onPress(); }} disabled={uit} accessibilityRole="button" accessibilityLabel={label}
       accessibilityState={{ disabled: !!uit }} hitSlop={Space.xs} style={({ pressed }) => [style, { opacity: uit ? 0.4 : pressed ? 0.7 : 1 }]}>
       <Animated.View style={stijl}><Icon name={icon} size={grootte} kleur={kleur} /></Animated.View>
-      {stip ? <View style={st.stip} /> : null}
+      {stip ? <View style={[st.stip, { backgroundColor: C[stipKleur] }]} pointerEvents="none" /> : null}
     </Pressable>
   );
 }
 
 /** Round toolbar button, 44 pt, with an optional dot for something new. */
-export function RondeKnop({ icon, label, onPress, speel, stip, uit }: {
-  icon: IconName; label: string; onPress: () => void; speel?: Speel; stip?: boolean; uit?: boolean;
+export function RondeKnop({ icon, label, onPress, speel, stip, stipKleur, uit }: {
+  icon: IconName; label: string; onPress: () => void; speel?: Speel; stip?: boolean; stipKleur?: 'badInk' | 'groen'; uit?: boolean;
 }) {
+  // The dot sits on top, outside the round clip, so it shows whole in the top right corner.
   return (
-    <Vorm style={st.rond}>
-      <IcoonDruk icon={icon} label={label} onPress={onPress} speel={speel} stip={stip} uit={uit} style={st.vak} />
-    </Vorm>
+    <View style={st.rondVak}>
+      <Vorm style={st.rond}>
+        <IcoonDruk icon={icon} label={label} onPress={onPress} speel={speel} uit={uit} kleur="primary" style={st.vak} />
+      </Vorm>
+      {stip ? <View style={[st.stip, st.stipHoek, { backgroundColor: C[stipKleur ?? 'badInk'] }]} pointerEvents="none" /> : null}
+    </View>
   );
 }
 
@@ -51,7 +55,7 @@ export function KnopGroep({ children }: { children: ReactNode }) {
 
 /** One button inside a KnopGroep. */
 export function GroepKnop(p: { icon: IconName; label: string; onPress: () => void; speel?: Speel; stip?: boolean; uit?: boolean }) {
-  return <IcoonDruk {...p} style={st.vak} />;
+  return <IcoonDruk {...p} kleur="primary" style={st.vak} />;
 }
 
 export type Actie = { label: string; icon?: IconName; onPress: () => void; bezig?: boolean; uit?: boolean };
@@ -83,11 +87,14 @@ export function ZwevendeActie({ label, icon = 'plus', onPress, bezig, uit, onder
 export const ZWEEF_RUIMTE = Space.xl + Size.button + Space.md;
 
 const st = stijlen(() => ({
-  plat: { backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
+  // The same soft blue as the icon tiles in the cards and the four blocks on Vandaag.
+  plat: { backgroundColor: C.primarySoft },
+  rondVak: { width: Size.tap, height: Size.tap },
   rond: { width: Size.tap, height: Size.tap, borderRadius: Size.tap / 2, overflow: 'hidden' },
   groep: { height: Size.tap, borderRadius: Size.tap / 2, flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.xs, overflow: 'hidden' },
   vak: { width: Size.tap, height: Size.tap, alignItems: 'center', justifyContent: 'center' },
-  stip: { position: 'absolute', top: Space.sm, right: Space.sm, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: C.surface, backgroundColor: C.badInk },
+  stip: { position: 'absolute', top: Space.xs, right: Space.xs, width: 10, height: 10, borderRadius: 5, backgroundColor: C.badInk },
+  stipHoek: { top: 0, right: 0 },
   zweef: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: Space.xl, paddingHorizontal: Space.lg },
   zweefBinnen: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   actie: {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { luisterTerug, zetBereik } from './bereik';
+import { noteerEigen } from './logboek';
 import { getSessie, useSessie, wisSessie } from './session';
 import { luisterStroom, stroomVerbonden } from './stroom';
 
@@ -74,7 +75,11 @@ export async function hub<T = unknown>(pad: string, body?: unknown, opties: { me
     const melding = (j as { fout?: string }).fout;
     // A 502, 503 or 504 without a message of the hub: the hub itself is not answering.
     zetBereik(!melding && HERSTART.includes(r.status) ? 'herstart' : 'ok');
-    if (r.ok) return j as T;
+    if (r.ok) {
+      // A change made from here: the log line it gives is not news on this phone (lib/logboek.ts).
+      if (methode !== 'GET') noteerEigen();
+      return j as T;
+    }
     if (melding) throw new HubFout(melding, r.status);
     if (!HERSTART.includes(r.status)) throw new HubFout(`Er ging iets mis (${r.status})`, r.status);
     // Only reading calls are tried again: a POST might have arrived after all.

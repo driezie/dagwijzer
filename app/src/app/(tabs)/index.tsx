@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -16,6 +16,7 @@ import { kiesTik, useSpeel } from '@/components/ui/tik';
 import { C, Radius, Space, stijlen } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { geleden } from '@/lib/format';
+import { gebeurtenissen, isNieuw, useGezien } from '@/lib/logboek';
 import { laadProfiel, useProfiel, useProfielGeladen } from '@/lib/profiel';
 import { useNu } from '@/lib/nu';
 import { laadRitme, useRitme } from '@/lib/ritme';
@@ -49,6 +50,7 @@ export default function Vandaag() {
   const profiel = useProfiel();
   const profielKlaar = useProfielGeladen();
   const nu = useNu();
+  const gezien = useGezien();
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
   useFocusEffect(useCallback(() => { if (!ritme) void laadRitme(); void laadProfiel(); }, [ritme]));
 
@@ -56,6 +58,8 @@ export default function Vandaag() {
   const fotos = f?.fotos ?? [];
   const volgende = volgendMoment(ritme?.ritme, nu);
   const aan = s ? s.lijst.online : null;
+  // Log lines that came in since the log was last open on this phone: a green dot on the bell.
+  const nieuw = gebeurtenissen(s).filter((g) => isNieuw(g, gezien)).length;
 
   async function doe(actie: () => Promise<unknown>, klaar: string) {
     setMelding(null);
@@ -70,7 +74,8 @@ export default function Vandaag() {
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
       rechts={
-        <RondeKnop icon="bell" label="Logboek, wat er gebeurd is" speel="wiebel" onPress={() => router.push('/logboek')} />
+        <RondeKnop icon="bell" speel="wiebel" stip={nieuw > 0} stipKleur="groen" onPress={() => router.push('/logboek')}
+          label={nieuw ? `Logboek, ${nieuw === 1 ? '1 nieuwe melding' : `${nieuw} nieuwe meldingen`}` : 'Logboek, wat er gebeurd is'} />
       }
       overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
@@ -134,17 +139,17 @@ export default function Vandaag() {
 }
 
 /**
- * A big, plain button with an icon: the four main things to do. Navy with white text and a light blue icon
- * tile, like the dark side of the screen at home. Same tile size and outline icons as the cards on this page,
- * so the icons sit in proportion with the text. The icon plays a little move when tapped.
+ * A big, plain button with an icon: the four main things to do. Quiet, in the same colours as the cards on
+ * this page (surface with a hairline, the soft icon tile), so they do not shout. Same tile size and outline
+ * icons as those cards, so the icons sit in proportion with the text. The icon plays a little move when tapped.
  */
 function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
   const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera2' ? 'kantel' : 'sprong');
   return (
     <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
       style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} kleur="opTegel" bg="lichtblauw" /></Animated.View>
-      <T v="headline" kleur={C.onActie}>{titel}</T>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} /></Animated.View>
+      <T v="headline">{titel}</T>
     </Pressable>
   );
 }
@@ -152,7 +157,7 @@ function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPres
 const st = stijlen(() => ({
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
-    backgroundColor: C.actie, justifyContent: 'space-between' },
+    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },

@@ -2,8 +2,67 @@
 // text lines ({ tijd, tekst }, newest first); this turns them into events with a kind, a plain title and an
 // icon, joins photos sent one after another by the same person into one event, and links photo events to
 // the photos themselves. Technical lines (push sent, e-mail, pairing codes) are kept but hidden by default.
+import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
 import type { IconName } from '@/components/ui/icon';
 import type { Foto, Status } from '@/lib/types';
+
+/* ---------- Unread: everything newer than the last time the log was open on this phone ---------- */
+const GEZIEN_SLEUTEL = 'nuenzo.logboek.gezien';
+function leesGezien() {
+  try {
+    return Number(Platform.OS === 'web' ? globalThis.localStorage?.getItem(GEZIEN_SLEUTEL) : SecureStore.getItem(GEZIEN_SLEUTEL)) || 0;
+  } catch {
+    return 0;
+  }
+}
+let gezien = leesGezien();
+const luisteraars = new Set<() => void>();
+const abonneer = (f: () => void) => { luisteraars.add(f); return () => { luisteraars.delete(f); }; };
+const leesNu = () => gezien;
+/** Up to which moment the log has been seen here (0: never). */
+export const useGezien = () => useSyncExternalStore(abonneer, leesNu, leesNu);
+export const huidigGezien = leesNu;
+
+/** The log was open and showed everything up to `t`. */
+export function markeerGezien(t: number) {
+  if (t <= gezien) return;
+  gezien = t;
+  luisteraars.forEach((f) => f());
+  const w = String(t);
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(GEZIEN_SLEUTEL, w);
+  else void SecureStore.setItemAsync(GEZIEN_SLEUTEL, w).catch(() => {});
+}
+
+/*
+ * What this phone did itself (sending a message, adding a photo, watching along): the hub writes those in the
+ * log too, but they are not news to you. Kept on the phone, the last 50 moments; a line within 20 seconds of
+ * one of them (server and phone clocks differ a little) is yours.
+ */
+const EIGEN_SLEUTEL = 'nuenzo.logboek.eigen';
+const EIGEN_MARGE = 20e3;
+let eigen: number[] = (() => {
+  try {
+    const v = Platform.OS === 'web' ? globalThis.localStorage?.getItem(EIGEN_SLEUTEL) : SecureStore.getItem(EIGEN_SLEUTEL);
+    const l = JSON.parse(v || '[]');
+    return Array.isArray(l) ? l.filter((t) => typeof t === 'number') : [];
+  } catch {
+    return [];
+  }
+})();
+/** This phone just changed something on the hub. */
+export function noteerEigen() {
+  eigen = [...eigen, Date.now()].slice(-50);
+  const w = JSON.stringify(eigen);
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(EIGEN_SLEUTEL, w);
+  else void SecureStore.setItemAsync(EIGEN_SLEUTEL, w).catch(() => {});
+}
+const vanMij = (g: Gebeurtenis) => g.regels.every((r) => eigen.some((t) => Math.abs(t - r.tijd) < EIGEN_MARGE));
+
+/** Is this event new since `sinds`? Technical lines and what this phone did itself never count. */
+export const isNieuw = (g: Gebeurtenis, sinds: number) => g.soort !== 'techniek' && g.tijd > sinds && !vanMij(g);
 
 export type Soort = 'foto' | 'fotoWeg' | 'bericht' | 'antwoord' | 'afspraak' | 'routine' | 'telefoon' | 'scherm' | 'profiel' | 'agenda' | 'live' | 'techniek';
 
