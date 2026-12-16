@@ -73,7 +73,6 @@ export default function Instellingen() {
       <Groep titel="Fotolijst">
         <GroepRij titel="Thema" sub="Voor het scherm van de fotolijst, niet de app" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
         <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
-        <GroepRij titel="Afspraken" sub="Of de agenda goed binnenkomt" icon="calendar" speel="sprong" onPress={() => router.push('/agenda')} />
         <GroepRij titel="Google Agenda" sub="Een Google-account koppelen" icon="link" speel="sprong" onPress={() => router.push('/google')} />
       </Groep>
       <Groep titel="Jij">

@@ -102,8 +102,9 @@ Elk huishouden koppelt zijn eigen Google-account; de gegevens staan alleen in de
 2. De app opent `adres` met `WebBrowser.openAuthSessionAsync(adres, terug)`. Het adres werkt één keer en tien
    minuten; de sleutel van de telefoon staat er niet in.
 3. Na Google: `<terug>?agenda=gekoppeld`, of `<terug>?fout=google`.
-4. Daarna: `GET /api/beheer/google` → `{ mogelijk, gekoppeld, email?, agendas?, lijst? }`,
+4. Daarna: `GET /api/beheer/google` → `{ mogelijk, gekoppeld, email?, agendas?, lijst?, schrijven? }`,
    `POST /api/beheer/google/agendas` `{ ids }` om agenda's te kiezen, `POST /api/beheer/google/ontkoppel`.
+   `schrijven: false`: de koppeling mag alleen lezen (van voor de scope `calendar.events`); opnieuw koppelen geeft schrijfrecht.
 
 ## 4. Eigen telefoon
 
@@ -143,7 +144,8 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 
 | Doel | Route |
 |---|---|
-| Status van tablet en fotolijst, laatste bericht en antwoord, logboek | `GET /api/beheer/status` |
+| Status van tablet en fotolijst, laatste bericht en antwoord, de 30 nieuwste logregels zonder bediening | `GET /api/beheer/status` |
+| Het hele logboek (tot 5000 regels, nieuwste eerst), ook wat er op het scherm is aangetikt | `GET /api/beheer/logboek?aantal=300` geeft `{ log, totaal }` |
 | Opdracht naar de tablet (`bericht`, `bericht-weg`, `thema`, `volume`, `helderheid`, `herladen`, `screenshot`, `geluid`, `onderhoud`) | `POST /api/beheer/opdracht` `{ type, waarde }` |
 | Opdracht naar de fotolijst (`herladen`, `update`, `instellingen` met `waarde` `alles` of `wifi`: Android-instellingen 10 minuten open) | `POST /api/beheer/lijst/opdracht` `{ type, waarde? }` |
 | Foto's: lijst, familielink, max | `GET /api/beheer/fotos` |
@@ -154,6 +156,8 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
 | Agenda (verstopte afspraken met `verstopt: true`, elke afspraak met `id`) | `GET /api/beheer/agenda` |
 | Verstopte afspraak weer op de schermen | `POST /api/beheer/agenda/terug` `{ id }` |
+| Afspraak toevoegen in Google Agenda (`toevoegen.kan` in `GET /api/beheer/agenda`) | `POST /api/beheer/agenda/nieuw` `{ titel, datum, tijd?, eindTijd?, locatie? }` → agenda + `{ id }` |
+| Afspraak weghalen uit Google Agenda (alleen met `weghalen: true`; bij `herhaalt` alleen deze keer) | `POST /api/beheer/agenda/weg` `{ id }` → agenda |
 | Screenshot van de tablet | `GET /api/beheer/screenshot` |
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
 | Live meekijken fotolijst | WebSocket `/live`: binaire berichten = JPEG-beelden; zelf sturen: JSON `{ soort: 'tik', x, y }`, `{ soort: 'veeg', x, y, x2, y2, ms }`, `{ soort: 'toets', code }` met x/y als fractie 0..1 |

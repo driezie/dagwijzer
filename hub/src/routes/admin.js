@@ -5,7 +5,7 @@ import path from 'node:path';
 import { config, googleEnabled, googleUrls } from '../config.js';
 import { randomKey, readBody, readJson, sendFile, sendJson, sleep, textField } from '../http.js';
 import { pairingCodesMade, windowOf } from '../limits.js';
-import { FILES, Part } from '../households/household.js';
+import { FILES, LOG_MAX, Part } from '../households/household.js';
 import { allHouseholds } from '../households/registry.js';
 import { linkScreen, makePairingCode, pendingScreenByCode } from '../features/pairing.js';
 import { phoneForList, removePhone } from '../features/phones.js';
@@ -14,7 +14,7 @@ import { addPhoto, MAX_PHOTOS, photoList, removePhoto, sendPhoto } from '../feat
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
 import { answerForAdmin, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
-import { calendarForApp, googleApi, keepChannels, refreshCalendar, stopChannels, unhideAppointment } from '../features/calendar.js';
+import { addAppointment, calendarForApp, canWrite, googleApi, keepChannels, refreshCalendar, removeAppointment, stopChannels, unhideAppointment } from '../features/calendar.js';
 import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { vncReady } from '../realtime/vnc.js';
@@ -33,6 +33,11 @@ export async function adminRoutes(req, res, url, access) {
 
   if (p === '/api/beheer/batterij') return reply(200, h.batteryLog);
   if (p === '/api/beheer/status') return reply(200, statusView(h));
+  // The whole log for the app's Logboek, newest first; ?aantal= how many lines (more loads more)
+  if (p === '/api/beheer/logboek' && method === 'GET') {
+    const n = Math.min(LOG_MAX, Math.max(1, Number(url.searchParams.get('aantal')) || 300));
+    return reply(200, { log: h.state.log.slice(0, n).map((r) => ({ tijd: r.time, tekst: r.text })), totaal: h.state.log.length });
+  }
 
   // ── Profile ──
   if (p === '/api/beheer/profiel' && method === 'GET') return reply(200, profileView(h));
@@ -181,13 +186,23 @@ export async function adminRoutes(req, res, url, access) {
     const { id } = await body();
     return unhideAppointment(h, String(id || '')) ? reply(200, calendarForApp(h)) : reply(404, { fout: 'niet verstopt' });
   }
+  // Add an appointment straight in Google Agenda, or remove one (one occurrence of a repeating one)
+  if ((p === '/api/beheer/agenda/nieuw' || p === '/api/beheer/agenda/weg') && method === 'POST') {
+    const input = await body();
+    const by = phone ? phone.name : 'beheerpagina';
+    try {
+      if (p === '/api/beheer/agenda/weg') { await removeAppointment(h, String(input.id || ''), by); return reply(200, calendarForApp(h)); }
+      const id = await addAppointment(h, input, by);
+      return reply(200, { ...calendarForApp(h), id });
+    } catch (e) { return reply(e.status || 502, { fout: e.status ? e.message : `Google Agenda: ${e.message}` }); }
+  }
   if (p === '/api/beheer/google' && method === 'GET') {
     const g = h.google;
     if (!g) return reply(200, { mogelijk: googleEnabled, gekoppeld: false });
     try {
       const list = ((await googleApi(h, '/users/me/calendarList?minAccessRole=reader')).items || []).map((c) => ({ id: c.id, naam: c.summaryOverride || c.summary, hoofd: !!c.primary }));
-      return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: list });
-    } catch (e) { return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: [], fout: e.message }); }
+      return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: list, schrijven: canWrite(h) });
+    } catch (e) { return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: [], schrijven: canWrite(h), fout: e.message }); }
   }
   // The app links this household's own Google account: a one-time address to open in the browser
   if (p === '/api/beheer/google/koppel' && method === 'POST') {
@@ -249,7 +264,8 @@ function statusView(h) {
     thema: h.state.theme || null,
     laatsteBericht: messageForAdmin(h),
     antwoord: answerForAdmin(h),
-    log: h.state.log.slice(0, 30).map((r) => ({ tijd: r.time, tekst: r.text })),
+    // The 30 newest lines for the bell on Vandaag: taps on the screen are left out, or they would push the news away
+    log: h.state.log.filter((r) => !r.text.startsWith('Bediening op ')).slice(0, 30).map((r) => ({ tijd: r.time, tekst: r.text })),
   };
 }
 

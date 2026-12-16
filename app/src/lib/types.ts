@@ -25,9 +25,16 @@ export type Dagdelen = { ochtend: number; middag: number; avond: number; nacht: 
 export type Ritme = { ritme: Moment[]; dagdelen: Dagdelen; standaard: boolean };
 
 export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null;
+  eindDatum?: string;
   /** Hidden on the screens (held on the photo frame); can be put back. */
-  verstopt?: boolean };
-export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
+  verstopt?: boolean;
+  /** In a Google calendar the app may change: can be removed from the app. */
+  weghalen?: boolean;
+  /** One occurrence of a repeating appointment: removing it only removes this one. */
+  herhaalt?: boolean };
+/** `toevoegen` is missing on hubs from before appointments could be added in the app. */
+export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string;
+  toevoegen?: { kan: true } | { kan: false; reden: 'geen-google' | 'opnieuw-koppelen' } };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean;
   /** Set up the screen: the owner. */

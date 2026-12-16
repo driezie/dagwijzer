@@ -62,9 +62,9 @@ export function noteerEigen() {
 const vanMij = (g: Gebeurtenis) => g.regels.every((r) => eigen.some((t) => Math.abs(t - r.tijd) < EIGEN_MARGE));
 
 /** Is this event new since `sinds`? Technical lines and what this phone did itself never count. */
-export const isNieuw = (g: Gebeurtenis, sinds: number) => g.soort !== 'techniek' && g.tijd > sinds && !vanMij(g);
+export const isNieuw = (g: Gebeurtenis, sinds: number) => g.soort !== 'techniek' && g.soort !== 'bediening' && g.tijd > sinds && !vanMij(g);
 
-export type Soort = 'foto' | 'fotoWeg' | 'bericht' | 'antwoord' | 'afspraak' | 'routine' | 'telefoon' | 'scherm' | 'profiel' | 'agenda' | 'live' | 'techniek';
+export type Soort = 'foto' | 'fotoWeg' | 'bericht' | 'antwoord' | 'afspraak' | 'routine' | 'telefoon' | 'scherm' | 'profiel' | 'agenda' | 'live' | 'bediening' | 'techniek';
 
 export type Gebeurtenis = {
   /** Time of the newest line in the event: also its id in the address of the detail page. */
@@ -90,6 +90,8 @@ const REGELS: Regel[] = [
   { re: /^Opdracht klaargezet: bericht(?: \((.*)\))?$/, soort: 'bericht', icon: 'chat', titel: () => 'Bericht verstuurd', sub: (m) => (m[1] ? `"${m[1]}"` : undefined) },
   { re: /^Oma antwoordde: (.+)$/, soort: 'antwoord', icon: 'heart', titel: (m) => `Oma antwoordde "${m[1]}"` },
   { re: /^Afspraak verstopt( op de fotolijst)?: (.+)$/, soort: 'afspraak', icon: 'calendar', titel: (m) => `Afspraak verstopt${m[1] ? ' op de fotolijst' : ''}`, sub: (m) => m[2] },
+  { re: /^Afspraak toegevoegd(?: door (.+?))?: (.+) \((.+)\)$/, soort: 'afspraak', icon: 'calendar', titel: (m) => `Afspraak toegevoegd${m[1] ? ` door ${m[1]}` : ''}`, sub: (m) => m[2] },
+  { re: /^Afspraak weggehaald(?: door (.+?))?: (.+) \((.+)\)$/, soort: 'afspraak', icon: 'trash', titel: (m) => `Afspraak weggehaald${m[1] ? ` door ${m[1]}` : ''}`, sub: (m) => m[2] },
   { re: /^Afspraak teruggezet: (.+)$/, soort: 'afspraak', icon: 'calendar', titel: () => 'Afspraak teruggezet', sub: (m) => m[1] },
   { re: /^Dagritme terug naar het standaardritme$/, soort: 'routine', icon: 'clock', titel: () => 'Routines terug naar standaard' },
   { re: /^Dagritme opgeslagen \((\d+) momenten?\)$/, soort: 'routine', icon: 'clock', titel: () => 'Routines aangepast', sub: (m) => `${m[1]} ${m[1] === '1' ? 'moment' : 'momenten'}` },
@@ -106,6 +108,8 @@ const REGELS: Regel[] = [
   { re: /^(Scherm weer online|.+ weer online)$/, soort: 'scherm', icon: 'wifi', titel: () => 'Weer online', sub: (m) => (m[1] === 'Scherm weer online' ? 'Het scherm' : m[1].replace(/ weer online$/, '')) },
   { re: /^(.+) offline$/, soort: 'scherm', icon: 'wifiOff', titel: () => 'Niet bereikbaar', sub: (m) => m[1] },
   { re: /^(Nieuw scherm (?:ingesteld|gekoppeld|klaar).*|Nieuw gezin gemaakt met een nieuw scherm)$/, soort: 'scherm', icon: 'scherm', titel: (m) => m[1] },
+  // A tap on the screen (a day, a week, a tab, a button): "Bediening op Fotolijst: Profiel geopend"
+  { re: /^Bediening op (.+?): (.+)$/, soort: 'bediening', icon: 'scherm', titel: (m) => m[2], sub: (m) => (m[1] === 'Fotolijst' ? undefined : m[1]) },
   { re: /^Scherm weggehaald(?: \((.+)\))?$/, soort: 'scherm', icon: 'scherm', titel: () => 'Scherm weggehaald', sub: (m) => m[1] },
 ];
 
@@ -120,7 +124,7 @@ function lees(r: { tijd: number; tekst: string }): Gebeurtenis {
 /** Photos sent one after another by the same person (at most 10 minutes apart) form one event. */
 const SAMEN = 10 * 60e3;
 
-export function gebeurtenissen(s: Status | null | undefined, fotos: Foto[] = []): Gebeurtenis[] {
+export function gebeurtenissen(s: Pick<Status, 'log'> | null | undefined, fotos: Foto[] = []): Gebeurtenis[] {
   const uit: Gebeurtenis[] = [];
   for (const r of s?.log ?? []) {
     const g = lees(r);
@@ -149,3 +153,28 @@ export function dagKop(t: number, nu = Date.now()) {
   if (dag(t) === dag(nu - 864e5)) return 'Gisteren';
   return new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(t));
 }
+
+/* ---------- What the Logboek shows: chosen on this phone and kept ---------- */
+export type Keuze = { bediening: boolean; techniek: boolean };
+const KEUZE_SLEUTEL = 'nuenzo.logboek.keuze';
+let keuze: Keuze = (() => {
+  try {
+    const v = Platform.OS === 'web' ? globalThis.localStorage?.getItem(KEUZE_SLEUTEL) : SecureStore.getItem(KEUZE_SLEUTEL);
+    return { bediening: true, techniek: false, ...JSON.parse(v || '{}') };
+  } catch {
+    return { bediening: true, techniek: false };
+  }
+})();
+const keuzeLuisteraars = new Set<() => void>();
+const leesKeuze = () => keuze;
+/** Which kinds of lines the Logboek shows on this phone. Taps on the screen are shown unless you hide them. */
+export const useKeuze = () => useSyncExternalStore((f) => { keuzeLuisteraars.add(f); return () => { keuzeLuisteraars.delete(f); }; }, leesKeuze, leesKeuze);
+export function zetKeuze(k: Partial<Keuze>) {
+  keuze = { ...keuze, ...k };
+  keuzeLuisteraars.forEach((f) => f());
+  const w = JSON.stringify(keuze);
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(KEUZE_SLEUTEL, w);
+  else void SecureStore.setItemAsync(KEUZE_SLEUTEL, w).catch(() => {});
+}
+/** The whole log from the hub (GET /api/beheer/logboek): `aantal` lines, newest first, and how many there are. */
+export type Logboek = { log: { tijd: number; tekst: string }[]; totaal: number };

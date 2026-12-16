@@ -14,13 +14,13 @@ import { Icon, type IconName } from './icon';
 import { knopTik, type Speel, useIndruk, useSpeel } from './tik';
 
 /** The round or pill-shaped surface behind header buttons. */
-function Vorm({ children, style }: { children: ReactNode; style: object }) {
-  return <View style={[style, st.plat]}>{children}</View>;
+function Vorm({ children, style }: { children: ReactNode; style: object | (object | false)[] }) {
+  return <View style={[st.plat, style]}>{children}</View>;
 }
 
 /** An icon that plays its little move when pressed. Shared by every button here. */
 function IcoonDruk({ icon, label, onPress, speel = 'veer', kleur = 'ink', grootte = 20, stip, stipKleur = 'badInk', style, uit }: {
-  icon: IconName; label: string; onPress: () => void; speel?: Speel; kleur?: 'ink' | 'primary' | 'muted'; grootte?: number;
+  icon: IconName; label: string; onPress: () => void; speel?: Speel; kleur?: 'ink' | 'primary' | 'muted' | 'warnInk'; grootte?: number;
   stip?: boolean; stipKleur?: 'badInk' | 'groen'; style?: object; uit?: boolean;
 }) {
   const { stijl, speel: doe } = useSpeel(speel);
@@ -34,14 +34,16 @@ function IcoonDruk({ icon, label, onPress, speel = 'veer', kleur = 'ink', groott
 }
 
 /** Round toolbar button, 44 pt, with an optional dot for something new. */
-export function RondeKnop({ icon, label, onPress, speel, stip, stipKleur, uit }: {
+export function RondeKnop({ icon, label, onPress, speel, stip, stipKleur, uit, waarschuw }: {
   icon: IconName; label: string; onPress: () => void; speel?: Speel; stip?: boolean; stipKleur?: 'badInk' | 'groen'; uit?: boolean;
+  /** Something is wrong: the warning yellow behind the icon instead of the usual light blue. */
+  waarschuw?: boolean;
 }) {
   // The dot sits on top, outside the round clip, so it shows whole in the top right corner.
   return (
     <View style={st.rondVak}>
-      <Vorm style={st.rond}>
-        <IcoonDruk icon={icon} label={label} onPress={onPress} speel={speel} uit={uit} kleur="primary" style={st.vak} />
+      <Vorm style={[st.rond, waarschuw && st.waarschuw]}>
+        <IcoonDruk icon={icon} label={label} onPress={onPress} speel={speel} uit={uit} kleur={waarschuw ? 'warnInk' : 'primary'} style={st.vak} />
       </Vorm>
       {stip ? <View style={[st.stip, st.stipHoek, { backgroundColor: C[stipKleur ?? 'badInk'] }]} pointerEvents="none" /> : null}
     </View>
@@ -91,6 +93,7 @@ const st = stijlen(() => ({
   plat: { backgroundColor: C.primarySoft },
   rondVak: { width: Size.tap, height: Size.tap },
   rond: { width: Size.tap, height: Size.tap, borderRadius: Size.tap / 2, overflow: 'hidden' },
+  waarschuw: { backgroundColor: C.warnBg },
   groep: { height: Size.tap, borderRadius: Size.tap / 2, flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.xs, overflow: 'hidden' },
   vak: { width: Size.tap, height: Size.tap, alignItems: 'center', justifyContent: 'center' },
   stip: { position: 'absolute', top: Space.xs, right: Space.xs, width: 10, height: 10, borderRadius: 5, backgroundColor: C.badInk },

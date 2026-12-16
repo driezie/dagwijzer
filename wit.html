@@ -62,7 +62,7 @@
   body {
     background: var(--zwart); color: var(--ink);
     font: 500 3vmin/1.35 'Figtree', system-ui, sans-serif;
-    display: grid; grid-template-columns: 40fr 60fr; overflow: hidden;
+    display: grid; grid-template-columns: 40fr auto 60fr; overflow: hidden;
     user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; border: 0; cursor: pointer; }
@@ -131,21 +131,48 @@
   #klok .k-minwijzer { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
   #klok .k-as { fill: var(--ink); }
   #dag { font-size: 8.4vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-top: var(--s6); }
-  #datum { font-size: 3.4vmin; color: var(--zacht); margin-top: var(--s3); }
-  #dagdeel { display: inline-block; margin-top: var(--s5); padding: var(--s2) var(--s5); border-radius: 3vmin;
-             background: var(--blauw); color: var(--wit); font-size: 3vmin; }
+  #datum { font-size: 5.6vmin; font-weight: 600; letter-spacing: -0.02em; color: var(--zacht); margin-top: var(--s3); }  /* day and month only, larger (feedback 16 December 2026) */
   #tijd { font-size: 15vmin; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-top: var(--s5); font-variant-numeric: tabular-nums; }
   #weer { margin-top: var(--s5); padding: var(--s2) var(--s5); border-radius: 3vmin; background: var(--aqua); color: var(--zacht); font-size: 2.6vmin; }
   #weer:empty { display: none; }
+
+  /* ── Middle: a narrow column with the days of the week (concept, feedback 16 December 2026) ── */
+  .dagen { display: flex; flex-direction: column; width: 13vmin; padding: 0; gap: 0; background: var(--rij); min-height: 0;
+           overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: none;
+           scroll-snap-type: y mandatory; }  /* let go and it settles on a whole week */
+  .dagen::-webkit-scrollbar { display: none; }
+  /* One week fills the column exactly: a label on top, then Monday to Sunday */
+  .weekblok { box-sizing: border-box; flex: 0 0 100%; height: 100%; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; }
+  .weeknr { flex: none; height: 6vmin; display: grid; place-items: center; background: var(--wit); color: var(--ink);
+            font-size: 2.4vmin; font-weight: 600; letter-spacing: 0.02em; }
+  .dagen button { flex: 1 1 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+                  border-radius: 0; background: transparent; color: var(--wit); line-height: 1.1; }  /* square, edge to edge (Jelte) */
+  .dagen .dagknop b { font-size: 3.4vmin; font-weight: 600; }
+  .dagen .dagknop small { font-size: 2.4vmin; color: var(--grijs); font-variant-numeric: tabular-nums; }
+  .dagen .dagknop.voorbij { opacity: 0.55; }
+  /* Today, when another day is shown: the background of the agenda, so it reads as one with the list */
+  .dagen .dagknop.vandaag { background: var(--zwart); }
+  .dagen .dagknop.vandaag b { color: var(--aqua); }
+  .dagen .dagknop[aria-pressed="true"] { background: var(--wit); color: var(--ink); opacity: 1; }
+  .dagen .dagknop[aria-pressed="true"] b { color: var(--ink); }
+  .dagen .dagknop[aria-pressed="true"] small { color: var(--zacht); }
+  .dagen .dagknop:active { transform: scale(0.96); }
 
   /* ── Right: tabs, messages, profile and the day ── */
   .rechts { color: var(--wit); display: flex; flex-direction: column; min-height: 0; padding: var(--rand) var(--rand) 0; }
   .balk { display: flex; align-items: center; gap: var(--s4); }
   .tabs { display: flex; position: relative; background: var(--rij); border-radius: 5vmin; padding: var(--s2); flex: none; }
-  .tabs .schuif { position: absolute; top: var(--s2); bottom: var(--s2); left: 0; border-radius: 4vmin; background: var(--wit);
+  .tabs .schuif { position: absolute; top: var(--s2); bottom: var(--s2); left: 0; border-radius: 99999px; background: var(--wit);
                   transition: transform 320ms cubic-bezier(.2,.8,.2,1), width 320ms cubic-bezier(.2,.8,.2,1); }
-  .tab { min-width: 18vmin; padding: 0 var(--s6); min-height: 44px; height: 7.5vmin; border-radius: 4vmin; background: transparent; color: var(--grijs); font-size: 3vmin; }
+  .tab { min-width: 20vmin; padding: 0 var(--s6); min-height: 44px; height: 9vmin; border-radius: 99999px; background: transparent; color: var(--grijs); font-size: 3.4vmin; }  /* as tall as the profile button */
   .tab { position: relative; z-index: 1; transition: color 320ms; }
+  .tab[hidden] { display: none; }
+  .tabs[hidden], .terugknop[hidden] { display: none; }
+  /* Another day from the day column: the tabs make way for one clear way back */
+  .terugknop { display: flex; align-items: center; gap: var(--s3); flex: none; min-height: 44px; height: 11vmin;
+               padding: 0 var(--s7) 0 var(--s6); border-radius: 99999px; background: var(--wit); color: var(--ink); font-size: 3vmin; font-weight: 600; }
+  .terugknop svg { width: 2.6vmin; height: 2.6vmin; }
+  .terugknop:active { transform: scale(0.98); }
   .tab[aria-selected="true"] { color: var(--ink); }
   /* The list slides in softly after switching */
   @keyframes erin { from { opacity: 0; transform: translateY(3vmin); } to { transform: none; } }
@@ -175,7 +202,7 @@
   .lijst::-webkit-scrollbar { display: none; }
   .kop { color: var(--grijs); font-size: 2.8vmin; margin: var(--s3) 0 var(--s1); }
   .rij { display: grid; grid-template-columns: 11vmin 7vmin 1fr; align-items: center; gap: var(--s5); padding: var(--s3) var(--s5); border-radius: 4vmin; }
-  .rij .t { color: var(--grijs); font-size: 3vmin; font-variant-numeric: tabular-nums; }
+  .rij .t { color: var(--grijs); font-size: 3vmin; font-weight: 700; font-variant-numeric: tabular-nums; }
   /* "hele dag" on one line: a bit smaller so it fits the time column */
   /* "hele dag" as a small white tag next to the picture, on one line */
   .rij .t.heledag { justify-self: start; white-space: nowrap; font-size: 2.2vmin; font-weight: 600; line-height: 1;
@@ -184,6 +211,7 @@
   .rij .ico img { width: 100%; height: 100%; object-fit: contain; }
   .rij .titel { font-size: 3.6vmin; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rij .hint { color: var(--zacht); font-size: 2.8vmin; white-space: normal; text-wrap: pretty; }
+  .lijst .rij .hint { color: var(--grijs); }  /* on the dark list the soft colour was only about 2:1: now as clear as the times */
   .rij.klaar { opacity: 0.4; }
   /* On yellow the secondary text stays navy, for contrast */
   .rij.nu .hint, .week .dagrij.vandaag .dagnaam span, .week .dagrij.vandaag .wat, .vel .item.nieuw .van { color: var(--navy) !important; opacity: 0.8; }
@@ -239,6 +267,16 @@
   .profiel .avatar { width: 26vmin; height: 26vmin; font-size: 11vmin; }
   .profiel .naam { font-size: 6vmin; font-weight: 700; letter-spacing: -0.03em; margin-top: var(--s4); }
   .profiel .info { color: var(--grijs); font-size: 3.2vmin; }
+  #profielInfo { font-size: 4.2vmin; text-wrap: balance; }  /* larger (feedback 16 December 2026) */
+  .profiel .berichtknop { margin-top: var(--s4); height: 10vmin; padding: 0 var(--s7); font-size: 3.4vmin; font-weight: 600; }
+  .profiel .berichtknop svg { width: 4vmin; height: 4vmin; }
+  /* Unread message: a white ring around the profile button, since the messages sit behind it now */
+  .profielknop.nieuw .avatar { outline: 0.6vmin solid var(--wit); outline-offset: 0.3vmin; }
+  .profielknop { display: flex; align-items: center; gap: var(--s4); flex: none; padding: var(--s1) var(--s1) var(--s1) var(--s6); border-radius: 99999px;
+                 background: var(--rij); color: var(--wit); }
+  .profielknop .avatar { width: 10vmin; height: 10vmin; min-width: 56px; min-height: 56px; }
+  .profielknop .naam { font-size: 3.6vmin; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; max-width: 24vmin; overflow: hidden; text-overflow: ellipsis; }
+  .profielknop:active { transform: scale(0.98); }
   /* Week: days are buttons, with week navigation */
   .week .dagrij { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); width: 100%; text-align: left; font: inherit; color: inherit; border: 0; min-height: 44px; }
   .week .dagrij .dagtekst { grid-column: 1; grid-row: 1; min-width: 0; }
@@ -324,6 +362,10 @@
   .groteknop[hidden], .instelling[hidden] { display: none; }
   .groteknop.widget { position: relative; overflow: hidden; align-items: flex-end; min-height: 24vmin; flex: 1 1 0; padding: var(--s5) var(--s6);
                       background: var(--blauw); color: var(--wit); isolation: isolate; }
+  .fotorij { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); flex: none; }
+  .fotorij .groteknop.widget { aspect-ratio: 1 / 1; min-height: 0; height: auto; }
+  .gemaakt u { text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+  .gemaakt { margin-top: auto; text-align: center; color: var(--grijs); font-size: 2.2vmin; }  /* pushes the credit and the phone button to the bottom */
   .groteknop.widget .achter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 600ms ease; }
   .groteknop.widget .achter.zicht { opacity: 1; }
   .groteknop.widget::after { content: ''; position: absolute; inset: 0; z-index: -1;
@@ -419,25 +461,30 @@
     <div id="klok"></div>
     <h1 id="dag"></h1>
     <p id="datum"></p>
-    <p id="dagdeel"></p>
     <p id="tijd"></p>
     <p id="weer"></p>
   </section>
+
+  <!-- Concept: the days of this week between left and right, filling the full height (one week in view, scroll down for the next weeks) -->
+  <nav class="dagen" id="dagen" aria-label="Dagen van de week"></nav>
 
   <section class="rechts">
     <div class="balk">
       <div class="tabs" role="tablist">
         <span class="schuif" id="schuif" aria-hidden="true"></span>
         <button class="tab" role="tab" data-tab="vandaag" aria-selected="true">Vandaag</button>
-        <button class="tab" role="tab" data-tab="week" aria-selected="false">Week</button>
+        <button class="tab" role="tab" data-tab="morgen" aria-selected="false">Morgen</button>
+        <!-- The week overview is hidden for now (feedback 16 December 2026: Morgen instead of Week), not removed -->
+        <button class="tab" role="tab" data-tab="week" aria-selected="false" hidden>Week</button>
       </div>
-      <span class="ruimte"></span>
-      <button class="pil" id="knopBerichten" aria-label="Berichten bekijken">
-        <!-- Font Awesome Free 6.7.2 envelope (regular), CC BY 4.0, https://fontawesome.com/license/free -->
-        <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"/></svg>
-        Berichten <span class="teller" id="teller" hidden>1</span>
+      <button class="terugknop" id="knopTerug" hidden>
+        <!-- Font Awesome Free 6.7.2 chevron-left (solid), CC BY 4.0, https://fontawesome.com/license/free -->
+        <svg viewBox="0 0 320 512" fill="currentColor" aria-hidden="true"><path d="M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l192 192c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L77.3 256 246.6 86.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-192 192z"/></svg>
+        Terug naar vandaag
       </button>
-      <button class="avatar" id="knopProfiel" aria-label="Profiel"></button>
+      <span class="ruimte"></span>
+      <!-- A dark frame with picture and name: one big target instead of only the small circle (feedback 16 December 2026) -->
+      <button class="profielknop" id="knopProfiel" aria-label="Profiel openen"><span class="naam" id="knopNaam"></span><span class="avatar" id="knopAvatar"></span></button>
     </div>
     <div class="vastbericht" id="vastBericht" hidden></div>
     <div class="lijst" id="lijst"></div>
@@ -456,10 +503,18 @@
         <p class="naam" id="profielNaam"></p>
         <p class="info" id="profielInfo"></p>
         <p class="info" id="profielDag"></p>
+        <!-- Messages live here since 16 December 2026 (feedback oma and opa): the top bar stays calm -->
+        <button class="pil berichtknop" id="knopBerichten" aria-label="Berichten bekijken">
+          <!-- Font Awesome Free 6.7.2 envelope (regular), CC BY 4.0, https://fontawesome.com/license/free -->
+          <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"/></svg>
+          Berichten <span class="teller" id="teller" hidden>1</span>
+        </button>
       </div>
       <!-- For oma: a few big buttons. Settings for the family sit behind one small button at the bottom. -->
       <div class="instellingen">
         <!-- Two big photo widgets: a family photo behind, a dark gradient at the bottom, the words on top -->
+        <!-- Two square tiles side by side: most family photos are portrait or square (feedback 16 December 2026) -->
+        <div class="fotorij">
         <button class="groteknop widget" id="fotosNu">
           <img class="achter" alt="">
           <span><b>Foto's bekijken</b><small id="fotosNuTekst">Van de familie</small></span>
@@ -468,6 +523,8 @@
           <img class="achter" alt="">
           <span><b>Verjaardagen</b><small id="profielJarig"></small></span>
         </button>
+        </div>
+        <p class="gemaakt">Gemaakt door <u>Driezie Studio</u></p>
         <button class="koppelknop" id="knopKoppel">Telefoon koppelen</button>
         <div class="instelling" hidden><!-- not for oma: more room for the photos -->
           <p class="label">Letters</p>
@@ -613,6 +670,7 @@
     return v;
   };
   const el = (tag, cls, tekst) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; };
+  let gekozenDag = null, kolomWeek = 0, laatsteDagen = null, kolomDoel = null;
   let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '', laatsteBeeld = null;
 
   // Who this Dagwijzer belongs to. Built-in default; the hub may set another name and picture (see laadProfiel below)
@@ -620,15 +678,15 @@
   const PROFIELCACHE = 'dagwijzer-profiel';
   function toonNaam(naam) {
     const anders = $('profielNaam').textContent && $('profielNaam').textContent !== naam;
-    $('knopProfiel').textContent = $('profielLetter').textContent = naam.charAt(0).toUpperCase();
-    $('profielNaam').textContent = naam;
-    if (anders) [$('knopProfiel'), $('profielLetter'), $('profielNaam')].forEach(DW.zachtNieuw);
+    $('knopAvatar').textContent = $('profielLetter').textContent = naam.charAt(0).toUpperCase();
+    $('profielNaam').textContent = $('knopNaam').textContent = naam;
+    if (anders) [$('knopAvatar'), $('knopNaam'), $('profielLetter'), $('profielNaam')].forEach(DW.zachtNieuw);
   }
   // Profile picture; the initial stays underneath in case the picture does not load
   function toonFoto(url) {
     const f = new Image();
     f.onload = () => {
-      for (const a of [$('knopProfiel'), $('profielLetter')]) {
+      for (const a of [$('knopAvatar'), $('profielLetter')]) {
         const nieuw = `url("${url}")`;
         if (a.style.backgroundImage === nieuw) continue;  // the same picture: nothing moves
         const anders = a.classList.contains('foto');  // a new picture replaces an old one: fade it in softly
@@ -781,8 +839,7 @@
     tekenJarig(d);
     DW.analogeKlok($('klok'), d);
     $('dag').textContent = DW.cap(DW.dagNaam(d));
-    $('datum').textContent = DW.datum(d);
-    $('dagdeel').textContent = dd.naam;
+    $('datum').textContent = `${d.getDate()} ${DW.MAANDEN[d.getMonth()]}`;  // no year: not needed here
     $('tijd').textContent = DW.digitaal(d);
     const w = DW.WEER;
     $('weer').textContent = w ? `Buiten ${w.temp}° · ${w.label}` : '';
@@ -916,6 +973,85 @@
   function verversDag() {
     if (dagOpen && !$('velDag').hidden) DW.verversLijst($('dagItems'), dagRijen(dagOpen));
   }
+  // ── Right: tomorrow, the same rows as a day from the week ──
+  function morgenDag(d) { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() + 1); return m; }
+  function morgenLijst(d) {
+    const m = morgenDag(d);
+    return dagLijst(m, `Morgen, ${DW.dagNaam(m)} ${m.getDate()} ${DW.MAANDEN[m.getMonth()]}`, 'morgen');
+  }
+  // Any day chosen in the day column
+  function dagLijst(dag, kop, wanneer) {
+    const rijen = dagRijen(dag);
+    if (rijen.length === 1 && rijen[0].classList.contains('leeg')) rijen[0] = el('p', 'kop', `Er staat ${wanneer || 'die dag'} niets op de planning.`);
+    return [el('p', 'kop', kop || `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`), ...rijen];
+  }
+
+  // ── Middle: the day column. Monday to Sunday of this week (or next week), today marked, the shown day white ──
+  const dagStart = (x) => { const k = new Date(x); k.setHours(12, 0, 0, 0); return k; };
+  const dagenVerschil = (a, b) => Math.round((dagStart(a) - dagStart(b)) / 864e5);
+  const KORT = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+  function getoondeDag(d) {
+    if (tab === 'vandaag') return dagStart(d);
+    if (tab === 'morgen') return morgenDag(d);
+    if (tab === 'dag' && gekozenDag) return gekozenDag;
+    return null;
+  }
+  function tekenDagen(d) {
+    const getoond = getoondeDag(d);
+    const sleutel = [DW.datum(d), kolomWeek, getoond && DW.datum(getoond)].join('|');
+    if (sleutel === laatsteDagen) return;
+    // Four weeks, Monday to Sunday, one week in view. Scroll down for next week; letting go settles on a whole week
+    // (CSS scroll snap). Each week starts with its number, so you see where next week begins (feedback 16 December 2026)
+    const maandag = dagStart(d); maandag.setDate(maandag.getDate() - ((maandag.getDay() + 6) % 7));
+    const knoppen = [];
+    for (let w = 0; w < 4; w++) {
+      const blok = el('div', 'weekblok');
+      const eerste = new Date(maandag); eerste.setDate(maandag.getDate() + w * 7);
+      blok.append(el('p', 'weeknr', `Week ${weekNummer(eerste)}`));
+      for (let i = 0; i < 7; i++) {
+        const dag = new Date(eerste); dag.setDate(eerste.getDate() + i);
+        const n = dagenVerschil(dag, d);
+        const k = el('button', 'dagknop' + (n === 0 ? ' vandaag' : n < 0 ? ' voorbij' : ''));
+        k.append(el('b', null, KORT[dag.getDay()]), el('small', null, String(dag.getDate())));
+        k.setAttribute('aria-pressed', String(!!getoond && dagenVerschil(getoond, dag) === 0));
+        k.setAttribute('aria-label', `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`);
+        k.addEventListener('click', () => kiesDag(dag));
+        blok.append(k);
+      }
+      knoppen.push(blok);
+    }
+    const nieuweDag = !laatsteDagen || laatsteDagen.split('|')[0] !== DW.datum(d);
+    laatsteDagen = sleutel;
+    const top = $('dagen').scrollTop;
+    $('dagen').replaceChildren(...knoppen);
+    $('dagen').scrollTop = nieuweDag ? 0 : top;  // a new day starts at this week; otherwise stay on the week you scrolled to
+    if (kolomDoel != null) $('dagen').scrollTo({ top: kolomDoel, behavior: 'smooth' });  // a scroll back was underway: carry on
+  }
+  // Scroll the day column to the week that holds this day (0 = this week; tomorrow can be next week on a Sunday)
+  function naarWeekVan(dag) {
+    const d = DW.nu();
+    const maandag = dagStart(d); maandag.setDate(maandag.getDate() - ((maandag.getDay() + 6) % 7));
+    const week = Math.max(0, Math.floor(dagenVerschil(dag, maandag) / 7));
+    kolomDoel = week * $('dagen').clientHeight;
+    $('dagen').scrollTo({ top: kolomDoel, behavior: 'smooth' });
+    clearTimeout(naarWeekVan.klok); naarWeekVan.klok = setTimeout(() => { kolomDoel = null; }, 1000);
+  }
+  // ISO week number (the one on Dutch calendars)
+  function weekNummer(x) {
+    const t = new Date(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+  }
+  function kiesDag(dag) {
+    const n = dagenVerschil(dag, DW.nu());
+    if (n === 0) return kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if (n === 1) return kiesTab(document.querySelector('.tab[data-tab="morgen"]'));
+    tab = 'dag'; gekozenDag = dagStart(dag); laatsteNu = null;
+    document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', 'false'));
+    zetSchuif();
+    $('lijst').scrollTop = 0;
+    render(DW.nu(), true);
+  }
   function dagRijen(dag) {
     const items = uniek(DW.vandaag(dag));
     return items.length ? items.map((i) => {
@@ -945,21 +1081,25 @@
     if (!vol.hidden && vol.dataset.vanzelf && !(b && b.tekst && b.id === vol.dataset.vanzelf)) { stopVolGeluid(); verbergVol(); }
     setTimeout(nieuwBerichtVol, 0);
     $('knopBerichten').classList.toggle('nieuw', !!bericht);
+    $('knopProfiel').classList.toggle('nieuw', !!bericht);
 
     links(d, dd);
     diaTijd(d, dd);
     tekenVastBericht();
     verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
-    const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
+    tekenDagen(d);
+    const sleutel = JSON.stringify([tab, weekVerschuiving, gekozenDag && DW.datum(gekozenDag), DW.datum(d), bericht && bericht.id,
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))])
+        : tab === 'morgen' || tab === 'dag' ? DW.vandaag(getoondeDag(d)).map((i) => [i.tijd, i.titel, i.hint]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
-      const zelfdeBeeld = !animeer && laatsteBeeld === JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
-      laatsteBeeld = JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
+      const beeld = JSON.stringify([tab, weekVerschuiving, gekozenDag && DW.datum(gekozenDag), DW.datum(d)]);
+      const zelfdeBeeld = !animeer && laatsteBeeld === beeld;
+      laatsteBeeld = beeld;
       laatsteSleutel = sleutel;
-      const nieuw = tab === 'week' ? weekLijst(d) : vandaagLijst(s);
+      const nieuw = tab === 'week' ? weekLijst(d) : tab === 'morgen' ? morgenLijst(d) : tab === 'dag' ? dagLijst(gekozenDag) : vandaagLijst(s);
       if (zelfdeBeeld) DW.verversLijst(l, nieuw); else l.replaceChildren(...nieuw);
       if (animeer) {
         l.classList.remove('wissel'); void l.offsetWidth; l.classList.add('wissel');
@@ -979,19 +1119,26 @@
   // Tabs: the white indicator slides to the chosen tab, then the list slides in
   function zetSchuif() {
     const t = document.querySelector('.tab[aria-selected="true"]');
+    // A day from the column (not today or tomorrow): hide the tabs and show "Terug naar vandaag" instead
+    document.querySelector('.tabs').hidden = !t;
+    $('knopTerug').hidden = !!t;
+    if (!t) return;
     $('schuif').style.width = t.offsetWidth + 'px';
     $('schuif').style.transform = `translateX(${t.offsetLeft}px)`;
   }
   function kiesTab(t) {
+    // The day column follows, also when the tab was already chosen: back to the week of that day
+    naarWeekVan(t.dataset.tab === 'morgen' ? morgenDag(DW.nu()) : DW.nu());
     if (tab === t.dataset.tab) return;
-    tab = t.dataset.tab; laatsteNu = null;
+    tab = t.dataset.tab; laatsteNu = null; gekozenDag = null;
     document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
     zetSchuif();
     weekVerschuiving = 0;
-    if (tab === 'week') $('lijst').scrollTop = 0;
+    if (tab !== 'vandaag') $('lijst').scrollTop = 0;
     render(DW.nu(), true);
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => kiesTab(t)));
+  $('knopTerug').addEventListener('click', () => kiesTab(document.querySelector('.tab[data-tab="vandaag"]')));
 
   // One minute without touching the screen: close any open sheet and go back to Vandaag, at the top
   const TERUG_NA_MS = 60000;
@@ -1014,11 +1161,49 @@
     if (!$('velKoppel').hidden) return;  // linking a phone (downloading the app) can take a while
     if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
     if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if (kolomWeek) { kolomWeek = 0; tekenDagen(DW.nu()); }
+    if ($('dagen').scrollTop) $('dagen').scrollTo({ top: 0, behavior: 'smooth' });
     if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
   }, 5000);
   addEventListener('resize', zetSchuif);
   if (document.fonts) document.fonts.ready.then(zetSchuif);
   setTimeout(zetSchuif, 0);
+
+  // ── What the person does on the screen goes to the family's log on the phone (feedback 16 December 2026) ──
+  // Only what was tapped: a day, a week, a tab, a button. Never what a message or photo says.
+  function meld(tekst) {
+    try { DW.hubFetch('/api/tablet/bediening', { method: 'POST', body: JSON.stringify({ tekst }) }).catch(() => {}); } catch (e) { /* no hub */ }
+  }
+  const knopNaam = (k) => (k.getAttribute('aria-label') || k.textContent || '').replace(/\s+/g, ' ').trim();
+  document.addEventListener('click', (e) => {
+    const k = e.target.closest('button, [role="button"]');
+    if (!k) { if (e.target.closest('#dia')) meld('Fotoshow gesloten'); return; }
+    if (k.classList.contains('dagknop')) return meld(`${knopNaam(k)} bekeken`);
+    if (k.classList.contains('tab')) return meld(`${knopNaam(k)} bekeken`);
+    if (k.classList.contains('sluit')) {
+      const kop = k.closest('.vel') && k.closest('.vel').querySelector('h2');
+      return meld(`${kop && kop.textContent.trim() ? kop.textContent.trim() : 'Scherm'} gesloten`);
+    }
+    if (k.id === 'knopProfiel') return meld('Profiel geopend');
+    if (k.id === 'knopTerug') return meld('Terug naar vandaag');
+    const naam = knopNaam(k);
+    if (naam) meld(`Tikte op "${naam.slice(0, 60)}"`);
+  }, true);
+  // Scrolling through the weeks: one line when the column settles on another week, only when a finger moved it
+  let dagenAangeraakt = 0, gemeldeWeek = 0, weekKlok = null;
+  ['touchstart', 'pointerdown'].forEach((t) => $('dagen').addEventListener(t, () => { dagenAangeraakt = Date.now(); }, { passive: true }));
+  $('dagen').addEventListener('scroll', () => {
+    clearTimeout(weekKlok);
+    weekKlok = setTimeout(() => {
+      const blokken = $('dagen').querySelectorAll('.weekblok');
+      const i = Math.round($('dagen').scrollTop / Math.max(1, $('dagen').clientHeight));
+      if (i === gemeldeWeek || !blokken[i]) return;
+      gemeldeWeek = i;
+      if (Date.now() - dagenAangeraakt < 4000 && kolomDoel == null) {
+        meld(`${blokken[i].querySelector('.weeknr').textContent} bekeken${i === 0 ? ' (deze week)' : ''}`);
+      }
+    }, 700);
+  }, { passive: true });
 
   // Sheets: open with a button, close with "Sluiten" or by themselves after two minutes
   let velKlok = null;
@@ -1244,7 +1429,7 @@
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   $('knopProfiel').addEventListener('click', () => {
     const d = DW.nu(), s = DW.status(d);
-    $('profielInfo').textContent = `Het is ${DW.volledigeDatum(d)}.`;
+    $('profielInfo').textContent = `Het is ${DW.dagNaam(d)} ${d.getDate()}\u00a0${DW.MAANDEN[d.getMonth()]}\u00a0${d.getFullYear()}.`;  // e.g. woensdag 16 december 2026, kept on one line
     $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
     $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
     $('velProfiel').querySelector('.instellingen').scrollTop = 0;

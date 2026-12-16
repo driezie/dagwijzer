@@ -26,3 +26,11 @@ export function dagenTekst(dagen: number[]) {
   if (!dagen.length || dagen.length === 7) return 'Elke dag';
   return DAGEN.filter(([, , n]) => dagen.includes(n)).map(([k]) => k).join(', ');
 }
+
+/** A day as YYYY-MM-DD in Dutch time (pass `useNu()`; a bare `new Date()` in render gets memoised). */
+export const dagVan = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
+/** YYYY-MM-DD plus `n` days. */
+export const plusDagen = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** "donderdag 17 december" */
+export const dagLang = (iso: string) =>
+  new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z'));

@@ -10,7 +10,7 @@ import { SkeletRijen } from '@/components/ui/skelet';
 import { C, MaxWidth, Radius, Space } from '@/constants/theme';
 import { beeldBron, useHub } from '@/lib/api';
 import { uur } from '@/lib/format';
-import { gebeurtenissen } from '@/lib/logboek';
+import { gebeurtenissen, type Logboek } from '@/lib/logboek';
 import type { Fotos, Status } from '@/lib/types';
 
 const datumTijd = (t: number) =>
@@ -19,11 +19,13 @@ const datumTijd = (t: number) =>
 // One line of the activity log with all its context: for photos the photos themselves (who sent them, when,
 // with their text), for an answer the message it belongs to, and always what the hub noted.
 export default function GebeurtenisScherm() {
-  const { t } = useLocalSearchParams<{ t: string }>();
+  const { t, n } = useLocalSearchParams<{ t: string; n?: string }>();
   const { data: s, fout, bezig } = useHub<Status>('/api/beheer/status', 20000);
+  // The line itself comes from the whole log, as far as the Logboek had loaded it
+  const { data: lb0 } = useHub<Logboek>(`/api/beheer/logboek?aantal=${Number(n) || 300}`);
   const { data: f } = useHub<Fotos>('/api/beheer/fotos');
   const breed = Math.min(useWindowDimensions().width, MaxWidth) - Space.lg * 2;
-  const g = gebeurtenissen(s, f?.fotos).find((x) => String(x.tijd) === t);
+  const g = gebeurtenissen(lb0, f?.fotos).find((x) => String(x.tijd) === t);
   const lb = s?.laatsteBericht;
   const antwoordOp = g?.soort === 'antwoord' && lb && s?.antwoord?.id === lb.id ? lb : null;
 
@@ -31,7 +33,7 @@ export default function GebeurtenisScherm() {
     <Pagina titel={g?.soort === 'foto' ? (g.regels.length > 1 ? "Foto's" : 'Foto') : 'Details'} terug>
       {!s && bezig ? <Card><SkeletRijen aantal={3} /></Card> : null}
       {!s ? <Melding tekst={fout} fout /> : null}
-      {s && !g ? <Melding tekst="Deze regel staat niet meer in het logboek. De hub bewaart alleen de laatste regels." /> : null}
+      {s && lb0 && !g ? <Melding tekst="Deze regel staat niet meer in het logboek. De hub bewaart alleen de laatste regels." /> : null}
       {g ? (
         <>
           <View style={st.kop}>

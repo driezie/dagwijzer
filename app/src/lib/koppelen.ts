@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { hubOpenbaar, HubFout } from './api';
-import { bewaarSessie } from './session';
+import { bewaarSessie, getSessie, STANDAARD_HUB } from './session';
 
 /** `nieuwScherm`: the code was a new screen's, and this phone is now its owner. */
 type KoppelAntwoord = { sleutel: string; apparaat: { id: string; naam: string; eigenaar?: boolean }; nieuwScherm?: boolean };
@@ -85,4 +85,15 @@ export function leesKoppelLink(tekst: string): { code: string; hub?: string } | 
     // not a link
   }
   return null;
+}
+
+/**
+ * Development only: with EXPO_PUBLIC_DEV_KOPPELCODE set, a phone without a session pairs itself with that
+ * code and skips the short setup, so testing against a local hub needs no typing. Never in a release build.
+ */
+export async function devKoppel() {
+  const code = process.env.EXPO_PUBLIC_DEV_KOPPELCODE;
+  if (!__DEV__ || !code || getSessie()) return;
+  const j = await hubOpenbaar<KoppelAntwoord>(STANDAARD_HUB, '/api/app/koppel', { code: code.replace(/-/g, ''), naam: 'Dev', platform });
+  await bewaarSessie({ hub: STANDAARD_HUB, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam, ingesteld: true, eigenaar: !!j.apparaat.eigenaar });
 }

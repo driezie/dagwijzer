@@ -18,6 +18,9 @@ import { frameSendsPicture, frameWaitsForLive } from '../realtime/live.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Taps logged per household this hour (POST /api/tablet/bediening)
+const tapsLogged = new Map();
+
 const MAX_WAITERS = 20;  // long polls per household
 
 export async function screenRoutes(req, res, url) {
@@ -89,6 +92,18 @@ export async function screenRoutes(req, res, url) {
   }
 
   // ── Tablet and frames ──
+  // What the person does on the screen (a tab, a day, a week, the profile), as a line in the log for the family.
+  // Only what was tapped, never what a message or photo says. At most 600 lines an hour per household.
+  if (p === '/api/tablet/bediening' && method === 'POST') {
+    const text = textField((await readJson(req, 2000)).tekst, 120);
+    const now = Date.now(), c = tapsLogged.get(h.id) || { n: 0, since: now };
+    if (now - c.since > 3600e3) { c.n = 0; c.since = now; }
+    tapsLogged.set(h.id, c);
+    if (!text || c.n >= 600) return reply(200, { ok: false });
+    c.n++;
+    h.log(`Bediening op ${role === 'frame' ? frameName(h, who.screenId) : 'het scherm'}: ${text}`);
+    return reply(200, { ok: true });
+  }
   // A frame removes a photo: hold it 2 seconds in the slideshow and confirm
   if (p === '/api/tablet/foto/weg' && method === 'POST') {
     const { id } = await readJson(req, 2000);

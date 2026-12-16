@@ -18,6 +18,8 @@ type Google = {
   /** Chosen calendar ids; 'primary' is the main calendar of the account. */
   agendas?: string[];
   lijst?: { id: string; naam: string; hoofd: boolean }[];
+  /** The link may add and remove appointments; false for links from before that, missing on older hubs. */
+  schrijven?: boolean;
   fout?: string;
 };
 
@@ -86,6 +88,13 @@ export default function GoogleScherm() {
       ) : null}
       {g?.gekoppeld ? (
         <>
+          {g.schrijven === false ? (
+            <Card>
+              <T v="headline">Afspraken toevoegen vanuit de app</T>
+              <T v="subhead" kleur={C.muted}>Koppel Google nog een keer en geef toestemming om afspraken te bekijken en te bewerken. Dan kun je bij Agenda zelf afspraken toevoegen en weghalen.</T>
+              <Button label="Opnieuw koppelen" onPress={() => void koppel()} bezig={werk} />
+            </Card>
+          ) : null}
           <Groep titel="Gekoppeld account">
             <GroepRij titel={g.email ?? 'Google-account'} sub="De afspraken komen binnen" icon="calendar" />
           </Groep>

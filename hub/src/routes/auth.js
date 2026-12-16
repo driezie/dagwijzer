@@ -73,7 +73,8 @@ export async function authRoutes(req, res, url) {
       dropExpired(appStates);
       appStates.set(state, { returnTo, challenge, expires: Date.now() + 10 * 60e3 });
     }
-    const scope = goal === 'agenda' ? 'openid email https://www.googleapis.com/auth/calendar.readonly' : 'openid email';
+    // Agenda: read the calendars, and add or remove appointments from the app (calendar.events)
+    const scope = goal === 'agenda' ? 'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events' : 'openid email';
     const q = new URLSearchParams({
       client_id: config.googleClientId, redirect_uri: `${config.publicUrl}/auth/google/terug`, response_type: 'code', scope, state,
       ...(goal === 'agenda' ? { access_type: 'offline', prompt: 'consent' } : { prompt: 'select_account' }),
@@ -124,7 +125,8 @@ export async function authRoutes(req, res, url) {
         return redirect('/', [clearState, sessionCookie(req, config.publicUrl.startsWith('https'))]);
       }
       if (!t.refresh_token) throw new Error('Google gaf geen blijvende toegang; probeer opnieuw');
-      h.google = { email, refreshToken: t.refresh_token, accessToken: t.access_token, expiresAt: Date.now() + (t.expires_in || 3600) * 1000, calendarIds: ['primary'] };
+      // `scopes`: what the account allowed; whoever unticks "change appointments" at Google only gets reading
+      h.google = { email, refreshToken: t.refresh_token, accessToken: t.access_token, expiresAt: Date.now() + (t.expires_in || 3600) * 1000, calendarIds: ['primary'], scopes: String(t.scope || '') };
       h.saveGoogle();
       h.log(`Google Agenda gekoppeld: ${email}`);
       refreshCalendar(h); keepChannels(h);

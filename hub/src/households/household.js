@@ -44,6 +44,9 @@ export function emptyState() {
   };
 }
 
+// How many log lines a household keeps (newest first). Room for weeks of taps on the screens as well.
+export const LOG_MAX = 5000;
+
 export class Household {
   constructor(id, dir, state) {
     this.id = id;
@@ -96,9 +99,10 @@ export class Household {
     else fs.rmSync(this.file(FILES.google), { force: true });
   }
 
+  // The log keeps a lot: taps on the screens are in it too (feedback 16 December 2026); the app picks what to show
   log(text) {
     this.state.log.unshift({ time: Date.now(), text });
-    this.state.log = this.state.log.slice(0, 100);
+    this.state.log = this.state.log.slice(0, LOG_MAX);
     this.save();
     console.log(new Date().toISOString(), `[${this.id}]`, text);
   }

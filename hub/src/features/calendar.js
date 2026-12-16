@@ -37,21 +37,25 @@ const calendarIdsOf = (g) => (g.calendarIds && g.calendarIds.length ? g.calendar
 const appointmentId = (key) => crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
 const sortItems = (items) => items.sort((a, b) => (a.datum + (a.tijd || '00:00')).localeCompare(b.datum + (b.tijd || '00:00')));
 
-// Google expands repeats and exceptions itself (singleEvents)
+// Google expands repeats and exceptions itself (singleEvents). Besides the items it gives, per appointment in a
+// calendar we may change, where it lives in Google (so the app can remove it); that stays on the hub.
 async function fetchGoogle(h) {
   const from = new Date(Date.now() - 24 * 3600e3).toISOString();
   const to = new Date(Date.now() + config.calendarDays * 24 * 3600e3).toISOString();
-  const items = [];
+  const items = [], refs = new Map();
   for (const id of calendarIdsOf(h.google)) {
     const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin: from, timeMax: to, timeZone: config.timeZone, maxResults: '250' });
     const j = await googleApi(h, `/calendars/${encodeURIComponent(id)}/events?${q}`);
+    const writable = j.accessRole === 'owner' || j.accessRole === 'writer';
     for (const e of j.items || []) {
       if (e.status === 'cancelled' || !e.start) continue;
       const allDay = !!e.start.date;
       // With timeZone=Europe/Amsterdam, dateTime comes back in Dutch time, e.g. 2026-12-03T10:00:00+01:00
       const s = allDay ? e.start.date : e.start.dateTime, end = allDay ? e.end.date : e.end.dateTime;
+      const itemId = appointmentId(`g|${id}|${e.id}`);
+      if (writable) refs.set(itemId, { calendarId: id, eventId: e.id, repeats: !!e.recurringEventId });
       items.push({
-        id: appointmentId(`g|${id}|${e.id}`),
+        id: itemId,
         titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
         heleDag: allDay, datum: s.slice(0, 10), tijd: allDay ? null : s.slice(11, 16),
         eindDatum: end.slice(0, 10), eindTijd: allDay ? null : end.slice(11, 16),
@@ -59,7 +63,7 @@ async function fetchGoogle(h) {
       });
     }
   }
-  return sortItems(items);
+  return { items: sortItems(items), refs };
 }
 
 // ── Google push: Google calls the hub as soon as an appointment changes. A channel lasts at most a week;
@@ -171,10 +175,14 @@ async function fetchIcal() {
 
 async function fetchCalendarNow(h) {
   if (h.google && h.google.refreshToken) {
-    try { h.calendar = { items: await fetchGoogle(h), updatedAt: Date.now(), error: null, source: `Google (${h.google.email})` }; }
-    catch (e) { h.calendar = { ...h.calendar, error: e.message }; h.log(e.message); }
+    try {
+      const { items, refs } = await fetchGoogle(h);
+      h.calendar = { items, updatedAt: Date.now(), error: null, source: `Google (${h.google.email})` };
+      h.calendarRefs = refs;
+    } catch (e) { h.calendar = { ...h.calendar, error: e.message }; h.log(e.message); }
     return;
   }
+  h.calendarRefs = new Map();
   if (!h.isMain || !config.icalUrl) { h.calendar = { items: [], updatedAt: Date.now(), error: 'Nog geen agenda gekoppeld', source: null }; return; }
   try { h.calendar = { items: await fetchIcal(), updatedAt: Date.now(), error: null, source: 'iCal-link' }; }
   catch (e) { h.calendar = { ...h.calendar, error: `Agenda ophalen mislukt: ${e.message}` }; h.log(h.calendar.error); }
@@ -212,10 +220,16 @@ export function calendarForScreens(h) {
   const hidden = hiddenIds(h);
   return { ...wireCalendar(h), items: h.calendar.items.filter((i) => !hidden.has(i.id)), ritme: h.state.rhythm || null, dagdelen: h.state.dayParts || null };
 }
-// For the app: every appointment, the hidden ones marked, so they can be put back
+// For the app: every appointment, the hidden ones marked, so they can be put back, and the ones the app may remove.
+// `toevoegen` says whether the app can add appointments, and if not, why ('geen-google' or 'opnieuw-koppelen').
 export function calendarForApp(h) {
-  const hidden = hiddenIds(h);
-  return { ...wireCalendar(h), items: h.calendar.items.map((i) => (hidden.has(i.id) ? { ...i, verstopt: true } : i)) };
+  const hidden = hiddenIds(h), write = canWrite(h), refs = h.calendarRefs || new Map();
+  const items = h.calendar.items.map((i) => {
+    const ref = write ? refs.get(i.id) : null;
+    return { ...i, ...(hidden.has(i.id) ? { verstopt: true } : {}), ...(ref ? { weghalen: true, herhaalt: ref.repeats } : {}) };
+  });
+  const linked = !!(h.google && h.google.refreshToken);
+  return { ...wireCalendar(h), items, toevoegen: write ? { kan: true } : { kan: false, reden: linked ? 'opnieuw-koppelen' : 'geen-google' } };
 }
 const wireCalendar = (h) => ({ items: h.calendar.items, bijgewerkt: h.calendar.updatedAt, fout: h.calendar.error, ...(h.calendar.source ? { bron: h.calendar.source } : {}) });
 
@@ -244,4 +258,97 @@ function dropPastHidden(h) {
   const before = h.state.hiddenAppointments.length;
   h.state.hiddenAppointments = h.state.hiddenAppointments.filter((v) => (v.date || '') >= yesterday);
   if (h.state.hiddenAppointments.length !== before) h.save();
+}
+
+// ── Adding and removing appointments from the app, straight in Google Agenda ──
+// Needs the calendar.events scope; links made before that scope existed only read, and are asked to link again.
+const WRITE_SCOPE = /(^|\s)https:\/\/www\.googleapis\.com\/auth\/calendar(\.events)?(\s|$)/;
+export const canWrite = (h) => !!(h.google && h.google.refreshToken && WRITE_SCOPE.test(h.google.scopes || ''));
+
+/** An error with an HTTP status for the app; the message is shown as is. */
+class AppointmentError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+async function googleSend(h, method, apiPath, body) {
+  const r = await fetch(googleUrls.calendar + apiPath, {
+    method, headers: { Authorization: `Bearer ${await googleAccess(h)}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000),
+  });
+  if (r.ok) return r.status === 204 ? {} : r.json().catch(() => ({}));
+  const err = new AppointmentError(502, r.status === 403 ? 'Google staat niet toe dat deze agenda wordt aangepast.' : `Google Agenda gaf een fout (HTTP ${r.status}). Probeer het opnieuw.`);
+  err.google = r.status;
+  throw err;
+}
+
+// The calendar new appointments go in: one of the chosen calendars we may write in, the main calendar first,
+// so the appointment also comes onto the screens.
+async function writeCalendar(h) {
+  const chosen = calendarIdsOf(h.google);
+  const list = (await googleApi(h, '/users/me/calendarList?minAccessRole=writer')).items || [];
+  const fits = list.filter((c) => chosen.includes(c.id) || (c.primary && chosen.includes('primary')));
+  const c = fits.find((x) => x.primary) || fits[0];
+  return c ? (chosen.includes(c.id) ? c.id : 'primary') : null;
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const validDate = (s) => { const d = new Date(`${s}T12:00:00Z`); return DATE.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; };
+const addDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const clock = (m) => `${twoDigits(Math.floor(m / 60))}:${twoDigits(m % 60)}`;
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: config.timeZone });
+
+/** Checks what the app sent: a title, a day, and optionally a start time, end time and place. */
+export function checkNewAppointment(input) {
+  const titel = String(input.titel ?? '').trim().replace(/\s+/g, ' ');
+  const locatie = String(input.locatie ?? '').trim().replace(/\s+/g, ' ');
+  const datum = String(input.datum ?? ''), tijd = input.tijd ? String(input.tijd) : null, eindTijd = input.eindTijd ? String(input.eindTijd) : null;
+  if (!titel) throw new AppointmentError(400, 'Geef de afspraak een naam.');
+  if (titel.length > 120) throw new AppointmentError(400, 'De naam is te lang (hooguit 120 tekens).');
+  if (locatie.length > 120) throw new AppointmentError(400, 'De plaats is te lang (hooguit 120 tekens).');
+  if (!validDate(datum)) throw new AppointmentError(400, 'Kies een dag.');
+  if (datum < today()) throw new AppointmentError(400, 'Deze dag is al voorbij.');
+  if (datum > addDays(today(), 366)) throw new AppointmentError(400, 'Kies een dag binnen een jaar.');
+  if (tijd && !TIME.test(tijd)) throw new AppointmentError(400, 'De begintijd klopt niet.');
+  if (eindTijd && (!tijd || !TIME.test(eindTijd))) throw new AppointmentError(400, 'De eindtijd klopt niet.');
+  if (tijd && eindTijd && minutes(eindTijd) <= minutes(tijd)) throw new AppointmentError(400, 'De eindtijd moet na de begintijd liggen.');
+  return { titel, locatie, datum, tijd, eindTijd };
+}
+
+function googleEvent({ titel, locatie, datum, tijd, eindTijd }) {
+  const base = { summary: titel, ...(locatie ? { location: locatie } : {}), extendedProperties: { private: { nuenzo: 'app' } } };
+  if (!tijd) return { ...base, start: { date: datum }, end: { date: addDays(datum, 1) } };
+  // Without an end time: an hour, at most until midnight
+  const end = eindTijd || clock(Math.min(minutes(tijd) + 60, 23 * 60 + 59));
+  return { ...base, start: { dateTime: `${datum}T${tijd}:00`, timeZone: config.timeZone }, end: { dateTime: `${datum}T${end}:00`, timeZone: config.timeZone } };
+}
+
+const notWritable = (h) => new AppointmentError(409, h.google && h.google.refreshToken
+  ? 'Koppel Google Agenda opnieuw, dan mag de app ook afspraken toevoegen.'
+  : 'Koppel eerst Google Agenda bij Instellingen.');
+
+/** Puts a new appointment in Google Agenda and fetches the calendar again, so the screens show it at once. Gives its id. */
+export async function addAppointment(h, input, by) {
+  const a = checkNewAppointment(input);
+  if (!canWrite(h)) throw notWritable(h);
+  const calendarId = await writeCalendar(h);
+  if (!calendarId) throw new AppointmentError(409, 'In de gekozen agenda\'s mag de app niets toevoegen. Zet bij Google Agenda je eigen agenda aan.');
+  const ev = await googleSend(h, 'POST', `/calendars/${encodeURIComponent(calendarId)}/events`, googleEvent(a));
+  h.log(`Afspraak toegevoegd${by ? ` door ${by}` : ''}: ${a.titel} (${a.datum}${a.tijd ? ` ${a.tijd}` : ''})`);
+  await refreshCalendar(h);
+  return appointmentId(`g|${calendarId}|${ev.id}`);
+}
+
+/** Removes an appointment from Google Agenda (one occurrence of a repeating one) and fetches the calendar again. */
+export async function removeAppointment(h, id, by) {
+  if (!canWrite(h)) throw notWritable(h);
+  const ref = (h.calendarRefs || new Map()).get(id), item = h.calendar.items.find((x) => x.id === id);
+  if (!ref || !item) throw new AppointmentError(404, 'Deze afspraak staat niet meer in de agenda, of de app mag hem niet weghalen.');
+  try {
+    await googleSend(h, 'DELETE', `/calendars/${encodeURIComponent(ref.calendarId)}/events/${encodeURIComponent(ref.eventId)}`);
+  } catch (e) {
+    if (e.google !== 404 && e.google !== 410) throw e;  // already gone in Google: fine
+  }
+  h.log(`Afspraak weggehaald${by ? ` door ${by}` : ''}: ${item.titel} (${item.datum}${item.tijd ? ` ${item.tijd}` : ''})`);
+  await refreshCalendar(h);
 }

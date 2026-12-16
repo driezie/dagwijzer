@@ -74,8 +74,15 @@ export default function Vandaag() {
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
       rechts={
-        <RondeKnop icon="bell" speel="wiebel" stip={nieuw > 0} stipKleur="groen" onPress={() => router.push('/logboek')}
-          label={nieuw ? `Logboek, ${nieuw === 1 ? '1 nieuwe melding' : `${nieuw} nieuwe meldingen`}` : 'Logboek, wat er gebeurd is'} />
+        <View style={st.kopKnoppen}>
+          {/* Frame offline: a yellow round button with the crossed-out wifi, straight to the help page. */}
+          {aan === false ? (
+            <RondeKnop icon="wifiOff" waarschuw speel="wiebel" onPress={() => router.push('/onderhoud')}
+              label={`De fotolijst is niet bereikbaar.${s?.lijst.laatst ? ` Laatst gezien ${geleden(s.lijst.laatst)}.` : ''} Tik voor hulp.`} />
+          ) : null}
+          <RondeKnop icon="bell" speel="wiebel" stip={nieuw > 0} stipKleur="groen" onPress={() => router.push('/logboek')}
+            label={nieuw ? `Logboek, ${nieuw === 1 ? '1 nieuwe melding' : `${nieuw} nieuwe meldingen`}` : 'Logboek, wat er gebeurd is'} />
+        </View>
       }
       overlay={!profielKlaar ? <SkeletHeld size={88} /> : (
         <Pressable onPress={() => router.push('/profiel')} accessibilityRole="button"
@@ -90,27 +97,12 @@ export default function Vandaag() {
       {fout && !s ? <Melding tekst={fout} fout /> : null}
 
       <View style={st.acties}>
-        <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/berichten')} />
+        <Actie icon="calendar" titel="Agenda bekijken" primair onPress={() => router.navigate('/agenda')} />
         <Actie icon="camera2" titel="Foto toevoegen" onPress={() => router.push('/fotos')} />
         <Actie icon="live" titel="Meekijken" onPress={() => router.push('/live')} />
-        <Actie icon="clock" titel="Routines" onPress={() => router.push('/ritme')} />
+        <Actie icon="chat" titel="Bericht sturen" onPress={() => router.push('/berichten')} />
       </View>
 
-      {/* Only when something is wrong: a frame that is on needs no card (Meekijken is right above). */}
-      {aan === false ? (
-        <Beweeg>
-          <Card toon="warnBg" onPress={() => router.push('/onderhoud')} label="De fotolijst is niet bereikbaar. Tik voor hulp." hint="Opent hulp bij problemen">
-            <View style={st.rij}>
-              <IconTile icon="wifiOff" kleur="warnInk" bg="warnBg" />
-              <View style={st.tekst}>
-                <T v="headline">De fotolijst is niet bereikbaar</T>
-                <T v="subhead" kleur={C.muted}>{`${s?.lijst.laatst ? `Laatst gezien ${geleden(s.lijst.laatst)}. ` : ''}Tik voor hulp`}</T>
-              </View>
-              <Icon name="chevron" size={14} kleur="muted" />
-            </View>
-          </Card>
-        </Beweeg>
-      ) : null}
 
       <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/berichten')} /> : undefined}>
         <BerichtKaart s={s} nieuw={() => router.push('/berichten')} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
@@ -139,25 +131,31 @@ export default function Vandaag() {
 }
 
 /**
- * A big, plain button with an icon: the four main things to do. Quiet, in the same colours as the cards on
+ * A big, plain button with an icon: the four main things to do. `primair` (the agenda, top left) is navy
+ * with white text and a light blue tile, so the most used thing stands out.
+ * The others are plain. Quiet, in the same colours as the cards on
  * this page (surface with a hairline, the soft icon tile), so they do not shout. Same tile size and outline
  * icons as those cards, so the icons sit in proportion with the text. The icon plays a little move when tapped.
  */
-function Actie({ icon, titel, onPress }: { icon: IconName; titel: string; onPress: () => void }) {
-  const { stijl, speel } = useSpeel(icon === 'clock' ? 'rond' : icon === 'camera2' ? 'kantel' : 'sprong');
+function Actie({ icon, titel, onPress, primair }: { icon: IconName; titel: string; onPress: () => void; primair?: boolean }) {
+  const { stijl, speel } = useSpeel(icon === 'camera2' ? 'kantel' : 'sprong');
   return (
     <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
-      style={({ pressed }) => [st.actie, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}><IconTile icon={icon} /></Animated.View>
-      <T v="headline">{titel}</T>
+      style={({ pressed }) => [st.actie, primair && st.primair, pressed && { opacity: 0.85 }]}>
+      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}>
+        {primair ? <IconTile icon={icon} kleur="opTegel" bg="lichtblauw" /> : <IconTile icon={icon} />}
+      </Animated.View>
+      <T v="headline" kleur={primair ? C.onActie : C.ink}>{titel}</T>
     </Pressable>
   );
 }
 
 const st = stijlen(() => ({
+  kopKnoppen: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
     backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
+  primair: { backgroundColor: C.actie, borderColor: C.actie },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },

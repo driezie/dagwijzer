@@ -7,12 +7,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ServerWeg } from '@/components/server-weg';
 import { C, Radius, useThema } from '@/constants/theme';
 import { useAppUpdates } from '@/lib/app-update';
+import { devKoppel } from '@/lib/koppelen';
 import { laadSessie, useSessie } from '@/lib/session';
 import { startStroom } from '@/lib/stroom';
 import { useVolgTelefoon } from '@/lib/weergave';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-void laadSessie();
+// Development: pair by itself with EXPO_PUBLIC_DEV_KOPPELCODE (lib/koppelen.ts)
+void laadSessie().then(() => devKoppel()).catch(() => {});
 
 /**
  * Every screen is drawn inside this: when the look changes (light or dark), the key changes and the screen
@@ -62,7 +64,7 @@ export default function RootLayout() {
           <Stack.Screen name="foto" options={blad} />
           <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.black } }} />
           <Stack.Screen name="thema" options={detail} />
-          <Stack.Screen name="agenda" options={detail} />
+          <Stack.Screen name="afspraak" options={blad} />
           <Stack.Screen name="google" options={detail} />
           <Stack.Screen name="weergave" options={detail} />
           <Stack.Screen name="ritme" options={detail} />

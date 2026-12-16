@@ -97,12 +97,12 @@ export function toLegacyState(s, pending = []) {
 
 export function convertLegacyGoogle(g) {
   if (!g) return null;
-  return { email: g.email, refreshToken: g.refresh_token, accessToken: g.access_token, expiresAt: g.verloopt, calendarIds: g.agendas || ['primary'],
+  return { email: g.email, refreshToken: g.refresh_token, accessToken: g.access_token, expiresAt: g.verloopt, calendarIds: g.agendas || ['primary'], scopes: g.scopes || '',
     channelToken: g.kanaalToken, channels: (g.kanalen || []).map((k) => ({ calendarId: k.agenda, id: k.id, resourceId: k.resourceId, expiresAt: k.verloopt })) };
 }
 export function toLegacyGoogle(g) {
   if (!g) return null;
-  return { email: g.email, refresh_token: g.refreshToken, access_token: g.accessToken, verloopt: g.expiresAt, agendas: g.calendarIds,
+  return { email: g.email, refresh_token: g.refreshToken, access_token: g.accessToken, verloopt: g.expiresAt, agendas: g.calendarIds, scopes: g.scopes || '',
     kanaalToken: g.channelToken, kanalen: (g.channels || []).map((k) => ({ agenda: k.calendarId, id: k.id, resourceId: k.resourceId, verloopt: k.expiresAt })) };
 }
 
