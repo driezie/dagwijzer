@@ -33,23 +33,54 @@ export const notificationSettings = (phone) => Object.fromEntries(NOTIFICATION_K
 // Push to the phones of this household that want this kind
 export async function push(household, kind, title, body, url = '/') {
   const targets = household.state.phones.filter((p) => p.push && notificationSettings(p)[kind]);
-  for (let i = 0; i < targets.length; i += 100) {
-    const batch = targets.slice(i, i + 100);
-    try {
-      const r = await fetch(config.expoPushUrl, {
-        method: 'POST', signal: AbortSignal.timeout(15000),
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(config.expoToken ? { Authorization: `Bearer ${config.expoToken}` } : {}) },
-        body: JSON.stringify(batch.map((p) => ({ to: p.push, title, body, data: { url, soort: kind }, sound: 'default', priority: 'high', channelId: 'standaard' }))),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { household.log(`Pushmelding mislukt (${r.status}): ${title}`); continue; }
-      (Array.isArray(j.data) ? j.data : []).forEach((ticket, n) => {
-        if (ticket && ticket.status === 'error' && ticket.details && ticket.details.error === 'DeviceNotRegistered' && batch[n]) {
-          batch[n].push = null; household.save();
-          household.log(`Pushmelding: ${batch[n].name} krijgt geen meldingen meer (app weg of meldingen uit)`);
-        }
-      });
-      household.log(`Pushmelding verstuurd: ${title} (${batch.length} telefoon${batch.length === 1 ? '' : 's'})`);
-    } catch (e) { household.log(`Pushmelding mislukt: ${e.message}`); }
-  }
+  for (let i = 0; i < targets.length; i += 100) await sendPush(household, targets.slice(i, i + 100), title, body, { url, soort: kind });
+}
+
+const expoHeaders = () => ({ 'Content-Type': 'application/json', Accept: 'application/json', ...(config.expoToken ? { Authorization: `Bearer ${config.expoToken}` } : {}) });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Send to these phones (at most 100). Returns per phone { phone, ok, reason, id }; logs what went wrong.
+// Expo taking a notification is not delivery: a while later its receipt says whether Apple or Google delivered it.
+export async function sendPush(household, phones, title, body, data = {}, { checkReceipts = true } = {}) {
+  let tickets;
+  try {
+    const r = await fetch(config.expoPushUrl, {
+      method: 'POST', signal: AbortSignal.timeout(15000), headers: expoHeaders(),
+      body: JSON.stringify(phones.map((p) => ({ to: p.push, title, body, data, sound: 'default', priority: 'high', channelId: 'standaard' }))),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { household.log(`Pushmelding mislukt (${r.status}): ${title}`); return phones.map((phone) => ({ phone, ok: false, reason: `Expo gaf ${r.status}` })); }
+    tickets = Array.isArray(j.data) ? j.data : [];
+  } catch (e) { household.log(`Pushmelding mislukt: ${e.message}`); return phones.map((phone) => ({ phone, ok: false, reason: e.message })); }
+  const results = phones.map((phone, n) => {
+    const t = tickets[n] || {};
+    if (t.status === 'ok') return { phone, ok: true, id: t.id };
+    const reason = (t.details && t.details.error) || t.message || 'onbekend';
+    if (reason === 'DeviceNotRegistered') { phone.push = null; household.save(); household.log(`Pushmelding: ${phone.name} krijgt geen meldingen meer (app weg of meldingen uit)`); }
+    else household.log(`Pushmelding niet aangenomen voor ${phone.name}: ${reason}`);
+    return { phone, ok: false, reason };
+  });
+  household.log(`Pushmelding verstuurd: ${title} (${phones.length} telefoon${phones.length === 1 ? '' : 's'})`);
+  if (checkReceipts) void checkDelivery(household, results, title);
+  return results;
+}
+
+// Ask Expo whether Apple/Google delivered; log only what failed. Returns the results with ok/reason filled in from the receipts.
+export async function checkDelivery(household, results, title, delay = config.receiptDelayMs) {
+  const ids = results.filter((x) => x.ok && x.id).map((x) => x.id);
+  if (!config.expoReceiptsUrl || !ids.length) return results;
+  await wait(delay);
+  try {
+    const r = await fetch(config.expoReceiptsUrl, { method: 'POST', signal: AbortSignal.timeout(15000), headers: expoHeaders(), body: JSON.stringify({ ids }) });
+    const receipts = ((await r.json().catch(() => ({}))).data) || {};
+    for (const x of results) {
+      const rc = x.id && receipts[x.id];
+      if (!rc) { if (x.ok && x.id) x.pending = true; continue; }
+      if (rc.status === 'ok') { x.delivered = true; continue; }
+      x.ok = false; x.reason = (rc.details && rc.details.error) || rc.message || 'onbekend';
+      if (x.reason === 'DeviceNotRegistered') { x.phone.push = null; household.save(); }
+      household.log(`Pushmelding niet afgeleverd bij ${x.phone.name}: ${title} (${x.reason}${rc.message && rc.message !== x.reason ? `: ${String(rc.message).slice(0, 120)}` : ''})`);
+    }
+  } catch (e) { household.log(`Pushmelding: afleverbewijs ophalen mislukt (${e.message})`); }
+  return results;
 }

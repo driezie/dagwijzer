@@ -50,6 +50,9 @@ export const config = {
   // App on family phones: push via Expo; APP_DEV=aan also allows exp:// (Expo Go) as the Google return address
   expoToken: env.EXPO_ACCESS_TOKEN || '',
   expoPushUrl: env.EXPO_PUSH_URL || 'https://exp.host/--/api/v2/push/send',
+  // Where Expo says whether Apple or Google really delivered a notification. Off when a test sets its own push URL.
+  expoReceiptsUrl: env.EXPO_RECEIPTS_URL || (env.EXPO_PUSH_URL ? '' : 'https://exp.host/--/api/v2/push/getReceipts'),
+  receiptDelayMs: Number(env.PUSH_BEWIJS_SEC || 15) * 1000,
   appDev: isOn(env.APP_DEV),
   // Where the app can be installed (TestFlight, later the App Store); only https links
   appDownloadUrl: /^https:\/\//.test(env.APP_DOWNLOAD_URL || '') ? env.APP_DOWNLOAD_URL : '',

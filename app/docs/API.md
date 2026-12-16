@@ -122,7 +122,8 @@ De beheerpagina krijgt een kaart **Telefoons met de app**: lijst, knop "Ontkoppe
 
 ## 6. Pushmeldingen
 
-- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto, agenda } }`
+- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto, agenda, slaap } }`
+- `POST /api/app/push/test` (app-sleutel) stuurt een testmelding naar deze telefoon en wacht kort op het afleverbewijs van Expo: `{ afgeleverd: true | false | null, reden }` (null = nog niet bekend). 409 zonder pushtoken, 429 binnen 20 s na de vorige. Elke pushmelding wordt na 15 s nagekeken; wat Apple of Google niet afleverde, komt met reden in het logboek.
   → `{ ok: true, meldingen }`. `token: null` = geen meldingen meer naar deze telefoon.
   Token moet passen op `/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/`.
 - De hub stuurt via `POST https://exp.host/--/api/v2/push/send` (array van berichten, max 100 per verzoek).

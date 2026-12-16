@@ -21,10 +21,15 @@ const expo = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => { body += d; });
   req.on('end', () => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    // Receipts: ticket 'kapot' was not delivered by Apple (bad credentials), the others were
+    if (req.url === '/bewijs') {
+      const { ids } = JSON.parse(body);
+      return res.end(JSON.stringify({ data: Object.fromEntries(ids.map((id) => [id, id === 'kapot' ? { status: 'error', message: 'Apple weigert', details: { error: 'InvalidCredentials' } } : { status: 'ok' }])) }));
+    }
     const berichten = JSON.parse(body);
     pushes.push(...berichten);
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ data: berichten.map((b) => (b.to.includes('Weg') ? { status: 'error', details: { error: 'DeviceNotRegistered' } } : { status: 'ok', id: 'x' })) }));
+    res.end(JSON.stringify({ data: berichten.map((b) => (b.to.includes('Weg') ? { status: 'error', details: { error: 'DeviceNotRegistered' } } : { status: 'ok', id: b.to.includes('Kapot') ? 'kapot' : 'x' })) }));
   });
 }).listen(expoPoort);
 
@@ -33,7 +38,7 @@ const hub = spawn(process.execPath, ['server.js'], {
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
     BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', LIJST_TEST_TOKEN: 'test-testlijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
-    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '', PAGINA_STIL_SEC: '2' },
+    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, EXPO_RECEIPTS_URL: `http://127.0.0.1:${expoPoort}/bewijs`, PUSH_BEWIJS_SEC: '0.3', APP_DEV: '', PAGINA_STIL_SEC: '2' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let uitvoer = '';
@@ -418,6 +423,17 @@ try {
   const pt = await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { batterij: false, onzin: true } }, sleutel });
   check('pushtoken bewaren', pt.status === 200 && pt.json.meldingen.batterij === false && pt.json.meldingen.foto === true && !('onzin' in pt.json.meldingen), JSON.stringify(pt.json));
   check('/api/app/ik meldt push: true', (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === true);
+  // Test notification: delivered, then too soon again, then a token Apple refuses
+  const test1 = await vraag('/api/app/push/test', { body: {}, sleutel });
+  check('testmelding afgeleverd', test1.status === 200 && test1.json.afgeleverd === true, JSON.stringify(test1.json));
+  check('testmelding kwam bij Expo', pushes.some((b) => b.title === 'Testmelding' && b.to === 'ExponentPushToken[abc123]'));
+  check('testmelding niet te vaak', (await vraag('/api/app/push/test', { body: {}, sleutel })).status === 429);
+  await vraag('/api/app/push', { body: { token: 'ExpoPushToken[Kapot]' }, sleutel });
+  await wacht(20500);
+  const test2 = await vraag('/api/app/push/test', { body: {}, sleutel });
+  check('testmelding die Apple weigert', test2.json.afgeleverd === false && test2.json.reden === 'InvalidCredentials', JSON.stringify(test2.json));
+  check('log: niet afgeleverd met reden', (await vraag('/api/beheer/status', { cookie })).json.log.some((r) => /niet afgeleverd bij .*InvalidCredentials/.test(r.tekst)));
+  await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]' }, sleutel });
   await vraag('/api/app/push', { body: { token: 'ExpoPushToken[Weg]' }, sleutel: tweede.json.sleutel });
   // A photo through the family link → push to both phones; Expo says the second one is gone
   const familie = (await vraag('/api/beheer/fotos', { cookie })).json.familieToken;
@@ -441,8 +457,9 @@ try {
   check('fotolijst haalt een foto weg', (await fetch(BASIS + '/api/tablet/foto/weg', { method: 'POST', headers: { Authorization: 'Bearer test-lijst-token-1234567890' }, body: JSON.stringify({ id: derdeFoto.foto.id }) })).status === 200);
   const naWeg = await (await fetch(BASIS + '/api/tablet/fotos', { headers: { Authorization: 'Bearer test-lijst-token-1234567890' } })).json();
   check('weggehaalde foto\'s staan niet meer in de lijst', !naWeg.fotos.some((f) => f.id === tweedeFoto.foto.id || f.id === derdeFoto.foto.id) && naWeg.fotos.some((f) => f.id === famId));
-  for (let i = 0; i < 30 && pushes.length < 2; i++) await wacht(100);
-  const p1 = pushes.find((b) => b.to === 'ExponentPushToken[abc123]');
+  const fotoPushes = () => pushes.filter((b) => b.title === 'Nieuwe foto');
+  for (let i = 0; i < 30 && fotoPushes().length < 2; i++) await wacht(100);
+  const p1 = fotoPushes().find((b) => b.to === 'ExponentPushToken[abc123]');
   check('pushmelding nieuwe foto', p1 && p1.title === 'Nieuwe foto' && p1.body === 'Kees stuurde een foto' && p1.data.url === '/fotos' &&
     p1.data.soort === 'foto' && p1.channelId === 'standaard' && p1.priority === 'high' && p1.sound === 'default', JSON.stringify(pushes));
   await wacht(300);

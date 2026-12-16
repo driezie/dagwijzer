@@ -48,6 +48,20 @@ export default function MeldingenScherm() {
     } finally { setBezig(false); }
   }
 
+  // Send a test notification and tell what Apple or Google did with it (the hub waits for the receipt)
+  const [testBezig, setTestBezig] = useState(false);
+  async function test() {
+    setTestBezig(true); setMelding(null);
+    try {
+      const r = await hub<{ afgeleverd: boolean | null; reden: string | null }>('/api/app/push/test', {});
+      if (r.afgeleverd === true) setMelding({ tekst: 'De testmelding is afgeleverd. Zie je hem niet? Kijk dan of Focus aanstaat, of dat meldingen voor nu en zo aanstaan in de instellingen van je telefoon.' });
+      else if (r.afgeleverd === null) setMelding({ tekst: 'De testmelding is verstuurd. Of hij is aangekomen, is nog niet bekend.' });
+      else setMelding({ tekst: `De testmelding kwam niet aan (${r.reden ?? 'onbekend'}). Dit staat ook in het logboek.`, fout: true });
+    } catch (e) {
+      setMelding({ tekst: (e as Error).message, fout: true });
+    } finally { setTestBezig(false); }
+  }
+
   return (
     <Pagina titel="Meldingen" terug>
       {/* Until the hub has answered: a skeleton in the shape of the list, so nothing pops in afterwards. */}
@@ -59,6 +73,7 @@ export default function MeldingenScherm() {
             : 'Je telefoon waarschuwt je als er iets is.'}>
             <SchakelRij titel="Meldingen" waarde={aan} uit={bezig} kies={(v) => void zet(v)} />
             {toestand === 'geweigerd' ? <GroepRij titel="Instellingen openen" onPress={() => void Linking.openSettings()} /> : null}
+            {aan ? <GroepRij titel={testBezig ? 'Testmelding versturen…' : 'Stuur een testmelding'} onPress={testBezig ? undefined : () => void test()} /> : null}
           </Groep>
           <Groep titel="Waarvoor" metIcoon={false}>
             {SOORTEN.map((s) => (

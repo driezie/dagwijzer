@@ -5,7 +5,7 @@ import { pairAttempts, pairFailures, tooManyAttempts, windowOf } from '../limits
 import { canCreateHousehold, createHousehold, mainHousehold } from '../households/registry.js';
 import { createPhone, PLATFORMS, phoneForApp, removePhone } from '../features/phones.js';
 import { linkScreen, pendingScreenByCode, usePairingCode } from '../features/pairing.js';
-import { NOTIFICATION_KINDS, notificationSettings } from '../notify.js';
+import { checkDelivery, NOTIFICATION_KINDS, notificationSettings, sendPush } from '../notify.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { useExchangeCode } from './auth.js';
 
@@ -72,6 +72,17 @@ export async function appRoutes(req, res, url, who) {
     h.save(); h.log(`Telefoon heet nu ${name}`);
     return reply(200, { ok: true, apparaat: phoneForApp(phone) });
   }
+  // A test notification to this phone: sends it, then waits for Expo's receipt to say whether Apple/Google delivered it
+  if (p === '/api/app/push/test' && method === 'POST') {
+    if (!phone.push) return reply(409, { fout: 'Meldingen staan uit op deze telefoon.' });
+    if ((phone.lastTestPush || 0) > Date.now() - 20e3) return reply(429, { fout: 'Wacht even voor je nog een testmelding stuurt.' });
+    phone.lastTestPush = Date.now();
+    const [sent] = await sendPush(h, [phone], 'Testmelding', 'Meldingen van nu en zo komen aan op deze telefoon.', { url: '/meldingen', soort: 'test' }, { checkReceipts: false });
+    if (!sent.ok) return reply(200, { afgeleverd: false, reden: sent.reason });
+    const [checked] = await checkDelivery(h, [sent], 'Testmelding', Math.min(config.receiptDelayMs, 6000));
+    return reply(200, { afgeleverd: checked.ok ? (checked.delivered ? true : null) : false, reden: checked.ok ? null : checked.reason });
+  }
+
   if (p === '/api/app/push' && method === 'POST') {
     const { token, meldingen } = await readJson(req, 4000);
     if (token !== null && !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/.test(String(token))) return reply(400, { fout: 'ongeldig pushtoken' });
