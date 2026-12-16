@@ -23,6 +23,13 @@
       "env": {
         "EXPO_PUBLIC_HUB_URL": "https://dagwijzer.driezie.studio"
       }
+    },
+    "android-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

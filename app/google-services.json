@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "500658724640",
+    "project_id": "nu-en-zo",
+    "storage_bucket": "nu-en-zo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:500658724640:android:8fbcb5a38b882755ffc145",
+        "android_client_info": {
+          "package_name": "studio.driezie.dagwijzer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCw5SGT9yvl6jGOtqBEphJo2qVOaq2STWE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
