@@ -59,6 +59,20 @@ try {
   check('nacht met rare waarde weigert', (await opdracht({ type: 'nacht', waarde: 'misschien' })).status === 400);
   const hs = await (await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) })).json();
   check('fotolijst krijgt de opdracht', hs.opdrachten.some((o) => o.type === 'nacht' && o.waarde === 'aan'), JSON.stringify(hs.opdrachten));
+  // One 'sleeps' line per night: sleeping again with the same wake time (after a tap) is no news
+  const regels = async () => (await (await fetch(BASE + '/api/beheer/logboek?aantal=50', { headers: { Cookie } })).json()).log.map((r) => r.tekst);
+  const nacht = Date.now() + 5 * 3600e3;
+  const slaapNu = () => fetch(BASE + '/api/tablet/slaap', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tot: nacht }) });
+  const slaapRegels = async () => (await regels()).filter((t) => / slaapt tot /.test(t)).length;
+  const voor = await slaapRegels();
+  await slaapNu(); await tap('Profiel geopend'); await slaapNu();
+  check('een regel voor slapen per nacht', (await slaapRegels()) - voor === 1, JSON.stringify((await regels()).slice(0, 5)));
+  // Waking: a sign of life after the wake time. Short wake time to test: sleep until 1.5 s from now
+  await fetch(BASE + '/api/tablet/slaap', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tot: Date.now() + 1500 }) });
+  await wait(1800);
+  await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) });
+  await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) });
+  check('wakker worden een keer gemeld', (await regels()).filter((t) => / is wakker$/.test(t)).length === 1, JSON.stringify((await regels()).slice(0, 5)));
   const zonder = await fetch(BASE + '/api/beheer/logboek');
   check('logboek vraagt een sessie', zonder.status === 401 || zonder.status === 302 || zonder.status === 403, String(zonder.status));
 } catch (e) { failed++; console.log(e, output); }

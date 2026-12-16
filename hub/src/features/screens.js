@@ -47,7 +47,27 @@ export function frameSeen(h, screenId) {
     outageMail(h, 'nu en zo: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${formatTime(Date.now())}.`);
     push(h, Notification.OUTAGE, 'Fotolijst weer online', `De fotolijst heeft weer contact sinds ${formatTime(Date.now())}.`);
   }
+  // The first sign of life after the night: it is awake again (once per night, only after a 'sleeps' notice)
+  if (s.sleepNotified && Date.now() >= s.sleepNotified && s.wakeNotified !== s.sleepNotified) {
+    s.wakeNotified = s.sleepNotified; s.sleepUntil = 0; h.save();
+    h.log(`${frameName(h, screenId)} is wakker`);
+    push(h, Notification.SLEEP, 'Fotolijst is wakker', 'De slaapstand is uit. Het scherm staat weer aan.');
+  }
   reportStatus(h);
+}
+
+const hourOf = (t) => new Intl.DateTimeFormat('nl-NL', { timeZone: config.timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+// The frame turns its screen off for the night until 'until' (POST /api/tablet/slaap). One notice per night: after a tap
+// at night the frame goes back to sleep with the same wake time, and that is not news again.
+export function frameSleeps(h, screenId, until) {
+  const s = frameStatus(h, screenId);
+  s.sleepUntil = until > Date.now() && until < Date.now() + 14 * 3600e3 ? until : 0;
+  if (s.sleepUntil && s.sleepNotified !== s.sleepUntil) {
+    s.sleepNotified = s.sleepUntil;
+    h.log(`${frameName(h, screenId)} slaapt tot ${hourOf(s.sleepUntil)}`);
+    push(h, Notification.SLEEP, 'Fotolijst slaapt', `De slaapstand is aan. Het scherm staat weer aan om ${hourOf(s.sleepUntil)}.`);
+  }
+  frameSeen(h, screenId); h.save();
 }
 
 // How a frame is called in the log: oma's frame is just "Fotolijst"; with more frames, the others get their model

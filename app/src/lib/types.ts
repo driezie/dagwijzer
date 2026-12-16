@@ -44,6 +44,8 @@ export type Apparaat = { id: string; naam: string; platform: string; gemaakt: nu
   /** Set up the screen: the owner. */
   eigenaar?: boolean };
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
-export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean };
+export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean;
+  /** The frame goes into sleep mode at night and wakes up (missing on older hubs; missing counts as on). */
+  slaap?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 

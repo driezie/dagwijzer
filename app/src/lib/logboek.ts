@@ -108,6 +108,9 @@ const REGELS: Regel[] = [
   { re: /^(Scherm weer online|.+ weer online)$/, soort: 'scherm', icon: 'wifi', titel: () => 'Weer online', sub: (m) => (m[1] === 'Scherm weer online' ? 'Het scherm' : m[1].replace(/ weer online$/, '')) },
   { re: /^(.+) offline$/, soort: 'scherm', icon: 'wifiOff', titel: () => 'Niet bereikbaar', sub: (m) => m[1] },
   { re: /^(Nieuw scherm (?:ingesteld|gekoppeld|klaar).*|Nieuw gezin gemaakt met een nieuw scherm)$/, soort: 'scherm', icon: 'scherm', titel: (m) => m[1] },
+  // Sleep mode at night: "Fotolijst slaapt tot 07:00", "Fotolijst is wakker"
+  { re: /^(.+) slaapt tot (.+)$/, soort: 'scherm', icon: 'moon', titel: () => 'Slaapstand aan', sub: (m) => `Het scherm staat weer aan om ${m[2]}` },
+  { re: /^(.+) is wakker$/, soort: 'scherm', icon: 'sun', titel: () => 'Slaapstand uit', sub: () => 'Het scherm staat weer aan' },
   // A tap on the screen (a day, a week, a tab, a button): "Bediening op Fotolijst: Profiel geopend"
   { re: /^Bediening op (.+?): (.+)$/, soort: 'bediening', icon: 'scherm', titel: (m) => m[2], sub: (m) => (m[1] === 'Fotolijst' ? undefined : m[1]) },
   { re: /^Scherm weggehaald(?: \((.+)\))?$/, soort: 'scherm', icon: 'scherm', titel: () => 'Scherm weggehaald', sub: (m) => m[1] },

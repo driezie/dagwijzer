@@ -8,7 +8,7 @@ import { FILES, MAIN_FRAME_ID } from '../households/household.js';
 import { findScreen } from '../households/registry.js';
 import { findPendingScreen, isCodeShape, makePairingCode, makeScreenCode, normalizeCode, pairingCodeStatus, screenCodeOpen,
   screenLinkedBy, screenReady, signUpScreen } from '../features/pairing.js';
-import { checkPage, frameName, frameSeen, frameStatus, noteBattery, reportStatus, takeFrameCommands, wireSource } from '../features/screens.js';
+import { checkPage, frameName, frameSeen, frameSleeps, frameStatus, noteBattery, reportStatus, takeFrameCommands, wireSource } from '../features/screens.js';
 import { photoList, removePhoto, sendPhoto } from '../features/photos.js';
 import { profileView, sendProfilePhoto } from '../features/profile.js';
 import { calendarForScreens, hideAppointment } from '../features/calendar.js';
@@ -142,10 +142,7 @@ async function frameRoutes(req, res, url, h, screenId, reply) {
   // The frame turns its screen off for the night until 'tot' (its own setting): the app shows that instead of
   // "not reachable", and the hub does not report it offline meanwhile. At most 14 hours ahead.
   if (p === '/api/tablet/slaap' && method === 'POST') {
-    const until = Number((await readJson(req, 2000)).tot) || 0;
-    const s = frameStatus(h, screenId);
-    s.sleepUntil = until > Date.now() && until < Date.now() + 14 * 3600e3 ? until : 0;
-    frameSeen(h, screenId); h.save();
+    frameSleeps(h, screenId, Number((await readJson(req, 2000)).tot) || 0);
     return reply(200, { ok: true });
   }
   // Pairing a phone from the frame: it shows the code and a QR code (link to /k/<code>). The phone joins this household.

@@ -26,8 +26,8 @@ export function outageMail(household, subject, text) {
 
 // Notification kinds a phone can switch off. The values are wire names; a kind missing on an older phone counts as on.
 // ('batterij' still exists in phones' settings for older app versions, but nothing sends it: screens have no battery.)
-export const NOTIFICATION_KINDS = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda'];
-export const Notification = { ANSWER: 'antwoord', READ: 'gelezen', OUTAGE: 'storing', PHOTO: 'foto', CALENDAR: 'agenda' };
+export const NOTIFICATION_KINDS = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda', 'slaap'];
+export const Notification = { ANSWER: 'antwoord', READ: 'gelezen', OUTAGE: 'storing', PHOTO: 'foto', CALENDAR: 'agenda', SLEEP: 'slaap' };
 export const notificationSettings = (phone) => Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, !phone.notifications || phone.notifications[k] !== false]));
 
 // Push to the phones of this household that want this kind
