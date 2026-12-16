@@ -26,3 +26,19 @@ export function dagenTekst(dagen: number[]) {
   if (!dagen.length || dagen.length === 7) return 'Elke dag';
   return DAGEN.filter(([, , n]) => dagen.includes(n)).map(([k]) => k).join(', ');
 }
+
+/** Today as YYYY-MM-DD in Dutch time, `plus` days later. */
+export const isoDag = (plus = 0) => new Date(Date.now() + plus * 864e5).toLocaleDateString('en-CA', { timeZone: tz });
+
+/** A YYYY-MM-DD date `n` days later (calendar arithmetic, no time zones involved). */
+export const isoPlus = (iso: string, n: number) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+/** Monday of the week of a YYYY-MM-DD date. */
+export const maandagVan = (iso: string) => isoPlus(iso, -((new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7));
+
+/** "woensdag 16 december" */
+export const datumLang = (iso: string) =>
+  new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z'));
+
+/** The hub fetches the agenda 14 days ahead (AGENDA_DAGEN): further on, appointments would not show up yet. */
+export const AGENDA_VOORUIT = 13;

@@ -58,6 +58,7 @@ export default function RootLayout() {
         <Stack.Protected guard={gekoppeld && !instellen}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="moment" options={blad} />
+          <Stack.Screen name="afspraak" options={blad} />
           <Stack.Screen name="profiel" options={blad} />
           <Stack.Screen name="foto" options={blad} />
           <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.black } }} />

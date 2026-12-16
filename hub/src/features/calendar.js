@@ -26,11 +26,18 @@ async function googleAccess(h) {
   h.saveGoogle();
   return g.accessToken;
 }
-export async function googleApi(h, apiPath) {
-  const r = await fetch('https://www.googleapis.com/calendar/v3' + apiPath, { headers: { Authorization: `Bearer ${await googleAccess(h)}` }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`Google Agenda: HTTP ${r.status}`);
-  return r.json();
+export async function googleApi(h, apiPath, { method = 'GET', body } = {}) {
+  const r = await fetch('https://www.googleapis.com/calendar/v3' + apiPath, {
+    method, signal: AbortSignal.timeout(20000),
+    headers: { Authorization: `Bearer ${await googleAccess(h)}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw Object.assign(new Error(`Google Agenda: HTTP ${r.status}`), { status: r.status });
+  return r.status === 204 ? {} : r.json().catch(() => ({}));
 }
+// Linked with permission to change appointments too (links made before that only had read access)
+const WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export const googleCanWrite = (g) => !!(g && g.refreshToken && String(g.scope || '').split(' ').includes(WRITE_SCOPE));
 const calendarIdsOf = (g) => (g.calendarIds && g.calendarIds.length ? g.calendarIds : ['primary']);
 
 // A stable id per appointment (one occurrence of a repeating one), so it can be hidden on the screens
@@ -42,6 +49,7 @@ async function fetchGoogle(h) {
   const from = new Date(Date.now() - 24 * 3600e3).toISOString();
   const to = new Date(Date.now() + config.calendarDays * 24 * 3600e3).toISOString();
   const items = [];
+  const refs = new Map();  // appointment id → where it lives in Google, so the app can delete it
   for (const id of calendarIdsOf(h.google)) {
     const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin: from, timeMax: to, timeZone: config.timeZone, maxResults: '250' });
     const j = await googleApi(h, `/calendars/${encodeURIComponent(id)}/events?${q}`);
@@ -50,6 +58,7 @@ async function fetchGoogle(h) {
       const allDay = !!e.start.date;
       // With timeZone=Europe/Amsterdam, dateTime comes back in Dutch time, e.g. 2026-12-03T10:00:00+01:00
       const s = allDay ? e.start.date : e.start.dateTime, end = allDay ? e.end.date : e.end.dateTime;
+      refs.set(appointmentId(`g|${id}|${e.id}`), { calendarId: id, eventId: e.id });
       items.push({
         id: appointmentId(`g|${id}|${e.id}`),
         titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
@@ -59,6 +68,7 @@ async function fetchGoogle(h) {
       });
     }
   }
+  h.googleRefs = refs;
   return sortItems(items);
 }
 
@@ -190,6 +200,7 @@ export async function refreshCalendar(h) {
       f.again = false;
       const before = JSON.stringify(h.calendar.items);
       await fetchCalendarNow(h);
+      mergeOwn(h);
       dropPastHidden(h);
       f.last = Date.now();
       if (JSON.stringify(h.calendar.items) !== before) h.changed(Part.CALENDAR);
@@ -212,12 +223,34 @@ export function calendarForScreens(h) {
   const hidden = hiddenIds(h);
   return { ...wireCalendar(h), items: h.calendar.items.filter((i) => !hidden.has(i.id)), ritme: h.state.rhythm || null, dagdelen: h.state.dayParts || null };
 }
-// For the app: every appointment, the hidden ones marked, so they can be put back
+// For the app: every appointment, the hidden ones marked, so they can be put back; the ones the app may
+// delete marked `wisbaar`; and where a new appointment goes (`toevoegen`).
 export function calendarForApp(h) {
   const hidden = hiddenIds(h);
-  return { ...wireCalendar(h), items: h.calendar.items.map((i) => (hidden.has(i.id) ? { ...i, verstopt: true } : i)) };
+  const write = googleCanWrite(h.google);
+  const refs = h.googleRefs || new Map();
+  return {
+    ...wireCalendar(h),
+    items: h.calendar.items.map((i) => ({
+      ...i,
+      ...(hidden.has(i.id) ? { verstopt: true } : {}),
+      ...(i.eigen || (write && refs.has(i.id)) ? { wisbaar: true } : {}),
+    })),
+    toevoegen: addTarget(h),
+  };
 }
 const wireCalendar = (h) => ({ items: h.calendar.items, bijgewerkt: h.calendar.updatedAt, fout: h.calendar.error, ...(h.calendar.source ? { bron: h.calendar.source } : {}) });
+
+// Where a new appointment from the app goes: the linked Google Agenda, or the hub itself when none is linked.
+function addTarget(h) {
+  if (h.google && h.google.refreshToken) {
+    return googleCanWrite(h.google)
+      ? { kan: true, waar: `Google Agenda (${h.google.email})` }
+      : { kan: false, waar: `Google Agenda (${h.google.email})`, opnieuwKoppelen: true,
+        uitleg: 'Google Agenda is gekoppeld om alleen te lezen. Koppel Google Agenda opnieuw, dan kun je ook afspraken toevoegen en weghalen.' };
+  }
+  return { kan: true, waar: 'nu en zo' };
+}
 
 export function hideAppointment(h, id, by) {
   const item = h.calendar.items.find((x) => x.id === id);
@@ -225,8 +258,8 @@ export function hideAppointment(h, id, by) {
   if (!h.state.hiddenAppointments.some((v) => v.id === id)) {
     h.state.hiddenAppointments.push({ id, title: item.titel, date: item.datum, time: item.tijd, allDay: item.heleDag, at: Date.now(), by });
     h.save(); h.changed(Part.CALENDAR);
-    h.log(`Afspraak verstopt${by === 'fotolijst' ? ' op de fotolijst' : ''}: ${item.titel}`);
-    push(h, Notification.CALENDAR, 'Afspraak verstopt', `"${item.titel}" staat niet meer op de fotolijst. In de app kun je hem terugzetten bij Afspraken.`, '/agenda');
+    h.log(`Afspraak verstopt${by === 'fotolijst' ? ' op de fotolijst' : by === 'app' ? ' vanuit de app' : ''}: ${item.titel}`);
+    if (by !== 'app') push(h, Notification.CALENDAR, 'Afspraak verstopt', `"${item.titel}" staat niet meer op de fotolijst. In de app kun je hem terugzetten bij Afspraken.`, '/agenda');
   }
   return item;
 }
@@ -244,4 +277,86 @@ function dropPastHidden(h) {
   const before = h.state.hiddenAppointments.length;
   h.state.hiddenAppointments = h.state.hiddenAppointments.filter((v) => (v.date || '') >= yesterday);
   if (h.state.hiddenAppointments.length !== before) h.save();
+}
+
+// ── Appointments made in the app ──
+// With Google Agenda linked (with write access) they go into Google itself, in the first chosen calendar.
+// Without a linked Google they are kept by the hub (state.ownAppointments) and shown next to the iCal link.
+const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const nextDay = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+const today = (offsetDays = 0) => new Date(Date.now() + offsetDays * 864e5).toLocaleDateString('en-CA', { timeZone: config.timeZone });
+
+export function validateAppointment(input) {
+  const titel = String(input.titel || '').trim().slice(0, 80);
+  if (!titel) throw new Error('Geef de afspraak een naam.');
+  const datum = String(input.datum || '');
+  if (!DATE.test(datum) || Number.isNaN(Date.parse(datum + 'T12:00:00Z'))) throw new Error('Kies een geldige dag.');
+  if (datum < today(-1)) throw new Error('Deze dag is al voorbij.');
+  const heleDag = !!input.heleDag;
+  const locatie = String(input.locatie || '').trim().slice(0, 80);
+  if (heleDag) return { titel, datum, heleDag, tijd: null, eindTijd: null, locatie };
+  const tijd = String(input.tijd || '');
+  if (!TIME.test(tijd)) throw new Error('Kies een geldige begintijd.');
+  let eindTijd = input.eindTijd ? String(input.eindTijd) : '';
+  if (eindTijd && !TIME.test(eindTijd)) throw new Error('Kies een geldige eindtijd.');
+  if (eindTijd && minutes(eindTijd) <= minutes(tijd)) throw new Error('De eindtijd moet na de begintijd liggen.');
+  if (!eindTijd) eindTijd = hhmm(Math.min(minutes(tijd) + 60, 23 * 60 + 59));
+  return { titel, datum, heleDag, tijd, eindTijd, locatie };
+}
+
+const ownItem = (a) => ({
+  id: a.id, titel: a.titel, locatie: a.locatie, beschrijving: '', heleDag: a.heleDag, datum: a.datum, tijd: a.tijd,
+  eindDatum: a.heleDag ? nextDay(a.datum) : a.datum, eindTijd: a.eindTijd,
+  duur: a.heleDag ? 0 : Math.max(5, minutes(a.eindTijd) - minutes(a.tijd)), eigen: true,
+});
+// Own appointments next to the fetched ones; past ones (before yesterday) are forgotten.
+function mergeOwn(h) {
+  const own = h.state.ownAppointments || [];
+  const keep = own.filter((a) => a.datum >= today(-1));
+  if (keep.length !== own.length) { h.state.ownAppointments = keep; h.save(); }
+  h.calendar.items = sortItems([...h.calendar.items.filter((i) => !i.eigen), ...keep.map(ownItem)]);
+  if (keep.length && !h.calendar.source) h.calendar = { ...h.calendar, error: null, source: 'Afspraken uit de app' };
+}
+
+export async function addAppointment(h, input, by) {
+  const a = validateAppointment(input);
+  const target = addTarget(h);
+  if (!target.kan) throw Object.assign(new Error(target.uitleg), { status: 403 });
+  if (h.google && h.google.refreshToken) {
+    const calendarId = calendarIdsOf(h.google)[0];
+    const when = (d, t) => (a.heleDag ? { date: d } : { dateTime: `${d}T${t}:00`, timeZone: config.timeZone });
+    await googleApi(h, `/calendars/${encodeURIComponent(calendarId)}/events`, {
+      method: 'POST',
+      body: { summary: a.titel, location: a.locatie || undefined, start: when(a.datum, a.tijd), end: a.heleDag ? when(nextDay(a.datum)) : when(a.datum, a.eindTijd) },
+    });
+  } else {
+    if (!Array.isArray(h.state.ownAppointments)) h.state.ownAppointments = [];
+    if (h.state.ownAppointments.length >= 500) throw Object.assign(new Error('Er staan al heel veel afspraken klaar.'), { status: 429 });
+    h.state.ownAppointments.push({ ...a, id: appointmentId(`e|${crypto.randomUUID()}`), by, at: Date.now() });
+    h.save();
+  }
+  h.log(`Afspraak toegevoegd door ${by}: ${a.titel} (${a.datum}${a.tijd ? ` ${a.tijd}` : ''})`);
+  await refreshCalendar(h);
+  return a;
+}
+
+export async function removeAppointment(h, id, by) {
+  const item = h.calendar.items.find((x) => x.id === id);
+  if (!item) throw Object.assign(new Error('Deze afspraak staat niet (meer) in de agenda.'), { status: 404 });
+  if (item.eigen) {
+    h.state.ownAppointments = (h.state.ownAppointments || []).filter((a) => a.id !== id);
+    h.save();
+  } else {
+    const ref = h.googleRefs && h.googleRefs.get(id);
+    if (!ref) throw Object.assign(new Error('Deze afspraak komt uit een gekoppelde agenda en kan hier niet weg. Verstoppen op het scherm kan wel.'), { status: 400 });
+    if (!googleCanWrite(h.google)) throw Object.assign(new Error(addTarget(h).uitleg), { status: 403 });
+    try { await googleApi(h, `/calendars/${encodeURIComponent(ref.calendarId)}/events/${encodeURIComponent(ref.eventId)}`, { method: 'DELETE' }); }
+    catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }  // already gone in Google
+  }
+  h.state.hiddenAppointments = h.state.hiddenAppointments.filter((v) => v.id !== id);
+  h.log(`Afspraak weggehaald door ${by}: ${item.titel}`);
+  await refreshCalendar(h);
+  return item;
 }

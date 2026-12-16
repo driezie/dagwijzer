@@ -14,7 +14,7 @@ import { addPhoto, MAX_PHOTOS, photoList, removePhoto, sendPhoto } from '../feat
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
 import { answerForAdmin, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
-import { calendarForApp, googleApi, keepChannels, refreshCalendar, stopChannels, unhideAppointment } from '../features/calendar.js';
+import { addAppointment, calendarForApp, googleApi, hideAppointment, keepChannels, refreshCalendar, removeAppointment, stopChannels, unhideAppointment } from '../features/calendar.js';
 import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { vncReady } from '../realtime/vnc.js';
@@ -179,6 +179,20 @@ export async function adminRoutes(req, res, url, access) {
   if (p === '/api/beheer/agenda/terug' && method === 'POST') {
     const { id } = await body();
     return unhideAppointment(h, String(id || '')) ? reply(200, calendarForApp(h)) : reply(404, { fout: 'niet verstopt' });
+  }
+  // Add an appointment (into the linked Google Agenda, or kept by the hub), delete one, or hide one on the screens
+  if (p === '/api/beheer/agenda/nieuw' && method === 'POST') {
+    try { await addAppointment(h, await body(4000), phone ? phone.name : 'beheer'); return reply(200, calendarForApp(h)); }
+    catch (e) { return reply(e.status || 400, { fout: e.message }); }
+  }
+  if (p === '/api/beheer/agenda/weg' && method === 'POST') {
+    const { id } = await body();
+    try { await removeAppointment(h, String(id || ''), phone ? phone.name : 'beheer'); return reply(200, calendarForApp(h)); }
+    catch (e) { return reply(e.status || 400, { fout: e.message }); }
+  }
+  if (p === '/api/beheer/agenda/verstop' && method === 'POST') {
+    const { id } = await body();
+    return hideAppointment(h, String(id || ''), 'app') ? reply(200, calendarForApp(h)) : reply(404, { fout: 'Deze afspraak staat niet (meer) in de agenda.' });
   }
   if (p === '/api/beheer/google' && method === 'GET') {
     const g = h.google;

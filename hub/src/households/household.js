@@ -41,6 +41,7 @@ export function emptyState() {
     message: null,            // { id, time, content, delivered, read }
     answer: null,             // { id, text, time, by }
     hiddenAppointments: [],   // [{ id, title, date, time, allDay, at, by }]
+    ownAppointments: [],      // made in the app without a linked Google: [{ id, titel, datum, tijd, eindTijd, heleDag, locatie, by, at }]
   };
 }
 

@@ -142,6 +142,9 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
 | Agenda (verstopte afspraken met `verstopt: true`, elke afspraak met `id`) | `GET /api/beheer/agenda` |
 | Verstopte afspraak weer op de schermen | `POST /api/beheer/agenda/terug` `{ id }` |
+| Afspraak toevoegen (in de gekoppelde Google Agenda, anders bewaard door de hub) | `POST /api/beheer/agenda/nieuw` `{ titel, datum: 'JJJJ-MM-DD', heleDag, tijd?, eindTijd?, locatie? }` → agenda |
+| Afspraak weghalen (alleen `wisbaar: true`) | `POST /api/beheer/agenda/weg` `{ id }` → agenda |
+| Afspraak verstoppen op de schermen vanuit de app (geen melding) | `POST /api/beheer/agenda/verstop` `{ id }` → agenda |
 | Screenshot van de tablet | `GET /api/beheer/screenshot` |
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
 | Live meekijken fotolijst | WebSocket `/live`: binaire berichten = JPEG-beelden; zelf sturen: JSON `{ soort: 'tik', x, y }`, `{ soort: 'veeg', x, y, x2, y2, ms }`, `{ soort: 'toets', code }` met x/y als fractie 0..1 |

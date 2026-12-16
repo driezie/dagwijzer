@@ -33,6 +33,7 @@ export const ICONS = {
   palette: { ios: 'paintpalette', md: 'palette' },
   wrench: { ios: 'wrench.and.screwdriver', md: 'build' },
   calendar: { ios: 'calendar', md: 'calendar_today' },
+  calendarVol: { ios: 'calendar.circle.fill', md: 'calendar_month' },
   list: { ios: 'list.bullet.rectangle', md: 'list_alt' },
   phone: { ios: 'iphone', md: 'smartphone' },
   lock: { ios: 'lock', md: 'lock' },

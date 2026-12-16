@@ -26,8 +26,16 @@ export type Ritme = { ritme: Moment[]; dagdelen: Dagdelen; standaard: boolean };
 
 export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null;
   /** Hidden on the screens (held on the photo frame); can be put back. */
-  verstopt?: boolean };
-export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string };
+  verstopt?: boolean;
+  /** Made in the app and kept by the hub (no Google linked). */
+  eigen?: boolean;
+  /** The app may delete it (own, or in Google Agenda with write access). */
+  wisbaar?: boolean };
+/** Where a new appointment from the app goes; `kan: false` when Google is linked for reading only. */
+export type AgendaToevoegen = { kan: boolean; waar: string; uitleg?: string; opnieuwKoppelen?: boolean };
+export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string;
+  /** Missing on hubs from before appointments could be added in the app. */
+  toevoegen?: AgendaToevoegen };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean;
   /** Set up the screen: the owner. */
