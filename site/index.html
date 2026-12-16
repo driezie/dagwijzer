@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="nl" class="no-js">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nu en zo · Een rustig scherm voor mensen met dementie</title>
-<meta name="description" content="nu en zo is een rustige fotolijst voor in de woonkamer, voor mensen met dementie. Het scherm laat zien welke dag het is, welk dagdeel en wat er vandaag gebeurt. Familie stuurt berichten en foto's met de app.">
+<meta name="description" content="nu en zo is een rustige fotolijst voor mensen met dementie. Het scherm laat zien welke dag het is en wat er vandaag gebeurt. De familie helpt mee met een app.">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#133248">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="canonical" href="https://nuenzo.nl/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="nl_NL">
 <meta property="og:site_name" content="nu en zo">
 <meta property="og:title" content="nu en zo · Een rustig scherm voor mensen met dementie">
-<meta property="og:description" content="Een fotolijst die laat zien welke dag het is, hoe laat en wat er vandaag gebeurt. Familie helpt mee vanaf de telefoon.">
+<meta property="og:description" content="Een fotolijst die laat zien welke dag het is en wat er vandaag gebeurt. De familie helpt mee vanaf de telefoon.">
 <meta property="og:url" content="https://nuenzo.nl/">
 <meta property="og:image" content="https://nuenzo.nl/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,376 +21,63 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "nu en zo",
-  "url": "https://nuenzo.nl/",
-  "applicationCategory": "LifestyleApplication",
-  "operatingSystem": "iOS, Android",
-  "inLanguage": "nl",
+{ "@context": "https://schema.org", "@type": "WebSite", "name": "nu en zo", "url": "https://nuenzo.nl/",
   "description": "Een rustig scherm in een fotolijst dat laat zien wat er nu is en wat er straks komt, met een app voor de familie.",
-  "publisher": { "@type": "Organization", "name": "Driezie Studio", "url": "https://driezie.studio" }
-}
+  "publisher": { "@type": "Organization", "name": "Driezie Studio", "url": "https://driezie.studio" } }
 </script>
-<link rel="preload" href="/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css">
-<script>document.documentElement.classList.replace('no-js', 'js');</script>
+<style>
+  @font-face { font-family: 'Figtree'; src: url('/fonts/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
+  :root { --ink: #133248; --zacht: #4A5B68; --lijn: #E4E8EB; }
+  * { box-sizing: border-box; }
+  html { background: #FFFFFF; }
+  body { margin: 0; font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink);
+    font-size: 19px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+  main { max-width: 600px; margin: 0 auto; padding: 64px 24px 48px; }
+  .kop { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; font-weight: 600; font-size: 17px; }
+  .kop img { width: 32px; height: 32px; }
+  .datum { color: var(--zacht); font-size: 16px; margin: 0 0 8px; }
+  h1 { font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 32px; text-wrap: balance; }
+  h2 { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 40px 0 8px; text-wrap: balance; }
+  p { margin: 0 0 20px; text-wrap: pretty; }
+  a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+  .link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; margin: 4px 0 12px;
+    border: 1px solid var(--ink); border-radius: 8px; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .groet { margin-top: 48px; }
+  footer { max-width: 600px; margin: 0 auto; padding: 24px 24px 64px; border-top: 1px solid var(--lijn);
+    color: var(--zacht); font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  footer a { color: var(--zacht); display: inline-flex; align-items: center; min-height: 44px; }
+  footer p { margin: 0; flex-basis: 100%; }
+</style>
 </head>
 <body>
-<a class="skip" href="#inhoud">Naar de inhoud</a>
+<main>
+  <div class="kop"><img src="/favicon.svg" alt="">nu en zo</div>
 
-<header class="nav" id="nav">
-  <div class="wrap nav-in">
-    <a class="merk" href="/#top" aria-label="nu en zo, naar boven">
-      <svg class="merk-teken" viewBox="-30 -30 560 560" aria-hidden="true" focusable="false">
-        <g class="logo-stralen" stroke="#F5C451" stroke-width="28" stroke-linecap="round"><line x1="250" y1="86" x2="250" y2="24"/><line x1="366" y1="134" x2="409.8" y2="90.2"/><line x1="414" y1="250" x2="476" y2="250"/><line x1="366" y1="366" x2="409.8" y2="409.8"/><line x1="134" y1="366" x2="90.2" y2="409.8"/><line x1="86" y1="250" x2="24" y2="250"/><line x1="134" y1="134" x2="90.2" y2="90.2"/></g>
-        <g fill="none" stroke="#133248" stroke-linecap="round" stroke-linejoin="round"><circle cx="250" cy="250" r="111" stroke-width="18"/><path class="logo-uur" d="M250 250L291.6 274" stroke-width="15"/><path class="logo-min" d="M250 188V250" stroke-width="15"/></g>
-      </svg>
-      <span class="merk-woord">nu en zo</span>
-    </a>
-    <nav class="nav-links" id="menu" aria-label="Hoofdmenu">
-      <div class="nav-groep">
-        <span class="nav-blob" aria-hidden="true"></span>
-        <a href="/#voor-wie" data-spy="voor-wie">Voor wie</a>
-        <a href="/#scherm" data-spy="scherm">Het scherm</a>
-        <a href="/#zo-werkt-het" data-spy="zo-werkt-het">Zo werkt het</a>
-        <a href="/#familie" data-spy="familie">Voor familie</a>
-        <a href="/#vragen" data-spy="vragen">Vragen</a>
-      </div>
-      <a class="knop knop-navy nav-cta" href="/#contact">Neem contact op<span class="pijl" aria-hidden="true"></span></a>
-    </nav>
-    <button class="menu-knop" id="menuKnop" type="button" aria-expanded="false" aria-controls="menu">
-      <span class="menu-streep" aria-hidden="true"></span>
-      <span class="menu-tekst">Menu</span>
-    </button>
-  </div>
-  <span class="nav-voortgang" aria-hidden="true"></span>
-</header>
+  <p class="datum">December 2026</p>
+  <h1>Waarom ik nu&nbsp;en&nbsp;zo heb gemaakt</h1>
 
-<main id="inhoud">
+  <p>Mijn oma heeft dementie. Een gewone dag kan voor haar verwarrend zijn. Welke dag is het, komt er vandaag iemand, wat gebeurt er straks. Wij waren er niet altijd om het te zeggen.</p>
+  <p>Daarom heb ik voor haar een fotolijst gemaakt die haar dag rustig laat zien. Groot en duidelijk, met wat er nu gebeurt en wat er straks komt. Geen knoppen die ze moet leren, geen meldingen die haar laten schrikken. Als ze wil, tikt ze op een dag en ziet ze wat er dan staat. 's Nachts gaat het scherm uit, zodat het haar slaap niet stoort.</p>
+  <p>Bij de fotolijst hoort een app voor de familie. Daarmee zie je de agenda van vandaag, stuur je een berichtje of een foto naar het scherm en krijg je een melding als er een antwoord komt. Je ziet ook wanneer er voor het laatst op het scherm is gekeken. Zo blijf je dichtbij, ook als je niet langs kunt komen.</p>
+  <p>Ik heb alles zelf ontworpen en gebouwd, met één vraag steeds in mijn achterhoofd. Snapt oma dit meteen? Elke letter, elke kleur en elk woord is daarop gekozen. Wat je deelt, blijft binnen de familie. Er zit geen reclame in en er wordt niets verkocht.</p>
 
-  <!-- 1. Hero: the navy box surface, and the screen standing in the living room -->
-  <section class="hero" id="top" aria-labelledby="hero-kop">
-    <div class="hero-boog hero-boog-blauw" aria-hidden="true"></div>
-    <div class="hero-boog hero-boog-geel" aria-hidden="true"></div>
-    <div class="wrap hero-in">
-      <div class="hero-tekst">
-        <p class="hero-boven"><span class="hero-stip" aria-hidden="true"></span>Voor mensen met dementie en hun familie</p>
-        <h1 id="hero-kop" class="hero-kop" data-woorden>De fotolijst die laat zien welke dag het is.</h1>
-        <p class="hero-lead">nu en zo staat gewoon in de woonkamer. In grote letters zie je welke dag het is, welk dagdeel en hoe laat. En wat er vandaag nog komt. Familie stuurt berichten en foto's met de app.</p>
-        <ul class="hero-feiten">
-          <li>Groot en rustig, ook van een afstand te lezen</li>
-          <li>Familie regelt alles met de app</li>
-          <li>'s Nachts gaat het scherm uit</li>
-        </ul>
-        <div class="hero-knoppen">
-          <a class="knop knop-geel" href="#zo-werkt-het">Zo makkelijk werkt het<span class="pijl pijl-omlaag" aria-hidden="true"></span></a>
-          <a class="knop knop-lijn" href="#scherm">Bekijk het scherm</a>
-        </div>
-      </div>
-      <div class="hero-beeld">
-        <div class="tafel" role="img" aria-label="De fotolijst van nu en zo op een standaard op tafel, naast een kopje koffie en een vaasje bloemen">
-          <div class="k-laag k-achter" data-diepte="-0.06">
-            <div class="k-raam t-raam"><span class="k-zon"></span><span class="k-wolk"></span><span class="k-raam-kruis"></span></div>
-            <div class="t-foto"><span></span></div>
-          </div>
-          <div class="t-blad"></div>
-          <div class="k-laag k-midden" data-diepte="0">
-            <div class="k-lijst-plek t-lijst-plek"><span class="t-steun" aria-hidden="true"></span><div class="lijst lijst-hout" data-lijst="live"></div></div>
-          </div>
-          <div class="k-laag k-voor" data-diepte="0.1">
-            <svg class="t-kop" viewBox="0 0 120 100" aria-hidden="true"><path d="M8 92h92" stroke="#E9DFCF" stroke-width="8" stroke-linecap="round"/><path d="M14 18h70v42a28 28 0 0 1-28 28H42A28 28 0 0 1 14 60z" fill="#F7F4EE" stroke="#133248" stroke-width="4"/><path d="M84 32h8a14 14 0 0 1 0 28h-8" fill="none" stroke="#133248" stroke-width="4"/><path d="M18 26h62" stroke="#8F633D" stroke-width="6"/><path d="M38 2c-6 6 6 8 0 14M56 2c-6 6 6 8 0 14" fill="none" stroke="#A8CDD4" stroke-width="3" stroke-linecap="round"/></svg>
-            <svg class="k-vaas t-vaas" viewBox="0 0 60 100" aria-hidden="true"><path d="M30 46V14M30 46L18 20M30 46L42 22" stroke="#4E7D5B" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="18" cy="16" rx="6" ry="8" fill="#F5C451"/><ellipse cx="30" cy="10" rx="6" ry="8" fill="#F5C451"/><ellipse cx="43" cy="18" rx="6" ry="8" fill="#F5C451"/><path d="M18 50h24l-3 46H21z" fill="#A8CDD4"/></svg>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="wrap">
-      <ul class="hero-vertrouwen" role="list">
-        <li>Gemaakt in Ede</li>
-        <li>Gegevens blijven in Europa</li>
-        <li>Geen advertenties</li>
-        <li>Eén app voor de hele familie</li>
-      </ul>
-    </div>
-  </section>
+  <h2>Hoort jouw familie erbij?</h2>
+  <p>Op de volgende pagina lees je hoe je de app installeert en koppelt.</p>
+  <a class="link" href="/app">De app installeren</a>
 
-  <!-- 2. Voor wie: the questions families recognise, and what the screen answers -->
-  <section class="sectie herken" id="voor-wie" aria-labelledby="herken-kop">
-    <div class="wrap">
-      <div class="kop-blok">
-        <p class="boven">Voor wie</p>
-        <h2 id="herken-kop" data-woorden>Herken je deze vragen?</h2>
-        <p class="lead rv">nu en zo is er voor mensen met dementie die thuis wonen, en voor de familie die meekijkt. Het scherm geeft het antwoord, zo vaak als het nodig is.</p>
-      </div>
-      <ul class="herken-lijst" role="list">
-        <li class="herken-kaart rv st1">
-          <p class="herken-vraag">Welke dag is het vandaag?</p>
-          <span class="kaart-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
-          <h3>De dag staat er in woorden</h3>
-          <p>Zondag 13 december, groot en duidelijk. Geen kalender om te lezen, geen datum om uit te rekenen.</p>
-        </li>
-        <li class="herken-kaart rv st2">
-          <p class="herken-vraag">Is het nu ochtend of avond?</p>
-          <span class="kaart-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="kaart-wijzer" d="M12 7v5l3 2"/></svg></span>
-          <h3>Het dagdeel staat erbij</h3>
-          <p>Ochtend, middag, avond of nacht. Drie uur kan 's middags zijn of 's nachts, het scherm zegt welke.</p>
-        </li>
-        <li class="herken-kaart rv st3">
-          <p class="herken-vraag">Komt er vandaag nog iemand?</p>
-          <span class="kaart-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg></span>
-          <h3>De rest van de dag, als lijst</h3>
-          <p>Koffie, lunch, bezoek van Sanne. Met een tijd en een plaatje bij elk moment, en berichten van de familie groot in beeld.</p>
-        </li>
-      </ul>
-    </div>
-  </section>
+  <h2>Zelf ook zo'n scherm?</h2>
+  <p>nu en zo is nu nog voor onze eigen familie. Denk je dat het iemand in jouw omgeving zou helpen, stuur me dan een mail. Ik hoor graag van je.</p>
+  <a class="link" href="mailto:contact@driezie.studio?subject=nu%20en%20zo">Stuur een e-mail</a>
 
-  <!-- 3. Het scherm: switch between parts of the day -->
-  <section class="sectie scherm" id="scherm" aria-labelledby="scherm-kop">
-    <div class="wrap">
-      <div class="kop-blok">
-        <p class="boven">Het scherm</p>
-        <h2 id="scherm-kop" data-woorden>De hele dag een vast houvast</h2>
-        <p class="lead rv">Het scherm verandert mee met de dag. Kies een dagdeel en zie wat je moeder, vader of partner op dat moment in de woonkamer ziet.</p>
-      </div>
-
-      <div class="dagdelen" role="group" aria-label="Kies een dagdeel">
-        <button class="dagdeel" type="button" data-deel="ochtend" aria-pressed="false"><span class="dagdeel-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v2M4.9 7.9l1.4 1.4M19.1 7.9l-1.4 1.4M3 15h2M19 15h2M7 15a5 5 0 0 1 10 0M3 19h18"/></svg></span>Ochtend</button>
-        <button class="dagdeel" type="button" data-deel="middag" aria-pressed="false"><span class="dagdeel-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>Middag</button>
-        <button class="dagdeel" type="button" data-deel="avond" aria-pressed="false"><span class="dagdeel-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9V3M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M7 18a5 5 0 0 1 10 0M3 18h18M8 6l4-3 4 3"/></svg></span>Avond</button>
-        <button class="dagdeel" type="button" data-deel="nacht" aria-pressed="false"><span class="dagdeel-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>Nacht</button>
-      </div>
-
-      <div class="scherm-raster">
-        <div class="scherm-lijst">
-          <div class="lijst lijst-groot lijst-hout" data-lijst="demo" role="img" aria-label="Het scherm van nu en zo"></div>
-        </div>
-        <div class="scherm-uitleg" aria-live="polite">
-          <p class="uitleg-tijd" id="uitlegTijd">Middag</p>
-          <h3 class="uitleg-kop" id="uitlegKop">Wat er nu gebeurt, staat bovenaan</h3>
-          <p class="uitleg-tekst" id="uitlegTekst">Links staan de dag, het dagdeel en de tijd, groot en in woorden. Rechts de rest van de dag, als een rustige lijst met een plaatje bij elk moment.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. Zo werkt het: a pinned scene, the steps play out while you scroll -->
-  <section class="proces" id="zo-werkt-het" aria-labelledby="proces-kop">
-    <div class="proces-pin">
-      <div class="wrap proces-in">
-        <div class="proces-tekst">
-          <p class="boven">Zo werkt het</p>
-          <h2 id="proces-kop" data-woorden>Van de doos naar de woonkamer</h2>
-          <div class="proces-rail" role="list">
-            <button class="rail-stap" type="button" role="listitem" data-stap="0"><span class="rail-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></svg></span><span>Neerzetten</span></button>
-            <button class="rail-stap" type="button" role="listitem" data-stap="1"><span class="rail-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></span><span>Wifi</span></button>
-            <button class="rail-stap" type="button" role="listitem" data-stap="2"><span class="rail-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h3v3H8zM13 13h3v3h-3z"/></svg></span><span>Code scannen</span></button>
-            <button class="rail-stap" type="button" role="listitem" data-stap="3"><span class="rail-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg></span><span>Bericht sturen</span></button>
-            <span class="rail-lijn" aria-hidden="true"><span class="rail-vulling"></span></span>
-          </div>
-          <div class="proces-stappen">
-            <div class="p-stap" data-stap="0">
-              <h3>Zet hem in de woonkamer</h3>
-              <p>Op het dressoir of naast de stoel, waar je vaak kijkt. Stekker in het stopcontact en het scherm gaat vanzelf aan.</p>
-            </div>
-            <div class="p-stap" data-stap="1">
-              <h3>Verbind met de wifi</h3>
-              <p>Het scherm vraagt om de wifi. Kies je netwerk en typ het wachtwoord. Dat doe je één keer.</p>
-            </div>
-            <div class="p-stap" data-stap="2">
-              <h3>Scan de code met de app</h3>
-              <p>Op het scherm staat een code. Open de app nu en zo en richt je camera erop. Nu hoort het scherm bij jullie familie.</p>
-            </div>
-            <div class="p-stap" data-stap="3">
-              <h3>Stuur een bericht</h3>
-              <p>Typ een berichtje en tik op Versturen. Een paar tellen later staat het groot in de woonkamer.</p>
-            </div>
-          </div>
-        </div>
-        <div class="proces-podium" aria-hidden="true">
-          <div class="kamer kamer-proces" data-kamer>
-            <div class="k-laag k-achter">
-              <div class="k-raam"><span class="k-zon"></span><span class="k-wolk"></span><span class="k-raam-kruis"></span></div>
-              <div class="k-kunst"><span></span><span></span></div>
-            </div>
-            <div class="k-vloer"></div>
-            <div class="k-laag k-midden">
-              <div class="k-lamp"><span class="k-kap"></span><span class="k-paal"></span><span class="k-voet"></span></div>
-              <div class="k-dressoir"><span class="k-blad"></span><span class="k-kast"><i></i><i></i></span><span class="k-poten"></span></div>
-              <svg class="k-snoer" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M4 2C30 6 40 60 70 70S92 84 94 92" fill="none" stroke="#133248" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
-              <span class="k-stopcontact"></span>
-              <span class="k-boeken" aria-hidden="true"><i></i><i></i><i></i></span>
-              <div class="k-lijst-plek"><span class="t-steun" aria-hidden="true"></span><div class="lijst lijst-hout" data-lijst="proces"></div></div>
-              <svg class="k-vaas" viewBox="0 0 60 100"><path d="M30 46V14M30 46L18 20M30 46L42 22" stroke="#4E7D5B" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="18" cy="16" rx="6" ry="8" fill="#F5C451"/><ellipse cx="30" cy="10" rx="6" ry="8" fill="#F5C451"/><ellipse cx="43" cy="18" rx="6" ry="8" fill="#F5C451"/><path d="M18 50h24l-3 46H21z" fill="#A8CDD4"/></svg>
-            </div>
-            <div class="k-laag k-voor">
-              <svg class="k-stoel" viewBox="0 0 220 200"><rect x="30" y="10" width="160" height="130" rx="36" fill="#7FAEB8"/><rect x="0" y="70" width="60" height="110" rx="26" fill="#A8CDD4"/><rect x="160" y="70" width="60" height="110" rx="26" fill="#A8CDD4"/><rect x="40" y="110" width="140" height="60" rx="18" fill="#A8CDD4"/><rect x="24" y="176" width="12" height="24" rx="4" fill="#133248"/><rect x="184" y="176" width="12" height="24" rx="4" fill="#133248"/></svg>
-            </div>
-          </div>
-          <div class="p-telefoon">
-            <div class="p-tel-scherm">
-              <div class="ps ps-scan">
-                <p class="ps-kop">Telefoon koppelen</p>
-                <div class="ps-zoeker"><span class="ps-qr" data-qr></span><span class="ps-hoek"></span><span class="ps-lijn"></span></div>
-                <p class="ps-uitleg">Richt de camera op de QR-code op het scherm</p>
-                <p class="ps-gelukt"><span class="ps-vink"></span>Gekoppeld</p>
-              </div>
-              <div class="ps ps-bericht">
-                <p class="ps-kop">Bericht sturen</p>
-                <p class="ps-label">Bericht</p>
-                <p class="ps-veld"><span class="ps-getypt"></span><span class="ps-cursor"></span></p>
-                <span class="ps-knop">Versturen</span>
-                <p class="ps-verstuurd"><span class="ps-vink"></span>Verstuurd</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 5. Voor familie: the app -->
-  <section class="sectie familie" id="familie" aria-labelledby="familie-kop">
-    <div class="wrap familie-in">
-      <div class="familie-tekst">
-        <p class="boven boven-licht">Voor familie</p>
-        <h2 id="familie-kop" data-woorden>Dichtbij, ook als je ver weg woont</h2>
-        <p class="lead rv">Met de app nu en zo regel je het scherm in de woonkamer vanaf je telefoon. Rustig, wanneer het jou uitkomt.</p>
-        <ul class="vinkjes" role="list">
-          <li class="rv st1"><strong>Bericht sturen.</strong> Een groet, of een herinnering aan het bezoek van morgen.</li>
-          <li class="rv st2"><strong>Foto's toevoegen.</strong> Ze verschijnen op de lijst als er even niets gebeurt.</li>
-          <li class="rv st3"><strong>Dagritme.</strong> Vaste momenten zoals koffie en eten, en losse afspraken.</li>
-          <li class="rv st3"><strong>Meekijken.</strong> Zie wat er nu op het scherm staat, en of de lijst aan staat.</li>
-        </ul>
-      </div>
-      <div class="telefoon-plek" aria-hidden="true">
-        <span class="telefoon-schijf"></span>
-        <div class="telefoon">
-          <div class="tel-scherm">
-            <div class="tel-status"><span>15:11</span><span class="tel-eiland"></span><span class="tel-bat"></span></div>
-            <p class="tel-groet">Goedemiddag</p>
-            <p class="tel-naam">Oma</p>
-            <div class="tel-aan"><span class="tel-stip"></span><span><b>De fotolijst staat aan</b><br>Tik om mee te kijken</span></div>
-            <div class="tel-tegels">
-              <span class="tel-tegel tel-tegel-blauw"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg>Bericht sturen</span>
-              <span class="tel-tegel tel-tegel-geel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Foto toevoegen</span>
-              <span class="tel-tegel tel-tegel-geel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Meekijken</span>
-              <span class="tel-tegel tel-tegel-blauw"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Dagritme</span>
-            </div>
-            <div class="tel-tabs"><span class="aan">Vandaag</span><span>Foto's</span><span>Dagritme</span><span>Instellingen</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 6. Why it looks like this: research based -->
-  <section class="sectie rustig" aria-labelledby="rustig-kop">
-    <div class="wrap rustig-in">
-      <div class="kop-blok kop-blok-links">
-        <p class="boven">Rustig ontworpen</p>
-        <h2 id="rustig-kop" data-woorden>Gemaakt met wat werkt bij dementie</h2>
-        <p class="lead rv">Elk onderdeel komt uit de adviezen van zorg en onderzoek, en is getest aan de keukentafel.</p>
-      </div>
-      <dl class="regels">
-        <div class="regel"><dt>Woorden eerst</dt><dd>Een woord wordt beter herkend dan een symbool. Daarom staat er altijd een woord bij, ook naast elk plaatje.</dd></div>
-        <div class="regel"><dt>Groot en digitaal</dt><dd>Een digitale tijd is beter te lezen dan wijzers. De wijzerklok staat erbij voor wie die gewend is.</dd></div>
-        <div class="regel"><dt>Niets dat knippert</dt><dd>Geen piepjes, geen menu's, geen haast. Er is niets om in te verdwalen of kapot te maken.</dd></div>
-        <div class="regel"><dt>'s Nachts rust</dt><dd>Na bedtijd staat er nacht, zonder volgende afspraak. Het scherm kan van middernacht tot 7 uur uit.</dd></div>
-        <div class="regel"><dt>Hoog contrast</dt><dd>Donkere letters op een lichte grond, en kleur nooit als enige aanwijzing. Ook goed te lezen met slechter zicht.</dd></div>
-        <div class="regel"><dt>Eigen kleuren</dt><dd>Kies een kleurthema dat past bij de woonkamer en bij de ogen van wie ernaar kijkt.</dd></div>
-      </dl>
-    </div>
-  </section>
-
-  <!-- 7. Origin story. Check with Jelte: the details of oma's story -->
-  <section class="sectie verhaal" aria-labelledby="verhaal-kop">
-    <div class="wrap verhaal-in">
-      <div class="verhaal-beeld-plek"><img class="verhaal-beeld" src="img/oma.jpg" width="320" height="320" alt="Tekening van een oma met wit haar, een ronde bril en een gele trui" loading="lazy" decoding="async"></div>
-      <div class="verhaal-tekst">
-        <p class="boven">Waarom nu en zo</p>
-        <h2 id="verhaal-kop" data-woorden>Begonnen voor onze eigen oma</h2>
-        <blockquote class="verhaal-citaat rv"><p>Ze kijkt er even naar en weet het weer.</p></blockquote>
-        <p class="rv">Oma vroeg steeds vaker welke dag het was, en of er vandaag nog iemand kwam. Een gewone klok hielp niet: drie uur kan 's middags zijn of 's nachts. Dus maakten we een scherm dat het gewoon zegt.</p>
-        <p class="rv">Nu staat het in de woonkamer, op het dressoir naast haar stoel. Een blik is genoeg. De kleinkinderen sturen een foto, en wij zien of alles goed gaat. Die rust gunnen we iedereen.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8. Vragen -->
-  <section class="sectie vragen" id="vragen" aria-labelledby="vragen-kop">
-    <div class="wrap vragen-in">
-      <div class="kop-blok kop-blok-links">
-        <p class="boven">Vragen</p>
-        <h2 id="vragen-kop" data-woorden>Goed om te weten</h2>
-      </div>
-      <div class="faq">
-        <details class="faq-item">
-          <summary>Moet degene met dementie iets bedienen?</summary>
-          <div class="faq-antw"><p>Nee. Het scherm werkt vanzelf, de hele dag. Er zijn geen menu's en geen knoppen die ergens anders heen leiden. Alleen een nieuw bericht kun je openen met een tik.</p></div>
-        </details>
-        <details class="faq-item">
-          <summary>Waar zet ik het scherm neer?</summary>
-          <div class="faq-antw"><p>In de woonkamer, op een plek waar je vaak kijkt. Bijvoorbeeld op het dressoir of naast de stoel. Er moet een stopcontact in de buurt zijn en de wifi moet er komen.</p></div>
-        </details>
-        <details class="faq-item">
-          <summary>Wie kan berichten en foto's sturen?</summary>
-          <div class="faq-antw"><p>Iedereen die je in de app uitnodigt. Kinderen, kleinkinderen, een buurvrouw of de thuiszorg. Je ziet in de app wie er meedoet.</p></div>
-        </details>
-        <details class="faq-item">
-          <summary>Wat gebeurt er als de wifi even wegvalt?</summary>
-          <div class="faq-antw"><p>De dag, de tijd en het dagritme blijven gewoon in beeld. Nieuwe berichten en foto's komen binnen zodra de verbinding terug is.</p></div>
-        </details>
-        <details class="faq-item">
-          <summary>Wat ziet het scherm 's nachts?</summary>
-          <div class="faq-antw"><p>Na bedtijd staat er nacht in beeld en geen volgende afspraak, zodat niemand denkt dat het al tijd is om op te staan. Wil je dat liever niet, dan zet je het scherm van middernacht tot 7 uur uit.</p></div>
-        </details>
-        <details class="faq-item">
-          <summary>Waar staan onze foto's en berichten?</summary>
-          <div class="faq-antw"><p>Op een server in Duitsland, alleen voor jullie familie. We verkopen niets door en er staan geen advertenties in de app of op het scherm. Lees meer in de <a href="/privacy">privacyverklaring</a>.</p></div>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- 9. Contact band -->
-  <section class="contact" id="contact" aria-labelledby="contact-kop">
-    <div class="hero-boog contact-boog-blauw" aria-hidden="true"></div>
-    <div class="hero-boog contact-boog-geel" aria-hidden="true"></div>
-    <div class="wrap contact-in">
-      <h2 id="contact-kop" data-woorden>Benieuwd of nu en zo bij jullie past?</h2>
-      <p class="lead rv">Stuur ons een bericht. We denken graag met je mee, ook als je nog twijfelt.</p>
-      <!-- Check with Jelte: contact address for nu en zo (for now the studio address, same as the privacy page) -->
-      <a class="knop knop-geel" href="mailto:contact@driezie.studio?subject=nu%20en%20zo">Stuur een e-mail<span class="pijl" aria-hidden="true"></span></a>
-    </div>
-  </section>
-
+  <p class="groet">Liefs,<br>Jelte</p>
 </main>
-
-<footer class="voet">
-  <div class="wrap voet-in">
-    <a class="merk" href="/#top" aria-label="nu en zo, naar boven">
-      <img class="merk-teken" src="/img/nuenzo-symbool-navy.svg" width="44" height="44" alt="">
-      <span class="merk-woord">nu en zo</span>
-    </a>
-    <p class="voet-zin">Een rustige fotolijst voor in de woonkamer, voor mensen met dementie, met een app voor de familie.</p>
-    <nav class="voet-links" aria-label="Onderaan">
-      <a href="/#zo-werkt-het">Zo werkt het</a>
-      <a href="/#scherm">Het scherm</a>
-      <a href="/#familie">Voor familie</a>
-      <a href="/#vragen">Vragen</a>
-      <a href="/support">Hulp en contact</a>
-      <a href="/privacy">Privacy</a>
-    </nav>
-    <p class="voet-klein">© <span id="jaar">2026</span> nu en zo. Gemaakt door <a href="https://driezie.studio">Driezie Studio</a> in Ede.</p>
-  </div>
+<footer>
+  <a href="/support">Hulp en contact</a>
+  <a href="/privacy">Privacy</a>
+  <p>Gemaakt door <a href="https://driezie.studio">Driezie Studio</a> in Ede.</p>
 </footer>
-
-<script src="/js/gsap.min.js" defer></script>
-<script src="/js/ScrollTrigger.min.js" defer></script>
-<script src="/js/main.js" defer></script>
 </body>
 </html>
