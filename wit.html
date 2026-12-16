@@ -62,7 +62,7 @@
   body {
     background: var(--zwart); color: var(--ink);
     font: 500 3vmin/1.35 'Figtree', system-ui, sans-serif;
-    display: grid; grid-template-columns: 40fr 60fr; overflow: hidden;
+    display: grid; grid-template-columns: 40fr 15vmin 60fr; overflow: hidden;
     user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; border: 0; cursor: pointer; }
@@ -138,6 +138,24 @@
   #weer { margin-top: var(--s5); padding: var(--s2) var(--s5); border-radius: 3vmin; background: var(--aqua); color: var(--zacht); font-size: 2.6vmin; }
   #weer:empty { display: none; }
 
+  /* ── Middle: a narrow column with the days of the week (feedback opa en oma, december 2026) ──
+     Top: Vandaag. Then ma to zo of this week; tap a day to see it on the right. Bottom: Volgende week / Deze week. */
+  .dagen { display: flex; flex-direction: column; gap: var(--s2); padding: var(--rand) var(--s2); background: var(--zwart);
+           border-left: 0.3vmin solid var(--rij); min-height: 0; }
+  .dagen button { flex: 1; min-height: 44px; border-radius: 3vmin; background: var(--rij); color: var(--wit);
+                  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+  .dagen .dk { font-size: 3.8vmin; font-weight: 700; letter-spacing: -0.02em; }
+  .dagen .dd { font-size: 2.4vmin; color: var(--grijs); margin-top: var(--s1); font-variant-numeric: tabular-nums; }
+  .dagen .geweest .dk, .dagen .geweest .dd { opacity: 0.45; }
+  .dagen .isvandaag { box-shadow: inset 0 0 0 0.6vmin var(--geel); }
+  .dagen [aria-pressed="true"] { background: var(--wit); color: var(--ink); }
+  .dagen [aria-pressed="true"] .dd { color: var(--zacht); }
+  .dagen [aria-pressed="true"] .dk, .dagen [aria-pressed="true"] .dd { opacity: 1; }
+  .dagen .naar { flex: 1.3; background: var(--aqua); color: var(--navy); font-size: 2.4vmin; font-weight: 700; padding: 0 var(--s1); text-align: center; }
+  .dagen .naar[aria-pressed="true"] { background: var(--wit); }
+  .dagen button:active { transform: scale(0.96); }
+  .lijst.isdag .rij .hint { color: var(--grijs); }  /* another day: the soft colour is too faint on the dark rows */
+
   /* ── Right: tabs, messages, profile and the day ── */
   .rechts { color: var(--wit); display: flex; flex-direction: column; min-height: 0; padding: var(--rand) var(--rand) 0; }
   .balk { display: flex; align-items: center; gap: var(--s4); }
@@ -158,6 +176,7 @@
   .lijst.wissel .week > *:nth-child(3) { animation-delay: 80ms; }
   .lijst.wissel .week > *:nth-child(n+4) { animation-delay: 120ms; }
   @media (prefers-reduced-motion: reduce) { .tabs .schuif { transition: none; } .lijst.wissel > *, .lijst.wissel .week > * { animation: none; } }
+  .tabs[hidden] { display: none; }
   .ruimte { flex: 1; }
   .pil { display: flex; align-items: center; gap: var(--s3); min-height: calc(44px + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); padding: 0 var(--s6);
          border-radius: 99999px; background: var(--rij); color: var(--wit); font-size: 2.8vmin; }
@@ -424,9 +443,11 @@
     <p id="weer"></p>
   </section>
 
+  <nav class="dagen" id="dagen" aria-label="Dagen van de week"></nav>
+
   <section class="rechts">
     <div class="balk">
-      <div class="tabs" role="tablist">
+      <div class="tabs" role="tablist" hidden><!-- replaced by the day column; kept for now while we try it out -->
         <span class="schuif" id="schuif" aria-hidden="true"></span>
         <button class="tab" role="tab" data-tab="vandaag" aria-selected="true">Vandaag</button>
         <button class="tab" role="tab" data-tab="week" aria-selected="false">Week</button>
@@ -614,6 +635,7 @@
   };
   const el = (tag, cls, tekst) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; };
   let bericht = null, tab = 'vandaag', laatsteNu = null, weekVerschuiving = 0, laatsteSleutel = null, weekRichting = '', laatsteBeeld = null;
+  let gekozen = 0, kolomWeek = 0, dagenSleutel = '';  // day column: the chosen day (days from today) and this or next week
 
   // Who this Dagwijzer belongs to. Built-in default; the hub may set another name and picture (see laadProfiel below)
   const PROFIEL = { naam: 'Oma', foto: 'img/profiel/oma.jpg' };
@@ -865,6 +887,58 @@
     render(DW.nu());  // the week key changes, so the list is rebuilt with the sideways slide
   }
 
+  // ── Middle: the day column ──
+  const KORT = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+  const dagVan = (d, n) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + n); return x; };
+  function tekenDagen(d) {
+    const sleutel = [DW.datum(d), kolomWeek, tab, gekozen].join('|');
+    if (sleutel === dagenSleutel) return;
+    dagenSleutel = sleutel;
+    const knoppen = [];
+    const vandaag = el('button', 'naar', 'Vandaag');
+    vandaag.setAttribute('aria-pressed', String(tab === 'vandaag'));
+    vandaag.addEventListener('click', naarVandaag);
+    knoppen.push(vandaag);
+    const maandag = -((dagVan(d, 0).getDay() + 6) % 7) + kolomWeek * 7;  // days from today to monday of the shown week
+    for (let n = maandag; n < maandag + 7; n++) {
+      const dag = dagVan(d, n);
+      const k = el('button', n < 0 ? 'geweest' : n === 0 ? 'isvandaag' : '');
+      k.append(el('span', 'dk', KORT[dag.getDay()]), el('span', 'dd', String(dag.getDate())));
+      k.setAttribute('aria-label', n === 0 ? 'Vandaag' : `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`);
+      k.setAttribute('aria-pressed', String(n === 0 ? tab === 'vandaag' : tab === 'dag' && gekozen === n));
+      k.addEventListener('click', () => kiesDag(n));
+      knoppen.push(k);
+    }
+    const wissel = el('button', 'naar', kolomWeek ? 'Deze week' : 'Volgende week');
+    wissel.addEventListener('click', () => { kolomWeek = kolomWeek ? 0 : 1; dagenSleutel = ''; tekenDagen(DW.nu()); });
+    knoppen.push(wissel);
+    $('dagen').replaceChildren(...knoppen);
+  }
+  function kiesDag(n) {
+    if (n === 0) { naarVandaag(); return; }
+    if (tab === 'dag' && gekozen === n) return;
+    tab = 'dag'; gekozen = n; laatsteNu = null;
+    $('lijst').scrollTop = 0;
+    render(DW.nu(), true);
+  }
+  function naarVandaag() {
+    const terug = kolomWeek !== 0;
+    kolomWeek = 0; dagenSleutel = '';
+    if (tab === 'vandaag') { if (terug) tekenDagen(DW.nu()); return; }
+    tab = 'vandaag'; gekozen = 0; laatsteNu = null;
+    document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === 'vandaag')));
+    zetSchuif();
+    render(DW.nu(), true);
+  }
+  // One chosen day on the right, the same rows as Vandaag
+  function gekozenLijst(d) {
+    const dag = dagVan(d, gekozen);
+    const titel = gekozen === 1 ? 'Morgen' : gekozen === -1 ? 'Gisteren' : `${DW.cap(DW.dagNaam(dag))} ${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}`;
+    const rijen = dagRijen(dag);
+    if (gekozen < 0) rijen.forEach((r) => r.classList && r.classList.contains('rij') && r.classList.add('klaar'));
+    return [el('p', 'kop', titel), ...rijen];
+  }
+
   // ── A small bar above the list with the latest message oma has not read yet (also at night) ──
   // Tapping it opens the message on the whole screen, with the answer buttons. Once read or answered it goes away.
   let vastSleutel = null;
@@ -892,7 +966,7 @@
     const sleutel = JSON.stringify([v, tab]);
     if (sleutel === vastSleutel) return;
     vastSleutel = sleutel;
-    for (const [doel, compact] of [[$('vastBericht'), tab === 'week'], [$('vastBerichtDag'), true]]) {
+    for (const [doel, compact] of [[$('vastBericht'), tab !== 'vandaag'], [$('vastBerichtDag'), true]]) {
       if (!v) { DW.inUit(doel, false, { hoogte: true, y: -8 }); continue; }  // read, answered or taken away: fades and closes up
       const oud = doel.firstElementChild;
       const kaart = vastBerichtKaart(v, compact);
@@ -951,15 +1025,17 @@
     tekenVastBericht();
     verversDag();
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
-    const sleutel = JSON.stringify([tab, weekVerschuiving, DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
+    tekenDagen(d);
+    $('lijst').classList.toggle('isdag', tab === 'dag');
+    const sleutel = JSON.stringify([tab, weekVerschuiving, gekozen, DW.datum(d), bericht && bericht.id,
+      tab === 'dag' ? uniek(DW.vandaag(dagVan(d, gekozen))).map((i) => [i.tijd, i.titel]) : tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.
-      const zelfdeBeeld = !animeer && laatsteBeeld === JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
-      laatsteBeeld = JSON.stringify([tab, weekVerschuiving, DW.datum(d)]);
+      const zelfdeBeeld = !animeer && laatsteBeeld === JSON.stringify([tab, weekVerschuiving, gekozen, DW.datum(d)]);
+      laatsteBeeld = JSON.stringify([tab, weekVerschuiving, gekozen, DW.datum(d)]);
       laatsteSleutel = sleutel;
-      const nieuw = tab === 'week' ? weekLijst(d) : vandaagLijst(s);
+      const nieuw = tab === 'week' ? weekLijst(d) : tab === 'dag' ? gekozenLijst(d) : vandaagLijst(s);
       if (zelfdeBeeld) DW.verversLijst(l, nieuw); else l.replaceChildren(...nieuw);
       if (animeer) {
         l.classList.remove('wissel'); void l.offsetWidth; l.classList.add('wissel');
@@ -1013,7 +1089,7 @@
     if (Date.now() - laatsteAanraking < TERUG_NA_MS) return;
     if (!$('velKoppel').hidden) return;  // linking a phone (downloading the app) can take a while
     if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
-    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if (tab !== 'vandaag' || kolomWeek) naarVandaag();
     if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
   }, 5000);
   addEventListener('resize', zetSchuif);
@@ -1594,13 +1670,13 @@
     if (!$('diaWeg').hidden) return;
     laatsteAanraking = Date.now();
     stopDia();
-    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    if (tab !== 'vandaag' || kolomWeek) naarVandaag();
   });
   setInterval(() => {
     if (!diaAan && magDia()) startDia();
     else if (diaAan && $('diaWeg').hidden && Date.now() - diaSinds >= DIA_MAX_MS) {
       zetDiaGenoeg(); stopDia();
-      if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+      if (tab !== 'vandaag' || kolomWeek) naarVandaag();
     }
     else if (diaAan && (bericht || !$('volbericht').hidden || (!diaHand && DW.dagdeel(DW.nu()).key === 'nacht'))) stopDia();  // a new message or the night goes first
   }, Math.min(10000, DIA_NA_MS / 2));
