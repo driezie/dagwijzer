@@ -8,8 +8,12 @@ export type Status = {
     berichtGelezen?: { id: string; tijd: number } | null;
   };
   screenshotTijd: number;
-  lijst: { laatst?: number; hartslag?: number; versie?: string; nu?: string; online: boolean; paginaOnline?: boolean; live: boolean; fout?: string | null; wachtend: number };
+  lijst: { laatst?: number; hartslag?: number; versie?: string; nu?: string; online: boolean; paginaOnline?: boolean; live: boolean; fout?: string | null; wachtend: number;
+    /** The frame's screen is off for the night until then (missing on older hubs). */
+    slaapTot?: number | null };
   agenda: { aantal: number; bijgewerkt: number; fout: string | null; bron: string | null };
+  /** When someone last touched a screen (missing on hubs from before taps were logged). */
+  laatsteBediening?: number | null;
   laatsteBericht: { id: string; tijd: number; van: string; tekst: string; opties?: string[]; tot?: string | null; gelezen?: { tijd: number; door?: string } | null } | null;
   antwoord: { id: string; tekst: string; tijd: number } | null;
   log: { tijd: number; tekst: string }[];

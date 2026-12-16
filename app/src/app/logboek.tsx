@@ -4,11 +4,10 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Melding, T } from '@/components/ui';
-import { Button } from '@/components/ui/kit';
 import { RondeKnop } from '@/components/ui/balk';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Icon } from '@/components/ui/icon';
-import { Card } from '@/components/ui/kit';
+import { Button, Card } from '@/components/ui/kit';
 import { OptieMenu } from '@/components/ui/menu';
 import { Pagina } from '@/components/ui/pagina';
 import { SkeletRijen } from '@/components/ui/skelet';

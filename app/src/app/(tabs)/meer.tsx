@@ -52,12 +52,6 @@ export default function Instellingen() {
     catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
-  async function werkLijstBij() {
-    setMelding(null);
-    try { await hub('/api/beheer/lijst/opdracht', { type: 'update' }); setMelding({ tekst: 'De fotolijst zoekt binnen een minuut naar een nieuwe versie.' }); }
-    catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-  }
-
   function vraagUitloggen() {
     Alert.alert('Uitloggen?', 'Je kunt daarna weer inloggen met een nieuwe code van de fotolijst.', [
       { text: 'Annuleren', style: 'cancel' },
@@ -82,7 +76,6 @@ export default function Instellingen() {
       </Groep>
       <Groep titel="Over nu en zo" voet="De app nu en zo is gemaakt door Driezie Studio uit Ede.">
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />
-        <GroepRij titel="Fotolijst bijwerken" sub="Hij werkt zichzelf bij. Niet wachten kan ook." icon="download" speel="sprong" onPress={() => void werkLijstBij()} />
       </Groep>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
       <Groep voet={sessie?.naam ? `Ingelogd als ${sessie.naam}. De fotolijst blijft gewoon werken.` : 'De fotolijst blijft gewoon werken.'}>
