@@ -36,7 +36,29 @@ try {
   const deel = await (await fetch(BASE + '/api/beheer/logboek?aantal=20', { headers: { Cookie } })).json();
   check('aantal beperkt de regels', deel.log.length === 20 && deel.totaal === lb.totaal);
   const st = await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json();
+  await tap('Vanzelf terug naar vandaag na een minuut zonder aanraking. Profiel stond open.');
+  const st0 = await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json();
+  const laatsteTik = lb.log[0].tijd;
+  check('laatste aanraking in de status, zonder het vanzelf teruggaan', st0.laatsteBediening === laatsteTik, `${st0.laatsteBediening} ${laatsteTik}`);
   check('status voor de bel laat tikken weg', st.log.every((r) => !r.tekst.startsWith('Bediening op ')));
+  // Sleep mode: the frame says until when its screen is off; the app sees it; a real tap wakes it
+  const tot = Date.now() + 6 * 3600e3;
+  const slaap = await fetch(BASE + '/api/tablet/slaap', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tot }) });
+  check('slaapstand komt aan', slaap.status === 200);
+  const st1 = await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json();
+  check('app ziet de slaapstand', st1.lijst.slaapTot === tot, JSON.stringify(st1.lijst.slaapTot));
+  await tap('Profiel geopend');
+  const st2 = await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json();
+  check('een tik maakt hem wakker', st2.lijst.slaapTot === null, JSON.stringify(st2.lijst.slaapTot));
+  await fetch(BASE + '/api/tablet/slaap', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tot: Date.now() + 30 * 3600e3 }) });
+  const st3 = await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json();
+  check('te ver vooruit telt niet', st3.lijst.slaapTot === null);
+  // Night off from a distance: a command for the frame with 'aan' or 'uit'
+  const opdracht = (body) => fetch(BASE + '/api/beheer/lijst/opdracht', { method: 'POST', headers: { Cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  check('nacht aan klaarzetten', (await opdracht({ type: 'nacht', waarde: 'aan' })).status === 200);
+  check('nacht met rare waarde weigert', (await opdracht({ type: 'nacht', waarde: 'misschien' })).status === 400);
+  const hs = await (await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) })).json();
+  check('fotolijst krijgt de opdracht', hs.opdrachten.some((o) => o.type === 'nacht' && o.waarde === 'aan'), JSON.stringify(hs.opdrachten));
   const zonder = await fetch(BASE + '/api/beheer/logboek');
   check('logboek vraagt een sessie', zonder.status === 401 || zonder.status === 302 || zonder.status === 403, String(zonder.status));
 } catch (e) { failed++; console.log(e, output); }

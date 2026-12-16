@@ -103,6 +103,7 @@ export function frameStatusForAdmin(h) {
     offlineGemeld: !!s.offlineReported, paginaStilGemeld: !!s.pageSilentReported, fout: s.liveError || null, foutTijd: s.liveErrorTime || 0,
     online: isOnline(s, now), paginaOnline: now - (s.heartbeat || 0) < config.pageSilentMs,
     live: h.live.viewers.size > 0, beeldTijd: h.live.frameTime, wachtend: (h.state.screenQueues[id] || []).length,
+    slaapTot: s.sleepUntil && s.sleepUntil > now ? s.sleepUntil : null,  // screen off for the night until then
   };
 }
 
@@ -121,6 +122,7 @@ export function checkFramesOffline(h) {
   for (const id of frameIds(h)) {
     const s = h.state.screenStatus[id];
     if (!s || !s.lastSeen || s.offlineReported) continue;
+    if (s.sleepUntil && Date.now() < s.sleepUntil) continue;  // asleep at night (POST /api/tablet/slaap): not offline
     if (Date.now() - s.lastSeen > config.offlineMinutes * 60e3) {
       s.offlineReported = true; h.save();
       h.log(`${frameName(h, id)} offline`);

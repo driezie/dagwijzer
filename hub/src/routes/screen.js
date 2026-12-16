@@ -101,6 +101,7 @@ export async function screenRoutes(req, res, url) {
     tapsLogged.set(h.id, c);
     if (!text || c.n >= 600) return reply(200, { ok: false });
     c.n++;
+    if (role === 'frame' && !text.startsWith('Vanzelf ')) frameStatus(h, who.screenId).sleepUntil = 0;  // someone is using it: awake
     h.log(`Bediening op ${role === 'frame' ? frameName(h, who.screenId) : 'het scherm'}: ${text}`);
     return reply(200, { ok: true });
   }
@@ -137,6 +138,15 @@ async function frameRoutes(req, res, url, h, screenId, reply) {
     const commands = takeFrameCommands(h, screenId);
     h.save();
     return reply(200, { opdrachten: commands, serverTijd: Date.now() });
+  }
+  // The frame turns its screen off for the night until 'tot' (its own setting): the app shows that instead of
+  // "not reachable", and the hub does not report it offline meanwhile. At most 14 hours ahead.
+  if (p === '/api/tablet/slaap' && method === 'POST') {
+    const until = Number((await readJson(req, 2000)).tot) || 0;
+    const s = frameStatus(h, screenId);
+    s.sleepUntil = until > Date.now() && until < Date.now() + 14 * 3600e3 ? until : 0;
+    frameSeen(h, screenId); h.save();
+    return reply(200, { ok: true });
   }
   // Pairing a phone from the frame: it shows the code and a QR code (link to /k/<code>). The phone joins this household.
   if (p === '/api/tablet/koppelcode' && method === 'POST') {

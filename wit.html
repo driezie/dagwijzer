@@ -830,7 +830,12 @@
     if (Date.now() - wakkerSinds < 30000 || Date.now() - laatsteSlaap < 30000) return;
     laatsteSlaap = Date.now();
     wek.setHours(DW.DAGDELEN.ochtend, 0, 0, 0);
-    Kiosk.schermUit(wek.getTime());
+    // Tell the hub first, so the app shows "Slaapstand" instead of "not reachable"; the screen goes off within 4 seconds either way
+    const tot = wek.getTime();
+    let uit = false;
+    const zetUit = () => { if (!uit) { uit = true; Kiosk.schermUit(tot); } };
+    try { DW.hubFetch('/api/tablet/slaap', { method: 'POST', body: JSON.stringify({ tot }) }, 4000).then(zetUit, zetUit); } catch (e) { zetUit(); }
+    setTimeout(zetUit, 4000);
   }
 
   // ── Left ──
@@ -1159,11 +1164,15 @@
   setInterval(() => {
     if (Date.now() - laatsteAanraking < TERUG_NA_MS) return;
     if (!$('velKoppel').hidden) return;  // linking a phone (downloading the app) can take a while
-    if ([...document.querySelectorAll('.vel')].some((v) => !v.hidden)) sluit();
-    if (tab !== 'vandaag') kiesTab(document.querySelector('.tab[data-tab="vandaag"]'));
+    // What gets put back, for the line in the family's log (only when something was away from Vandaag)
+    const open = [...document.querySelectorAll('.vel')].find((v) => !v.hidden);
+    const weg = [];
+    if (open) { const kop = open.querySelector('h2'); weg.push(`${kop && kop.textContent.trim() ? kop.textContent.trim() : 'een venster'} stond open`); sluit(); }
+    if (tab !== 'vandaag') { weg.push(tab === 'morgen' ? 'Morgen stond open' : 'een andere dag stond open'); kiesTab(document.querySelector('.tab[data-tab="vandaag"]')); }
     if (kolomWeek) { kolomWeek = 0; tekenDagen(DW.nu()); }
-    if ($('dagen').scrollTop) $('dagen').scrollTo({ top: 0, behavior: 'smooth' });
+    if ($('dagen').scrollTop) { if (!weg.length) weg.push('een andere week stond open'); $('dagen').scrollTo({ top: 0, behavior: 'smooth' }); }
     if ($('lijst').scrollTop) $('lijst').scrollTop = 0;
+    if (weg.length) meld(`Vanzelf terug naar vandaag na een minuut zonder aanraking. ${DW.cap(weg.join(' en '))}.`);
   }, 5000);
   addEventListener('resize', zetSchuif);
   if (document.fonts) document.fonts.ready.then(zetSchuif);
@@ -1349,6 +1358,8 @@
   const APP_THEMA = { zacht: 'zee', lucht: 'zee', papier: 'zand', natuur: 'bos', donker: 'lavendel', contrast: 'contrast' };
   window.addEventListener('dw-opdracht', (e) => {
     const o = e.detail || {};
+    // Screen off at night, switched on or off from a distance (the family settings are hidden on oma's frame)
+    if (o.type === 'nacht' && (o.waarde === 'aan' || o.waarde === 'uit')) { inst.nachtUit = o.waarde === 'aan'; bewaar(); pasToe(); return; }
     if (o.type !== 'thema') return;
     const k = KLEUREN.some((x) => x.id === o.waarde) ? o.waarde : APP_THEMA[o.waarde];
     if (!k || k === (inst.kleur || 'zee')) return;

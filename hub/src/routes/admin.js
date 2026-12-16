@@ -22,7 +22,7 @@ import { appReturnAllowed, makeGoogleLinkTicket } from './auth.js';
 
 // Commands for the old tablet; messages and the theme also go to the frames
 const TABLET_COMMANDS = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'thema', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
-const FRAME_COMMANDS = new Set(['herladen', 'update', 'instellingen']);
+const FRAME_COMMANDS = new Set(['herladen', 'update', 'instellingen', 'nacht']);
 
 // access: { household, phone (or null), session (admin page), publisher (UPDATE_TOKEN) }
 export async function adminRoutes(req, res, url, access) {
@@ -137,10 +137,13 @@ export async function adminRoutes(req, res, url, access) {
     if (!FRAME_COMMANDS.has(type)) return reply(400, { fout: 'onbekende opdracht' });
     // Open Android's settings on the frame (the app keeps the lock open 10 minutes): all of them, or wifi
     if (type === 'instellingen' && !['alles', 'wifi'].includes(waarde)) return reply(400, { fout: 'onbekende instellingen' });
+    // Screen off at night (0:00 until the morning) on or off: the frame's own setting, from a distance
+    if (type === 'nacht' && !['aan', 'uit'].includes(waarde)) return reply(400, { fout: 'nacht is aan of uit' });
     if (scherm && !frameIds(h).includes(scherm)) return reply(404, { fout: 'onbekend scherm' });
-    queueForFrames(h, type, type === 'instellingen' ? waarde : null, { screenId: scherm || null });
+    const withValue = type === 'instellingen' || type === 'nacht';
+    queueForFrames(h, type, withValue ? waarde : null, { screenId: scherm || null });
     h.save(); h.changed(Part.COMMANDS);
-    h.log(`Fotolijst: opdracht klaargezet (${type}${type === 'instellingen' ? `: ${waarde}` : ''})`);
+    h.log(`Fotolijst: opdracht klaargezet (${type}${withValue ? `: ${waarde}` : ''})`);
     return reply(200, { ok: true });
   }
 
@@ -265,6 +268,8 @@ function statusView(h) {
     laatsteBericht: messageForAdmin(h),
     antwoord: answerForAdmin(h),
     // The 30 newest lines for the bell on Vandaag: taps on the screen are left out, or they would push the news away
+    // When someone last touched a screen (a tap line in the log; the screen going back to Vandaag by itself does not count)
+    laatsteBediening: (h.state.log.find((r) => r.text.startsWith('Bediening op ') && !/^Bediening op [^:]+: Vanzelf /.test(r.text)) || {}).time || null,
     log: h.state.log.filter((r) => !r.text.startsWith('Bediening op ')).slice(0, 30).map((r) => ({ tijd: r.time, tekst: r.text })),
   };
 }
