@@ -7,32 +7,12 @@
 <title>nu en zo · Waarom ik deze app heb gemaakt</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<style>
-  @font-face { font-family: 'Figtree'; src: url('/fonts/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
-  :root { --ink: #133248; --zacht: #4A5B68; --lijn: #E4E8EB; }
-  * { box-sizing: border-box; }
-  html { background: #FFFFFF; }
-  body { margin: 0; font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink);
-    font-size: 19px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
-  main { max-width: 600px; margin: 0 auto; padding: 64px 24px 96px; }
-  .kop { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; font-weight: 600; font-size: 17px; }
-  .kop img { width: 32px; height: 32px; }
-  .datum { color: var(--zacht); font-size: 16px; margin: 0 0 8px; }
-  h1 { font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 32px; text-wrap: balance; }
-  h2 { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 40px 0 8px; text-wrap: balance; }
-  p { margin: 0 0 20px; text-wrap: pretty; }
-  a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
-  .link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; margin: 4px 0 12px;
-    border: 1px solid var(--ink); border-radius: 8px; font-weight: 600; text-decoration: none; }
-  .link:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  .klein { color: var(--zacht); font-size: 17px; }
-  .groet { margin-top: 48px; }
-  hr { border: 0; border-top: 1px solid var(--lijn); margin: 48px 0 0; }
-</style>
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/brief.css">
 </head>
 <body>
 <main>
-  <div class="kop"><img src="/favicon.svg" alt="">nu en zo</div>
+  <a class="kop" href="/"><img src="/favicon.svg" alt="">nu en zo</a>
 
   <p class="datum">December 2026</p>
   <h1>Waarom ik nu&nbsp;en&nbsp;zo heb gemaakt</h1>
@@ -56,7 +36,12 @@
   <p class="klein">De app werkt zichzelf bij. Komt er ooit een versie die je opnieuw moet installeren, dan staat die gewoon op deze pagina. Je blijft dan gekoppeld.</p>
 
   <p class="groet">Liefs,<br>Jelte</p>
-  <hr>
 </main>
+<footer>
+  <a href="/hoe-het-werkt">Hoe het werkt</a>
+  <a href="/support">Hulp en contact</a>
+  <a href="/privacy">Privacy</a>
+  <p>Gemaakt door <a href="https://driezie.studio">Driezie Studio</a> in Ede.</p>
+</footer>
 </body>
 </html>
