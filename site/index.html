@@ -46,6 +46,9 @@
     border: 1px solid var(--ink); border-radius: 8px; font-weight: 600; text-decoration: none; }
   a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .groet { margin-top: 48px; }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 12px; }
+  .knoppen .link { margin: 0; }
+  .klein { color: var(--zacht); font-size: 17px; }
   footer { max-width: 600px; margin: 0 auto; padding: 24px 24px 64px; border-top: 1px solid var(--lijn);
     color: var(--zacht); font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
   footer a { color: var(--zacht); display: inline-flex; align-items: center; min-height: 44px; }
@@ -65,8 +68,12 @@
   <p>Ik heb alles zelf ontworpen en gebouwd, met één vraag steeds in mijn achterhoofd. Snapt oma dit meteen? Elke letter, elke kleur en elk woord is daarop gekozen. Wat je deelt, blijft bij de mensen die je zelf toelaat. Er zit geen reclame in en er wordt niets verkocht.</p>
 
   <h2>De app installeren</h2>
-  <p>Heeft iemand je uitgenodigd voor een scherm van nu en zo? Op de volgende pagina lees je hoe je de app installeert en koppelt.</p>
-  <a class="link" href="/app">De app installeren</a>
+  <p>Heeft iemand je uitgenodigd voor een scherm van nu en zo? Installeer de app en vraag die persoon om een koppelcode. Die werkt tien minuten.</p>
+  <p class="knoppen">
+    <a class="link" href="https://cdn.driezie.studio/nuenzo/nu-en-zo.apk" download>Download voor Android</a>
+    <a class="link" href="https://testflight.apple.com/join/MYbg7pxS">iPhone via TestFlight</a>
+  </p>
+  <p class="klein">Android vraagt misschien of je apps uit deze bron wilt toestaan. Kies dan Toestaan. Op de iPhone installeer je eerst TestFlight van Apple, daarna open je de link nog een keer.</p>
 
   <h2>Ook een scherm voor iemand in jouw omgeving?</h2>
   <p>nu en zo is nog nieuw. Denk je dat het iemand helpt die je kent, stuur me dan een mail. Dan kijken we samen hoe je kunt beginnen.</p>
