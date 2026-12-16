@@ -1,18 +1,29 @@
 // Signing in: the admin page (password or Google), Google for the app (PKCE), linking Google Agenda,
 // and Google's push messages about changed appointments.
 import crypto from 'node:crypto';
-import { config, googleEnabled } from '../config.js';
+import { config, googleEnabled, googleUrls } from '../config.js';
 import { clientIp, readBody, sendJson, sha256, safeEqual, sleep } from '../http.js';
 import { dropExpired, loginAttempts, tooManyAttempts } from '../limits.js';
 import { hasSession, sessionCookie } from '../auth.js';
-import { findByGoogleChannel, mainHousehold } from '../households/registry.js';
+import { findByGoogleChannel, householdById, mainHousehold } from '../households/registry.js';
 import { googleToken, keepChannels, refreshCalendar } from '../features/calendar.js';
 
 // Google for the app: the state remembers where to return to; after Google a 2-minute exchange code
 const appStates = new Map();      // state → { returnTo, challenge, expires }
 export const exchangeCodes = new Map();  // sha256(code) → { email, challenge, expires }
-const appReturnAllowed = (t) => t.startsWith('dagwijzer://') || (config.appDev && t.startsWith('exp://'));
+// Linking Google Agenda for one household: the app asks a one-time ticket (its key never goes in an address),
+// opens /auth/google?doel=agenda&kaartje=… in the browser, and the state then remembers the household server-side.
+const linkTickets = new Map();    // sha256(ticket) → { householdId, returnTo, expires }
+const agendaStates = new Map();   // state → { householdId, returnTo, expires }
+export const appReturnAllowed = (t) => t.startsWith('dagwijzer://') || (config.appDev && t.startsWith('exp://'));
 const withQuery = (address, q) => `${address}${address.includes('?') ? '&' : '?'}${new URLSearchParams(q)}`;
+
+export function makeGoogleLinkTicket(householdId, returnTo = null) {
+  dropExpired(linkTickets);
+  const ticket = crypto.randomBytes(24).toString('base64url');
+  linkTickets.set(sha256(ticket), { householdId, returnTo, expires: Date.now() + 10 * 60e3 });
+  return `${config.publicUrl}/auth/google?${new URLSearchParams({ doel: 'agenda', kaartje: ticket })}`;
+}
 
 // Exchange code + PKCE verifier from the app → the Google address, or null. Each code works once.
 export function useExchangeCode(code, verifier) {
@@ -42,8 +53,20 @@ export async function authRoutes(req, res, url) {
   // Sign in with Google, link Google Agenda, or pair a phone (doel=app): first to Google...
   if (p === '/auth/google' && googleEnabled) {
     const goal = ['agenda', 'app'].includes(url.searchParams.get('doel')) ? url.searchParams.get('doel') : 'login';
-    if (goal === 'agenda' && !hasSession(req)) return redirect('/');
     const state = crypto.randomBytes(18).toString('base64url');
+    if (goal === 'agenda') {
+      // With a ticket from the app: that household. Without: the admin page, for the main household.
+      const ticket = url.searchParams.get('kaartje');
+      let link = null;
+      if (ticket) {
+        link = linkTickets.get(sha256(ticket));
+        linkTickets.delete(sha256(ticket));  // once
+        if (!link || link.expires < Date.now()) { sendJson(res, 400, { fout: 'deze koppellink is verlopen; probeer het opnieuw vanuit de app' }); return true; }
+      } else if (hasSession(req)) link = { householdId: mainHousehold().id, returnTo: null };
+      else return redirect('/');
+      dropExpired(agendaStates);
+      agendaStates.set(state, { householdId: link.householdId, returnTo: link.returnTo, expires: Date.now() + 10 * 60e3 });
+    }
     if (goal === 'app') {
       const returnTo = url.searchParams.get('terug') || '', challenge = url.searchParams.get('uitdaging') || '';
       if (!appReturnAllowed(returnTo) || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) { sendJson(res, 400, { fout: 'ongeldig terugadres of uitdaging' }); return true; }
@@ -56,7 +79,7 @@ export async function authRoutes(req, res, url) {
       ...(goal === 'agenda' ? { access_type: 'offline', prompt: 'consent' } : { prompt: 'select_account' }),
     });
     const secure = config.publicUrl.startsWith('https') ? '; Secure' : '';
-    return redirect(`https://accounts.google.com/o/oauth2/v2/auth?${q}`, `dw_state=${state}.${goal}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${secure}`);
+    return redirect(`${googleUrls.auth}?${q}`, `dw_state=${state}.${goal}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${secure}`);
   }
 
   // Google says an appointment changed: fetch that household's calendar again. Always 200, so Google does not keep retrying.
@@ -70,10 +93,11 @@ export async function authRoutes(req, res, url) {
   if (p === '/auth/google/terug' && googleEnabled) {
     const m = /(?:^|;\s*)dw_state=([^.;]+)\.(login|agenda|app)/.exec(req.headers.cookie || '');
     // For the app, every outcome goes back to the app's own address
-    const app = m && m[2] === 'app' ? appStates.get(m[1]) : null;
-    if (app) appStates.delete(m[1]);
-    const toApp = app && app.expires > Date.now() ? (q) => redirect(withQuery(app.returnTo, q), 'dw_state=; Path=/auth; Max-Age=0') : null;
-    if (!m || !safeEqual(m[1], url.searchParams.get('state') || '') || !url.searchParams.get('code') || (m[2] === 'app' && !toApp)) {
+    const states = m && m[2] === 'app' ? appStates : m && m[2] === 'agenda' ? agendaStates : null;
+    const app = states ? states.get(m[1]) : null;
+    if (app) states.delete(m[1]);
+    const toApp = app && app.returnTo && app.expires > Date.now() ? (q) => redirect(withQuery(app.returnTo, q), 'dw_state=; Path=/auth; Max-Age=0') : null;
+    if (!m || !safeEqual(m[1], url.searchParams.get('state') || '') || !url.searchParams.get('code') || (m[2] === 'app' && !toApp) || (m[2] === 'agenda' && !(app && app.expires > Date.now()))) {
       if (toApp) return toApp({ fout: 'google' });
       return redirect('/?fout=google');
     }
@@ -81,10 +105,12 @@ export async function authRoutes(req, res, url) {
     const clearState = 'dw_state=; Path=/auth; Max-Age=0';
     try {
       const t = await googleToken({ grant_type: 'authorization_code', code: url.searchParams.get('code'), redirect_uri: `${config.publicUrl}/auth/google/terug` });
-      const who = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } })).json();
+      const who = await (await fetch(googleUrls.userinfo, { headers: { Authorization: `Bearer ${t.access_token}` } })).json();
       const email = String(who.email || '').toLowerCase();
       const allowed = who.email_verified && config.allowedEmails.includes(email);
-      const h = mainHousehold();  // Google sign-in (TOEGESTANE_EMAILS) is for the main household
+      // Google sign-in (TOEGESTANE_EMAILS) is for the main household; an agenda link for the household it was asked for
+      const h = goal === 'agenda' ? householdById(app.householdId) : mainHousehold();
+      if (!h) throw new Error('huishouden bestaat niet meer');
       if (goal === 'app') {
         if (!allowed) { h.log(`Telefoon koppelen met Google geweigerd voor ${email || 'onbekend'}`); return toApp({ fout: 'geen-toegang' }); }
         dropExpired(exchangeCodes);
@@ -97,15 +123,15 @@ export async function authRoutes(req, res, url) {
         h.log(`Ingelogd met Google: ${email}`);
         return redirect('/', [clearState, sessionCookie(req, config.publicUrl.startsWith('https'))]);
       }
-      if (!hasSession(req)) return redirect('/');
       if (!t.refresh_token) throw new Error('Google gaf geen blijvende toegang; probeer opnieuw');
       h.google = { email, refreshToken: t.refresh_token, accessToken: t.access_token, expiresAt: Date.now() + (t.expires_in || 3600) * 1000, calendarIds: ['primary'] };
       h.saveGoogle();
       h.log(`Google Agenda gekoppeld: ${email}`);
       refreshCalendar(h); keepChannels(h);
+      if (toApp) return toApp({ agenda: 'gekoppeld' });
       return redirect('/?agenda=gekoppeld', clearState);
     } catch (e) {
-      mainHousehold().log(`Google mislukt: ${e.message}`);
+      ((goal === 'agenda' && app && householdById(app.householdId)) || mainHousehold()).log(`Google mislukt: ${e.message}`);
       if (toApp) return toApp({ fout: 'google' });
       return redirect('/?fout=google');
     }

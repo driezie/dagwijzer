@@ -76,6 +76,8 @@ de beheerpagina zonder aanpassing blijven werken. Alleen wat ze terugkrijgen is 
 - `POST /api/beheer/lijst/opdracht` neemt optioneel `scherm` (id) voor één scherm.
 - Nieuw: `POST /api/beheer/scherm/weg` (`{id}`): de beheerpagina of een eigenaar haalt een scherm weg; de sleutel
   werkt daarna niet meer. Zo kan het dode testscherm uit oma's huishouden.
+- Nieuw: `POST /api/beheer/google/koppel` (`{terug}`): de app koppelt het Google-account (agenda) van het eigen
+  huishouden via een adres dat één keer werkt. De beheerpagina koppelt zoals altijd voor oma's huishouden.
 
 ## Updates voor schermen
 

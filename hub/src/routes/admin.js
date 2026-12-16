@@ -2,7 +2,7 @@
 // (session → the main household). Only the admin page may use VNC, publish updates and see the household list.
 import fs from 'node:fs';
 import path from 'node:path';
-import { config, googleEnabled } from '../config.js';
+import { config, googleEnabled, googleUrls } from '../config.js';
 import { randomKey, readBody, readJson, sendFile, sendJson, sleep, textField } from '../http.js';
 import { pairingCodesMade, windowOf } from '../limits.js';
 import { FILES, Part } from '../households/household.js';
@@ -18,6 +18,7 @@ import { calendarForApp, googleApi, keepChannels, refreshCalendar, stopChannels,
 import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { vncReady } from '../realtime/vnc.js';
+import { appReturnAllowed, makeGoogleLinkTicket } from './auth.js';
 
 // Commands for the old tablet; messages and the theme also go to the frames
 const TABLET_COMMANDS = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'thema', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
@@ -188,6 +189,15 @@ export async function adminRoutes(req, res, url, access) {
       return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: list });
     } catch (e) { return reply(200, { mogelijk: googleEnabled, gekoppeld: true, email: g.email, agendas: g.calendarIds, lijst: [], fout: e.message }); }
   }
+  // The app links this household's own Google account: a one-time address to open in the browser
+  if (p === '/api/beheer/google/koppel' && method === 'POST') {
+    if (!googleEnabled) return reply(503, { fout: 'Google is niet ingesteld op deze server' });
+    const { terug } = await body();
+    const returnTo = typeof terug === 'string' && terug ? terug : null;
+    if (phone && !returnTo) return reply(400, { fout: 'terug ontbreekt' });
+    if (returnTo && !appReturnAllowed(returnTo)) return reply(400, { fout: 'ongeldig terugadres' });
+    return reply(200, { adres: makeGoogleLinkTicket(h.id, returnTo) });
+  }
   if (p === '/api/beheer/google/agendas' && method === 'POST' && h.google) {
     const { ids } = await body(20000);
     h.google.calendarIds = Array.isArray(ids) && ids.length ? ids.map(String).slice(0, 20) : ['primary'];
@@ -196,7 +206,7 @@ export async function adminRoutes(req, res, url, access) {
   }
   if (p === '/api/beheer/google/ontkoppel' && method === 'POST') {
     await stopChannels(h);
-    if (h.google && h.google.refreshToken) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(h.google.refreshToken)}`, { method: 'POST' }).catch(() => {});
+    if (h.google && h.google.refreshToken) fetch(`${googleUrls.revoke}?token=${encodeURIComponent(h.google.refreshToken)}`, { method: 'POST' }).catch(() => {});
     h.log(`Google Agenda ontkoppeld${h.google ? `: ${h.google.email}` : ''}`);
     h.google = null; h.saveGoogle(); await refreshCalendar(h);
     return reply(200, { ok: true });

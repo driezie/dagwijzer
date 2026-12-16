@@ -2,13 +2,13 @@
 // Appointments go to the screens in wire form ({ id, titel, datum, tijd, ... }); hidden ones only leave the screens.
 import crypto from 'node:crypto';
 import ICAL from 'ical.js';
-import { config } from '../config.js';
+import { config, googleUrls } from '../config.js';
 import { Part } from '../households/household.js';
 import { push, Notification } from '../notify.js';
 
 // ── Google (OAuth) ──
 export async function googleToken(form) {
-  const r = await fetch('https://oauth2.googleapis.com/token', {
+  const r = await fetch(googleUrls.token, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: config.googleClientId, client_secret: config.googleClientSecret, ...form }),
   });
@@ -27,7 +27,7 @@ async function googleAccess(h) {
   return g.accessToken;
 }
 export async function googleApi(h, apiPath) {
-  const r = await fetch('https://www.googleapis.com/calendar/v3' + apiPath, { headers: { Authorization: `Bearer ${await googleAccess(h)}` }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(googleUrls.calendar + apiPath, { headers: { Authorization: `Bearer ${await googleAccess(h)}` }, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`Google Agenda: HTTP ${r.status}`);
   return r.json();
 }
@@ -68,7 +68,7 @@ const CHANNEL_DURATION = 7 * 24 * 3600e3;
 const noPushCalendars = new Set();  // calendars Google cannot push for (holidays, birthdays): the minute check covers them
 async function stopChannel(h, c) {
   try {
-    await fetch('https://www.googleapis.com/calendar/v3/channels/stop', {
+    await fetch(`${googleUrls.calendar}/channels/stop`, {
       method: 'POST', headers: { Authorization: `Bearer ${await googleAccess(h)}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: c.id, resourceId: c.resourceId }), signal: AbortSignal.timeout(10000),
     });
@@ -93,7 +93,7 @@ export async function keepChannels(h) {
     for (const id of ids) {
       if (keep.some((c) => c.calendarId === id) || noPushCalendars.has(id)) continue;
       try {
-        const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events/watch`, {
+        const r = await fetch(`${googleUrls.calendar}/calendars/${encodeURIComponent(id)}/events/watch`, {
           method: 'POST', headers: { Authorization: `Bearer ${await googleAccess(h)}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: crypto.randomUUID(), type: 'web_hook', address: `${config.publicUrl}/google/agenda-melding`,
             token: g.channelToken, params: { ttl: String(CHANNEL_DURATION / 1000) } }),

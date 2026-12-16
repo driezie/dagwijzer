@@ -59,6 +59,15 @@ export const config = {
   maxHouseholds: Number(env.MAX_HOUSEHOLDS || 50),
 };
 
+// Google's addresses. GOOGLE_NEP_URL (tests only) points them all at a stand-in server.
+const fakeGoogle = (env.GOOGLE_NEP_URL || '').replace(/\/$/, '');
+export const googleUrls = {
+  auth: fakeGoogle ? `${fakeGoogle}/auth` : 'https://accounts.google.com/o/oauth2/v2/auth',
+  token: fakeGoogle ? `${fakeGoogle}/token` : 'https://oauth2.googleapis.com/token',
+  revoke: fakeGoogle ? `${fakeGoogle}/revoke` : 'https://oauth2.googleapis.com/revoke',
+  userinfo: fakeGoogle ? `${fakeGoogle}/userinfo` : 'https://openidconnect.googleapis.com/v1/userinfo',
+  calendar: fakeGoogle ? `${fakeGoogle}/calendar/v3` : 'https://www.googleapis.com/calendar/v3',
+};
 export const googleEnabled = !!(config.googleClientId && config.googleClientSecret && config.publicUrl);
 
 export function checkConfig() {
