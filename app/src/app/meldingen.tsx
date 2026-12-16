@@ -31,8 +31,15 @@ export default function MeldingenScherm() {
       try {
         const { apparaat } = await hub<{ apparaat: { meldingen: Meldingen; push: boolean } }>('/api/app/ik');
         setSoorten(apparaat.meldingen); setAan(apparaat.push);
+        const t = await pushToestand().catch(() => 'niet-mogelijk' as const);
+        setToestand(t);
+        // On for the hub, but this phone never gave permission (a reinstall, or the token came from an older install):
+        // the notifications would be dropped without a word. Ask now, which also renews the token.
+        if (apparaat.push && t === 'uit') {
+          try { await zetPushAan(apparaat.meldingen); } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
+          setToestand(await pushToestand().catch(() => t));
+        }
       } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
-      setToestand(await pushToestand().catch(() => 'niet-mogelijk' as const));
     })();
   }, []);
 
@@ -53,6 +60,8 @@ export default function MeldingenScherm() {
   async function test() {
     setTestBezig(true); setMelding(null);
     try {
+      // First make sure the phone allows notifications and the hub has today's token
+      if (soorten) { await zetPushAan(soorten); setToestand(await pushToestand().catch(() => toestand)); }
       const r = await hub<{ afgeleverd: boolean | null; reden: string | null }>('/api/app/push/test', {});
       if (r.afgeleverd === true) setMelding({ tekst: 'De testmelding is afgeleverd. Zie je hem niet? Kijk dan of Focus aanstaat, of dat meldingen voor nu en zo aanstaan in de instellingen van je telefoon.' });
       else if (r.afgeleverd === null) setMelding({ tekst: 'De testmelding is verstuurd. Of hij is aangekomen, is nog niet bekend.' });
