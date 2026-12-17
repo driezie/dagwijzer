@@ -20,15 +20,36 @@ export async function kiesFotos(bron: 'rol' | 'camera'): Promise<ImagePicker.Ima
   return r.canceled ? [] : r.assets;
 }
 
-export async function stuurFoto(asset: ImagePicker.ImagePickerAsset, van: string, tekst = ''): Promise<Foto> {
+/** A JPEG data URL of at most 1600 px on the long side, as the hub takes photos for the frame. */
+async function alsJpeg(asset: ImagePicker.ImagePickerAsset): Promise<string> {
   const ctx = ImageManipulator.manipulate(asset.uri);
   const groot = Math.max(asset.width, asset.height);
   if (groot > MAX) ctx.resize(asset.width >= asset.height ? { width: MAX } : { height: MAX });
   const beeld = await ctx.renderAsync();
   const uit = await beeld.saveAsync({ format: SaveFormat.JPEG, compress: 0.82, base64: true });
   if (!uit.base64) throw new Error('De foto kon niet klaargemaakt worden.');
-  const j = await hub<{ foto: Foto }>('/api/beheer/fotos', { data: `data:image/jpeg;base64,${uit.base64}`, tekst, van });
+  return `data:image/jpeg;base64,${uit.base64}`;
+}
+
+export async function stuurFoto(asset: ImagePicker.ImagePickerAsset, van: string, tekst = ''): Promise<Foto> {
+  const j = await hub<{ foto: Foto }>('/api/beheer/fotos', { data: await alsJpeg(asset), tekst, van });
   return j.foto;
+}
+
+/**
+ * The photo for one birthday: one photo, not cropped (the frame shows it whole), at most 1600 px.
+ * Returns the data URL for POST /api/beheer/verjaardagen/foto, or null when cancelled.
+ */
+export async function kiesVerjaardagsfoto(bron: 'rol' | 'camera'): Promise<string | null> {
+  const opties: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
+  let r: ImagePicker.ImagePickerResult;
+  if (bron === 'camera') {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted) throw new Error('De app mag de camera niet gebruiken. Zet het aan in de instellingen van je telefoon.');
+    r = await ImagePicker.launchCameraAsync(opties);
+  } else r = await ImagePicker.launchImageLibraryAsync(opties);
+  const a = r.canceled ? null : r.assets[0];
+  return a ? alsJpeg(a) : null;
 }
 
 /**

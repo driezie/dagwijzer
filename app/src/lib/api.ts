@@ -118,6 +118,7 @@ const STROOM_SOORTEN: Record<string, string[]> = {
   '/api/beheer/logboek': ['hallo', 'logboek'],
   '/api/beheer/fotos': ['gewijzigd:fotos'],
   '/api/beheer/agenda': ['gewijzigd:agenda'],
+  '/api/beheer/verjaardagen': ['gewijzigd:verjaardagen', 'gewijzigd:agenda'],
 };
 
 // Every screen that shows the same data gets each fresh copy, whoever loaded it: so the hourglass on the

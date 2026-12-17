@@ -10,6 +10,7 @@ import { findPendingScreen, isCodeShape, makePairingCode, makeScreenCode, normal
   screenLinkedBy, screenReady, signUpScreen } from '../features/pairing.js';
 import { checkPage, frameName, frameSeen, frameSleeps, frameStatus, noteBattery, reportStatus, takeFrameCommands, wireSource } from '../features/screens.js';
 import { photoList, removePhoto, sendPhoto } from '../features/photos.js';
+import { birthdaysForScreens, sendBirthdayPhoto } from '../features/birthdays.js';
 import { profileView, sendProfilePhoto } from '../features/profile.js';
 import { calendarForScreens, hideAppointment } from '../features/calendar.js';
 import { handleAnswer, handleMessageStatus } from '../features/messages.js';
@@ -64,6 +65,9 @@ export async function screenRoutes(req, res, url) {
   if (p.startsWith('/api/tablet/foto/') && method === 'GET') { sendPhoto(h, res, path.basename(p, '.jpg')); return true; }
   if (p === '/api/tablet/profiel' && method === 'GET') return reply(200, profileView(h));
   if (p === '/api/tablet/profiel.jpg' && method === 'GET') { sendProfilePhoto(h, res); return true; }
+  // An own photo per birthday, chosen in the app (features/birthdays.js)
+  if (p === '/api/tablet/verjaardagen' && method === 'GET') return reply(200, birthdaysForScreens(h));
+  if (p.startsWith('/api/tablet/verjaardag/') && method === 'GET') { sendBirthdayPhoto(h, res, path.basename(p, '.jpg')); return true; }
   // Wait for a change (long poll): answers at once when there is a newer version than ?sinds=,
   // otherwise after at most 25 seconds with the same version. The screen then fetches only what changed.
   if (p === '/api/tablet/wacht' && method === 'GET') {

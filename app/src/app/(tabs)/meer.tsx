@@ -68,6 +68,7 @@ export default function Instellingen() {
         {/* Thema is hidden on purpose (feedback 17 December 2026); app/thema.tsx stays for later. */}
         <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
         <GroepRij titel="Google Agenda" sub="Een Google-account koppelen" icon="link" speel="sprong" onPress={() => router.push('/google')} />
+        <GroepRij titel="Verjaardagen" sub="Een eigen foto per verjaardag" icon="photo" speel="kantel" onPress={() => router.push('/verjaardagen')} />
       </Groep>
       <Groep titel="Jij">
         <GroepRij titel="Meldingen" icon="bell" speel="wiebel" onPress={() => router.push('/meldingen')} />

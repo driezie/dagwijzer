@@ -51,3 +51,12 @@ export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean
   bericht?: boolean; meekijken?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 
+/**
+ * A birthday with its own photo (hub/src/features/birthdays.js). The photo belongs to the name, so it stays for
+ * next year. `datum` is null for someone with a photo whose birthday is not in the agenda the hub fetches now.
+ */
+export type Verjaardag = { sleutel: string; naam: string; datum: string | null; leeftijd: number | null;
+  foto: { id: string; tijd: number; door: string } | null };
+/** `dagen`: how far ahead the hub fetches the agenda (AGENDA_DAGEN). */
+export type Verjaardagen = { verjaardagen: Verjaardag[]; dagen: number; max: number };
+

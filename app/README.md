@@ -12,7 +12,7 @@ met een koppelcode of Google en krijgt dan een eigen sleutel van de hub, bewaard
 - **Vandaag**: scherm en fotolijst (online, wat er op staat), bericht en antwoord van oma, live meekijken.
 - **Foto's**: diavoorstelling, foto's kiezen of maken (verkleind tot 1600 px), weghalen, familielink delen of vernieuwen.
 - **Dagritme**: momenten bewerken in een blad, ochtend en nacht, terug naar standaard.
-- **Instellingen**: oma (naam en foto), kleuren, afspraken, meldingen, familie toevoegen (koppelcode maken, ontkoppelen), over Dagwijzer (versie, fotolijst bijwerken), uitloggen. Hulp bij een fotolijst die uit staat opent vanaf de statuskaart op Vandaag.
+- **Instellingen**: oma (naam en foto), kleuren, afspraken, verjaardagen (een eigen foto per verjaardag), meldingen, familie toevoegen (koppelcode maken, ontkoppelen), over Dagwijzer (versie, fotolijst bijwerken), uitloggen. Hulp bij een fotolijst die uit staat opent vanaf de statuskaart op Vandaag.
 - **Live meekijken**: beeld van de fotolijst, tikken en vegen, knoppen Omhoog, Omlaag, Terug, Scherm aan, Zachter en Harder.
 
 ## Lokaal testen
