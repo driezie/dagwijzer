@@ -33,13 +33,13 @@ export default function Thema() {
     try {
       await opdracht('thema', id);
       setEigen(id);
-      setMelding({ tekst: `${naam} staat binnen een minuut op de fotolijst.` });
+      setMelding({ tekst: `${naam} staat binnen een minuut op het scherm.` });
     } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
     finally { setBezig(null); }
   }
 
   return (
-    <Pagina titel="Thema" terug intro="Het thema van het scherm van de fotolijst. De app zelf blijft zoals hij is.">
+    <Pagina titel="Thema" terug intro="Het thema van het scherm. De app zelf blijft zoals hij is.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;

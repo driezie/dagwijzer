@@ -43,11 +43,11 @@ export default function Live() {
   const ws = useRef<WebSocket | null>(null);
   const [beeld, setBeeld] = useState<string | null>(null);
   const [maat, setMaat] = useState<{ w: number; h: number } | null>(null);
-  const [tekst, setTekst] = useState('Verbinden met de fotolijst…');
+  const [tekst, setTekst] = useState('Verbinden met het scherm…');
   const [volledig, setVolledig] = useState(false);
   const { data: status } = useHub<Status>('/api/beheer/status');
   const uit = !beeld && status && !status.lijst.online;
-  const leeg = uit ? `De fotolijst is nu niet bereikbaar${status.lijst.laatst ? ` (laatst gezien ${geleden(status.lijst.laatst)})` : ''}. Kijk of hij aan staat en wifi heeft.` : tekst;
+  const leeg = uit ? `Het scherm is nu niet bereikbaar${status.lijst.laatst ? ` (laatst gezien ${geleden(status.lijst.laatst)})` : ''}. Kijk of het aan staat en wifi heeft.` : tekst;
 
   useEffect(() => {
     const s = getSessie();
@@ -59,9 +59,9 @@ export default function Live() {
     w.binaryType = 'arraybuffer';
     ws.current = w;
     let geopend = false;
-    const wachtKlok = setTimeout(() => setTekst('De fotolijst reageert nog niet. Staat hij aan en heeft hij internet?'), 35000);
+    const wachtKlok = setTimeout(() => setTekst('Het scherm reageert nog niet. Staat het aan en heeft het internet?'), 35000);
     noteerEigen();
-    w.onopen = () => { geopend = true; setTekst('Wachten op het eerste beeld van de fotolijst (tot een halve minuut)…'); };
+    w.onopen = () => { geopend = true; setTekst('Wachten op het eerste beeld van het scherm (tot een halve minuut)…'); };
     w.onmessage = (e) => {
       if (typeof e.data === 'string') return;
       clearTimeout(wachtKlok);
@@ -98,7 +98,7 @@ export default function Live() {
       </View>
 
       <Vlak {...vlak} style={st.vak} />
-      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? 'Tik op het beeld om op de fotolijst te tikken.' : ' '}</T>
+      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? 'Tik op het beeld om op het scherm te tikken.' : ' '}</T>
 
       <View style={st.knoppen}>
         <LiveKnop label="Terug" uit={!beeld} onPress={() => toets(4)} />
@@ -235,7 +235,7 @@ function Vlak({ beeld, maat, setMaat, leeg, stuur, style, naarLokaal, knop, zetK
         if (ver < 0.015) stuur({ soort: 'tik', x: a.x, y: a.y });
         else stuur({ soort: 'veeg', x: a.x, y: a.y, x2: klem(b.x), y2: klem(b.y), ms: Math.round(Math.min(1500, Math.max(400, ver * 1500))) });
       }}
-      accessible accessibilityLabel={beeld ? 'Live beeld van de fotolijst. Tik om te tikken, sleep om te vegen.' : leeg}>
+      accessible accessibilityLabel={beeld ? 'Live beeld van het scherm. Tik om te tikken, sleep om te vegen.' : leeg}>
       {beeld ? (
         <Image source={{ uri: beeld }} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} cachePolicy="none"
           onLoad={(e) => { if (!maat || maat.w !== e.source.width) setMaat({ w: e.source.width, h: e.source.height }); }} />
@@ -244,7 +244,7 @@ function Vlak({ beeld, maat, setMaat, leeg, stuur, style, naarLokaal, knop, zetK
       )}
       {ringen.map((r) => <Ring key={r.id} x={r.x} y={r.y} />)}
       {knop ? (
-        <View style={[st.tandwiel, { left: knop.x - KNOP / 2, top: knop.y - KNOP / 2 }]} accessibilityLabel="Knoppen voor de fotolijst">
+        <View style={[st.tandwiel, { left: knop.x - KNOP / 2, top: knop.y - KNOP / 2 }]} accessibilityLabel="Knoppen voor het scherm">
           <Icon name="gear" size={24} kleur="opFoto" />
         </View>
       ) : null}

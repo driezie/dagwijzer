@@ -43,12 +43,12 @@ export function BerichtFotolijst({ s, concept }: { s: Status | null | undefined;
   if (!s && !concept) return <SkeletKaart />;
   return (
     <View style={st.blok}>
-      <T v="title3" accessibilityRole="header">{concept ? 'Zo ziet oma het' : 'Op de fotolijst'}</T>
+      <T v="title3" accessibilityRole="header">{concept ? 'Zo ziet oma het' : 'Op het scherm'}</T>
 
       <View style={[st.scherm, { backgroundColor: k.vlak }]} accessible
         accessibilityLabel={toon
-          ? `${concept ? 'Voorbeeld' : 'Op de fotolijst'}: bericht van ${toon.van}. ${toon.tekst}${toon.opties.length ? `. Antwoordknoppen: ${toon.opties.join(', ')}` : ''}`
-          : 'Er staat nu geen bericht op de fotolijst'}>
+          ? `${concept ? 'Voorbeeld' : 'Op het scherm'}: bericht van ${toon.van}. ${toon.tekst}${toon.opties.length ? `. Antwoordknoppen: ${toon.opties.join(', ')}` : ''}`
+          : 'Er staat nu geen bericht op het scherm'}>
         {toon ? (
           <>
             <T v="footnote" kleur={k.accent} style={[st.label, st.vet]}>Nieuw bericht</T>
@@ -69,7 +69,7 @@ export function BerichtFotolijst({ s, concept }: { s: Status | null | undefined;
           </>
         ) : (
           <View style={st.midden}>
-            <T v="subhead" kleur={k.grijs} style={st.centreer}>Er staat nu geen bericht op de fotolijst</T>
+            <T v="subhead" kleur={k.grijs} style={st.centreer}>Er staat nu geen bericht op het scherm</T>
           </View>
         )}
       </View>
@@ -77,7 +77,7 @@ export function BerichtFotolijst({ s, concept }: { s: Status | null | undefined;
       <Lijst>
         <Beweeg key={concept ? 'voorbeeld' : lb ? `nu-${lb.id}` : 'leeg'}>
           {concept ? (
-            <T v="footnote" kleur={C.muted} style={st.centreer}>Zo komt het op de fotolijst als je op versturen tikt.</T>
+            <T v="footnote" kleur={C.muted} style={st.centreer}>Zo komt het op het scherm als je op versturen tikt.</T>
           ) : !lb ? (
             <T v="footnote" kleur={C.muted} style={st.centreer}>Schrijf hieronder iets. Het staat er binnen een minuut.</T>
           ) : (

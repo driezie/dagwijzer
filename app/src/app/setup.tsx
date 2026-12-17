@@ -99,7 +99,7 @@ export default function Setup() {
           ) : stap === 'naam' ? (
             <>
               {nieuw ? null : (
-                <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met de fotolijst van oma. Nog twee korte vragen." />
+                <Kop icon="check" kleur="okInk" bg="okBg" titel="Gekoppeld" tekst="Deze telefoon is verbonden met het scherm van oma. Nog twee korte vragen." />
               )}
               <Veld label="Hoe heet je?" value={naam} onChangeText={setNaam} placeholder="Bijvoorbeeld Sanne" autoFocus
                 autoComplete="given-name" textContentType="givenName" maxLength={40} returnKeyType="next"

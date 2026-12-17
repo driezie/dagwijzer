@@ -118,14 +118,14 @@ export default function Vandaag() {
           {/* Asleep for the night: a calm tag with the moon, the same height as the buttons, instead of the warning */}
           {slaapt ? (
             <Glas style={st.slaap}>
-              <View style={st.slaapRij} accessible accessibilityLabel={`De fotolijst staat in de slaapstand tot ${uur(s!.lijst.slaapTot!)}`}>
+              <View style={st.slaapRij} accessible accessibilityLabel={`Het scherm staat in de slaapstand tot ${uur(s!.lijst.slaapTot!)}`}>
                 <Icon name="moon" size={18} kleur="primary" />
                 <T v="subhead" kleur={C.ink}>Slaapstand actief</T>
               </View>
             </Glas>
           ) : aan === false ? (
             <RondeKnop icon="wifiOff" waarschuw speel="wiebel" onPress={() => router.push('/onderhoud')}
-              label={`De fotolijst is niet bereikbaar.${s?.lijst.laatst ? ` Laatst gezien ${geleden(s.lijst.laatst)}.` : ''} Tik voor hulp.`} />
+              label={`Het scherm is niet bereikbaar.${s?.lijst.laatst ? ` Laatst gezien ${geleden(s.lijst.laatst)}.` : ''} Tik voor hulp.`} />
           ) : null}
           <RondeKnop icon="bell" speel="wiebel" stip={nieuw > 0} stipKleur="groen" onPress={() => router.push('/logboek')}
             label={nieuw ? `Logboek, ${nieuw === 1 ? '1 nieuwe melding' : `${nieuw} nieuwe meldingen`}` : 'Logboek, wat er gebeurd is'} />
@@ -174,7 +174,7 @@ export default function Vandaag() {
 
 
       <Section titel="Bericht voor oma" actie={lb ? <LinkButton label="Nieuw" onPress={() => router.push('/berichten')} /> : undefined}>
-        <BerichtKaart s={s} nieuw={() => router.push('/berichten')} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van de fotolijst.')} />
+        <BerichtKaart s={s} nieuw={() => router.push('/berichten')} weghalen={() => void doe(() => opdracht('bericht-weg'), 'Het bericht gaat van het scherm.')} />
       </Section>
 
       {volgende ? (

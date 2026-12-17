@@ -57,7 +57,7 @@ export default function GebeurtenisScherm() {
                   {foto.tekst ? <T v="body">{foto.tekst}</T> : null}
                   <T v="footnote" kleur={C.muted}>{foto.van ? `Van ${foto.van}, ` : ''}{datumTijd(foto.tijd)}</T>
                 </Pressable>
-              )) : <T v="body" kleur={C.muted}>{g.regels.length > 1 ? "Deze foto's staan" : 'Deze foto staat'} niet meer op de fotolijst.</T>}
+              )) : <T v="body" kleur={C.muted}>{g.regels.length > 1 ? "Deze foto's staan" : 'Deze foto staat'} niet meer op het scherm.</T>}
             </Section>
           ) : null}
 

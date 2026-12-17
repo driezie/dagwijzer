@@ -111,8 +111,8 @@ try {
   const lk = await fk('/api/tablet/koppelcode', { method: 'POST', headers: LIJSTK });
   const lkj = await lk.json();
   const kaal = String(lkj.code).replace('-', '');
-  check('fotolijst krijgt code, verlooptijd en link', lk.status === 200 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(lkj.code) &&
-    Math.abs(lkj.verloopt - Date.now() - 10 * 60e3) < 5000 && lkj.link === `${BASIS}/k/${kaal}`, JSON.stringify(lkj));
+  check('fotolijst krijgt code, verlooptijd (half uur) en link', lk.status === 200 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(lkj.code) &&
+    Math.abs(lkj.verloopt - Date.now() - 30 * 60e3) < 5000 && lkj.link === `${BASIS}/k/${kaal}`, JSON.stringify(lkj));
   check('CORS-kop op de koppelcode van de fotolijst', lk.headers.get('access-control-allow-origin') === '*');
   check('log: koppelcode getoond op de fotolijst', (await vraag('/api/beheer/status', { cookie })).json.log.some((r) => r.tekst === 'Koppelcode getoond op de fotolijst'));
   const kst = async (c) => { const r = await fk(`/api/tablet/koppelcode/status?code=${encodeURIComponent(c)}`, { headers: LIJSTK }); return { status: r.status, json: await r.json() }; };
@@ -124,9 +124,22 @@ try {
   check('status van een onbekende code: verlopen', ks.status === 200 && ks.json.gebruikt === false && ks.json.verlopen === true);
   const kop = await vraag('/api/app/koppel', { body: { code: lkj.code.toLowerCase(), naam: 'Sanne', platform: 'android' } });
   check('telefoon koppelt met de code van de fotolijst', kop.status === 200 && kop.json.sleutel.startsWith('dwa_'), JSON.stringify(kop.json));
+  check('app hoort voor wie de lijst is en dat het een lijst was', typeof kop.json.voor === 'string' && kop.json.voor.length > 0 &&
+    kop.json.scherm && typeof kop.json.scherm.model === 'string', JSON.stringify(kop.json));
   ks = await kst(lkj.code);
   check('status na koppelen: gebruikt door Sanne', ks.json.gebruikt === true && ks.json.naam === 'Sanne' && ks.json.verlopen === false, JSON.stringify(ks.json));
+  check('status na koppelen: soort telefoon', ks.json.platform === 'android', JSON.stringify(ks.json));
   await vraag('/api/app/uitloggen', { methode: 'POST', sleutel: kop.json.sleutel });  // keep the phone list as it was
+  // The app pairs without a name and asks it right after: the frame first shows no stand-in name, then the real one
+  const lk2 = await (await fk('/api/tablet/koppelcode', { method: 'POST', headers: LIJSTK })).json();
+  const kop2 = await vraag('/api/app/koppel', { body: { code: lk2.code, naam: '', platform: 'ios' } });
+  ks = await kst(lk2.code);
+  check('status zonder naam: gebruikt, geen naam "Telefoon"', ks.json.gebruikt === true && ks.json.naam === null && ks.json.platform === 'ios', JSON.stringify(ks.json));
+  await vraag('/api/app/naam', { body: { naam: 'Piet' }, sleutel: kop2.json.sleutel });
+  ks = await kst(lk2.code);
+  check('status na de naam in de app: de nieuwe naam', ks.json.naam === 'Piet', JSON.stringify(ks.json));
+  await vraag('/api/app/uitloggen', { methode: 'POST', sleutel: kop2.json.sleutel });
+  check('code uit de app: geen lijst in het antwoord', !('scherm' in goed.json) && typeof goed.json.voor === 'string', JSON.stringify(goed.json));
   // The page the QR code opens
   const qp = await fk(`/k/${kaal}`);
   const qh = await qp.text();
@@ -603,7 +616,8 @@ try {
   console.log('Rem op koppelcodes');
   let codes = [];
   for (let i = 0; i < 18; i++) codes.push(await vraag('/api/beheer/koppelcode', { body: {}, cookie }));
-  check('tot 20 koppelcodes per uur (ook die van de fotolijst tellen mee)', codes.slice(0, 17).every((r) => r.status === 200), JSON.stringify(codes.map((r) => r.status)));
+  // Earlier in this test 4 codes were made (2 in the app, 2 on the frame): 16 more fit in the 20 per hour
+  check('tot 20 koppelcodes per uur (ook die van de fotolijst tellen mee)', codes.slice(0, 16).every((r) => r.status === 200) && codes[16].status === 429, JSON.stringify(codes.map((r) => r.status)));
   check('daarboven 429', codes[17].status === 429 && codes[17].json.fout === 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.', JSON.stringify(codes.map((r) => r.status)));
   check('daarboven ook 429 op de fotolijst', (await fk('/api/tablet/koppelcode', { method: 'POST', headers: LIJSTK })).status === 429);
 

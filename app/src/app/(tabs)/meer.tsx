@@ -41,19 +41,19 @@ export default function Instellingen() {
   const tikken = useRef<number[]>([]);
   function tikVersie() {
     if (!vierdeTik(tikken.current)) return;
-    Alert.alert('Instellingen op de fotolijst openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt NuenZo vanzelf terug.', [
+    Alert.alert('Instellingen op het scherm openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt NuenZo vanzelf terug.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Openen', onPress: () => void openInstellingen() },
     ]);
   }
   async function openInstellingen() {
     setMelding(null);
-    try { await hub('/api/beheer/lijst/opdracht', { type: 'instellingen', waarde: 'alles' }); setMelding({ tekst: 'De instellingen gaan binnen een minuut open op de fotolijst.' }); }
+    try { await hub('/api/beheer/lijst/opdracht', { type: 'instellingen', waarde: 'alles' }); setMelding({ tekst: 'De instellingen gaan binnen een minuut open op het scherm.' }); }
     catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
   }
 
   function vraagUitloggen() {
-    Alert.alert('Uitloggen?', 'Je kunt daarna weer inloggen met een nieuwe code van de fotolijst.', [
+    Alert.alert('Uitloggen?', 'Je kunt daarna weer inloggen met een nieuwe code van het scherm.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Uitloggen', style: 'destructive', onPress: () => void uitloggen() },
     ]);
@@ -64,7 +64,7 @@ export default function Instellingen() {
       <Groep>
         <GroepRij titel={profiel.naam} sub="Naam en foto aanpassen" beeld={<Avatar profiel={profiel} size={52} />} speel="sprong" onPress={() => router.push('/profiel')} />
       </Groep>
-      <Groep titel="Fotolijst">
+      <Groep titel="Scherm">
         {/* Thema is hidden on purpose (feedback 17 December 2026); app/thema.tsx stays for later. */}
         <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
         <GroepRij titel="Google Agenda" sub="Een Google-account koppelen" icon="link" speel="sprong" onPress={() => router.push('/google')} />
@@ -79,7 +79,7 @@ export default function Instellingen() {
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />
       </Groep>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
-      <Groep voet={sessie?.naam ? `Ingelogd als ${sessie.naam}. De fotolijst blijft gewoon werken.` : 'De fotolijst blijft gewoon werken.'}>
+      <Groep voet={sessie?.naam ? `Ingelogd als ${sessie.naam}. Het scherm blijft gewoon werken.` : 'Het scherm blijft gewoon werken.'}>
         <GroepRij titel="Uitloggen" icon="logout" gevaar onPress={vraagUitloggen} />
       </Groep>
     </Pagina>
