@@ -53,6 +53,8 @@ export const config = {
   // Where Expo says whether Apple or Google really delivered a notification. Off when a test sets its own push URL.
   expoReceiptsUrl: env.EXPO_RECEIPTS_URL || (env.EXPO_PUSH_URL ? '' : 'https://exp.host/--/api/v2/push/getReceipts'),
   receiptDelayMs: Number(env.PUSH_BEWIJS_SEC || 15) * 1000,
+  // Photos from the app come together in one notification for the other phones, this long after the last one
+  photoBundleMs: Number(env.FOTO_BUNDEL_SEC || 20) * 1000,
   appDev: isOn(env.APP_DEV),
   // Where the app can be installed (TestFlight, later the App Store); only https links
   appDownloadUrl: /^https:\/\//.test(env.APP_DOWNLOAD_URL || '') ? env.APP_DOWNLOAD_URL : '',

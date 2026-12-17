@@ -46,6 +46,8 @@ export type Apparaat = { id: string; naam: string; platform: string; gemaakt: nu
 /** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
 export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean;
   /** The frame goes into sleep mode at night and wakes up (missing on older hubs; missing counts as on). */
-  slaap?: boolean };
+  slaap?: boolean;
+  /** Another phone sends a message or starts watching the screen (missing on older hubs; missing counts as on). */
+  bericht?: boolean; meekijken?: boolean };
 export type Profiel = { naam: string; foto: boolean; versie: number };
 

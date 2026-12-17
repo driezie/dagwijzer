@@ -105,6 +105,8 @@ export class Household {
     this.state.log = this.state.log.slice(0, LOG_MAX);
     this.save();
     console.log(new Date().toISOString(), `[${this.id}]`, text);
+    // Tell the phones the log grew (at most once a second), so the bell and the Logboek follow at once
+    if (!this.logNewsTimer) this.logNewsTimer = setTimeout(() => { this.logNewsTimer = null; this.broadcast(['app'], { type: 'logboek' }); }, 1000);
   }
 
   // What /api/tablet/wacht and the stream send: { versie, delen } (wire names)

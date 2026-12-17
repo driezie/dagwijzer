@@ -114,7 +114,8 @@ export function beeldBron(pad: string) {
  */
 // Which live stream events (lib/stroom.ts) make which route stale.
 const STROOM_SOORTEN: Record<string, string[]> = {
-  '/api/beheer/status': ['hallo', 'status', 'bericht', 'gewijzigd:thema', 'gewijzigd:profiel'],
+  '/api/beheer/status': ['hallo', 'status', 'bericht', 'logboek', 'gewijzigd:thema', 'gewijzigd:profiel'],
+  '/api/beheer/logboek': ['hallo', 'logboek'],
   '/api/beheer/fotos': ['gewijzigd:fotos'],
   '/api/beheer/agenda': ['gewijzigd:agenda'],
 };

@@ -19,6 +19,7 @@ import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { vncReady } from '../realtime/vnc.js';
 import { appReturnAllowed, makeGoogleLinkTicket } from './auth.js';
+import { Notification, push } from '../notify.js';
 
 // Commands for the old tablet; messages and the theme also go to the frames
 const TABLET_COMMANDS = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'thema', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
@@ -127,6 +128,11 @@ export async function adminRoutes(req, res, url, access) {
     h.save();
     h.changed(Part.COMMANDS, ...(isMessage ? [Part.MESSAGE] : []), ...(type === 'thema' ? [Part.THEME] : []));
     if (isMessage) sendMessageToApps(h);
+    // A new message: the other phones of the family hear it too (the phone that sent it does not)
+    if (type === 'bericht' && value && typeof value === 'object' && value.tekst) {
+      const from = textField(value.van, 40) || (phone && phone.name) || '';
+      push(h, Notification.MESSAGE, from ? `${from} stuurde een bericht` : 'Nieuw bericht op de fotolijst', String(value.tekst).slice(0, 140), '/berichten', { except: phone ? phone.id : null });
+    }
     const short = value == null ? '' : typeof value === 'object' ? (value.tekst || JSON.stringify(value)) : String(value);
     h.log(`Opdracht klaargezet: ${type}${short ? ` (${short.slice(0, 40)})` : ''}`);
     return reply(200, { ok: true });
@@ -150,7 +156,7 @@ export async function adminRoutes(req, res, url, access) {
   // ── Photos and the family link ──
   if (p === '/api/beheer/fotos' && method === 'GET') return reply(200, { fotos: photoList(h), familieToken: h.state.familyToken, max: MAX_PHOTOS });
   if (p === '/api/beheer/fotos' && method === 'POST') {
-    try { return reply(200, { ok: true, foto: addPhoto(h, await readBody(req, 4 * 1024 * 1024), 'beheer') }); }
+    try { return reply(200, { ok: true, foto: addPhoto(h, await readBody(req, 4 * 1024 * 1024), 'beheer', phone) }); }
     catch (e) { return reply(400, { fout: e.message }); }
   }
   if (p.startsWith('/api/beheer/foto/') && method === 'GET') { sendPhoto(h, res, path.basename(p, '.jpg')); return true; }

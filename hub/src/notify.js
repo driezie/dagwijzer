@@ -26,13 +26,13 @@ export function outageMail(household, subject, text) {
 
 // Notification kinds a phone can switch off. The values are wire names; a kind missing on an older phone counts as on.
 // ('batterij' still exists in phones' settings for older app versions, but nothing sends it: screens have no battery.)
-export const NOTIFICATION_KINDS = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda', 'slaap'];
-export const Notification = { ANSWER: 'antwoord', READ: 'gelezen', OUTAGE: 'storing', PHOTO: 'foto', CALENDAR: 'agenda', SLEEP: 'slaap' };
+export const NOTIFICATION_KINDS = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda', 'slaap', 'bericht', 'meekijken'];
+export const Notification = { ANSWER: 'antwoord', READ: 'gelezen', OUTAGE: 'storing', PHOTO: 'foto', CALENDAR: 'agenda', SLEEP: 'slaap', MESSAGE: 'bericht', WATCHING: 'meekijken' };
 export const notificationSettings = (phone) => Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, !phone.notifications || phone.notifications[k] !== false]));
 
-// Push to the phones of this household that want this kind
-export async function push(household, kind, title, body, url = '/') {
-  const targets = household.state.phones.filter((p) => p.push && notificationSettings(p)[kind]);
+// Push to the phones of this household that want this kind; `except`: the phone that did it (it needs no news of itself)
+export async function push(household, kind, title, body, url = '/', { except = null } = {}) {
+  const targets = household.state.phones.filter((p) => p.push && p.id !== except && notificationSettings(p)[kind]);
   for (let i = 0; i < targets.length; i += 100) await sendPush(household, targets.slice(i, i + 100), title, body, { url, soort: kind });
 }
 

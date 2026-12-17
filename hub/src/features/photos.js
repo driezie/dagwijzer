@@ -1,6 +1,7 @@
 // Photos for the slideshow on the frames. Sent from the app, the admin page or by family through their own link.
 // The sender makes each photo a JPEG of at most 1600 px before sending, so the hub needs no image library.
 import fs from 'node:fs';
+import { config } from '../config.js';
 import { randomId, sendFile, sendJson, textField } from '../http.js';
 import { Part } from '../households/household.js';
 import { push, Notification } from '../notify.js';
@@ -16,8 +17,25 @@ function photosChanged(h) {
   h.save(); h.changed(Part.PHOTOS, Part.COMMANDS);
 }
 
-// source: 'beheer' (app or admin page) or 'familie' (family link)
-export function addPhoto(h, body, source) {
+// Photos added in the app or on the admin page: the other phones hear it in one notification per sender,
+// a while after the last photo, so ten photos in a row give one notification. phone: who sent them (null: admin page).
+function photoNews(h, phone, sender) {
+  h.photoNews ||= new Map();
+  const key = phone ? phone.id : 'beheer';
+  const b = h.photoNews.get(key) || { count: 0 };
+  b.count++;
+  b.sender = sender || (phone && phone.name) || '';
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => {
+    h.photoNews.delete(key);
+    const what = b.count === 1 ? 'een foto' : `${b.count} foto's`;
+    push(h, Notification.PHOTO, b.count === 1 ? 'Nieuwe foto' : "Nieuwe foto's", b.sender ? `${b.sender} stuurde ${what}` : `Er is ${what} toegevoegd`, '/fotos', { except: phone ? phone.id : null });
+  }, config.photoBundleMs);
+  h.photoNews.set(key, b);
+}
+
+// source: 'beheer' (app or admin page) or 'familie' (family link); phone: the phone that sent it, if any
+export function addPhoto(h, body, source, phone = null) {
   const { data, tekst, van } = JSON.parse(body.toString() || '{}');
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
   const jpg = m && Buffer.from(m[1], 'base64');
@@ -30,6 +48,7 @@ export function addPhoto(h, body, source) {
   photosChanged(h);
   h.log(`Foto ontvangen${photo.sender ? ` van ${photo.sender}` : ''}${source === 'familie' ? ' (familielink)' : ''}`);
   if (source === 'familie') push(h, Notification.PHOTO, 'Nieuwe foto', photo.sender ? `${photo.sender} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
+  else photoNews(h, phone, photo.sender);
   return { id, tekst: photo.caption, van: photo.sender, tijd: photo.time, door: source };
 }
 

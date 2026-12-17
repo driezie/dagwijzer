@@ -38,7 +38,7 @@ const hub = spawn(process.execPath, ['server.js'], {
   env: { ...process.env, PORT: String(poort), VNC_POORT: String(vncPoort), DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890',
     BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', LIJST_TEST_TOKEN: 'test-testlijst-token-1234567890', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-geheim', TOEGESTANE_EMAILS: 'test@voorbeeld.nl',
-    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, EXPO_RECEIPTS_URL: `http://127.0.0.1:${expoPoort}/bewijs`, PUSH_BEWIJS_SEC: '0.3', APP_DEV: '', PAGINA_STIL_SEC: '2' },
+    EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, EXPO_RECEIPTS_URL: `http://127.0.0.1:${expoPoort}/bewijs`, PUSH_BEWIJS_SEC: '0.3', FOTO_BUNDEL_SEC: '0.5', APP_DEV: '', PAGINA_STIL_SEC: '2' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let uitvoer = '';
@@ -479,6 +479,7 @@ try {
   const nieuwBerichtId = async (tekst) => {
     await vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Sanne', tekst } }, cookie });
     const o = ((await lijstHart({})).opdrachten || []).find((x) => x.type === 'bericht');
+    await wacht(300);  // the push about the new message itself has arrived before the test counts
     return String(o && o.tijd);
   };
   const wachtOpPush = async (n) => { for (let i = 0; i < 30 && pushes.length <= n; i++) await wacht(100); return pushes.slice(n); };
@@ -508,6 +509,41 @@ try {
   await wacht(400);
   check('gelezen uit: geen melding', !pushes.slice(voor).some((b) => b.data.soort === 'gelezen'), JSON.stringify(pushes.slice(voor)));
   await vraag('/api/app/push', { body: { token: 'ExponentPushToken[abc123]', meldingen: { gelezen: true } }, sleutel });
+
+  // What one phone does, the other phones hear (feedback 17 December 2026): photos, a message, watching along
+  console.log('Meldingen naar de andere telefoons');
+  await vraag('/api/app/push', { body: { token: 'ExponentPushToken[twee]' }, sleutel: tweede.json.sleutel });
+  const naar = (lijst, token) => lijst.filter((b) => b.to === token);
+  voor = pushes.length;
+  for (let i = 0; i < 3; i++) await vraag('/api/beheer/fotos', { body: { data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Sanne' }, sleutel });
+  await wacht(1200);
+  nieuw = pushes.slice(voor).filter((b) => b.data.soort === 'foto');
+  check('drie foto\'s uit de app: één melding naar de andere telefoon', naar(nieuw, 'ExponentPushToken[twee]').length === 1 &&
+    naar(nieuw, 'ExponentPushToken[twee]')[0].body === "Sanne stuurde 3 foto's" && naar(nieuw, 'ExponentPushToken[twee]')[0].data.url === '/fotos', JSON.stringify(nieuw));
+  check('geen fotomelding naar de telefoon die ze stuurde', naar(nieuw, 'ExponentPushToken[abc123]').length === 0, JSON.stringify(nieuw));
+  voor = pushes.length;
+  await vraag('/api/beheer/opdracht', { body: { type: 'bericht', waarde: { van: 'Sanne', tekst: 'Ik kom om drie uur' } }, sleutel });
+  await wacht(400);
+  nieuw = pushes.slice(voor).filter((b) => b.data.soort === 'bericht');
+  check('bericht uit de app: melding naar de andere telefoon', naar(nieuw, 'ExponentPushToken[twee]').length === 1 &&
+    naar(nieuw, 'ExponentPushToken[twee]')[0].title === 'Sanne stuurde een bericht' && naar(nieuw, 'ExponentPushToken[twee]')[0].body === 'Ik kom om drie uur', JSON.stringify(nieuw));
+  check('geen berichtmelding naar de telefoon die het stuurde', naar(nieuw, 'ExponentPushToken[abc123]').length === 0, JSON.stringify(nieuw));
+  voor = pushes.length;
+  const kijker = wsHouden(sleutel);
+  await kijker.open;
+  await wacht(400);
+  nieuw = pushes.slice(voor).filter((b) => b.data.soort === 'meekijken');
+  check('meekijken: melding naar de andere telefoon', naar(nieuw, 'ExponentPushToken[twee]').length === 1 && naar(nieuw, 'ExponentPushToken[twee]')[0].title === 'Sanne kijkt mee', JSON.stringify(nieuw));
+  check('geen meekijkmelding naar de kijker zelf', naar(nieuw, 'ExponentPushToken[abc123]').length === 0, JSON.stringify(nieuw));
+  voor = pushes.length;
+  check('nog eens meekijken binnen 10 minuten: geen tweede melding', await wsOpen(sleutel) && (await wacht(400), !pushes.slice(voor).some((b) => b.data.soort === 'meekijken')));
+  const luister = await stroomKlant({ kop: `Bearer ${tweede.json.sleutel}` });
+  const t0 = Date.now();
+  await vraag('/api/app/naam', { body: { naam: 'Sanne' }, sleutel });
+  check('de stroom meldt dat het logboek groeide', !!(await eerste(luister, (j) => j.type === 'logboek', t0, 2500)));
+  luister.close();
+  await vraag('/api/app/push', { body: { token: null }, sleutel: tweede.json.sleutel });
+
   check('push: null zet meldingen uit', (await vraag('/api/app/push', { body: { token: null }, sleutel })).status === 200 &&
     (await vraag('/api/app/ik', { sleutel })).json.apparaat.push === false);
 

@@ -14,6 +14,8 @@ const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
   { key: 'gelezen', titel: 'Oma heeft gelezen' },
   { key: 'storing', titel: 'Fotolijst offline' },
   { key: 'foto', titel: 'Nieuwe foto' },
+  { key: 'bericht', titel: 'Iemand stuurt een bericht' },
+  { key: 'meekijken', titel: 'Iemand kijkt mee' },
   { key: 'agenda', titel: 'Afspraak verstopt' },
   { key: 'slaap', titel: 'Fotolijst slaapt en is wakker' },
 ];

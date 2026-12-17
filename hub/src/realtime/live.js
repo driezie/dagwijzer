@@ -5,8 +5,21 @@
 import { WebSocketServer } from 'ws';
 import { sendJson } from '../http.js';
 import { frameSeen } from '../features/screens.js';
+import { Notification, push } from '../notify.js';
 
 export const liveServer = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+
+// Someone starts watching: the other phones hear who. Not again for the same phone within 10 minutes,
+// so a connection that drops and comes back, or watching on and off, gives one notification.
+const WATCH_QUIET_MS = 10 * 60000;
+function watchNews(h, ws) {
+  const key = ws.phoneId || 'beheer';
+  h.watchNewsSent ||= new Map();
+  if (Date.now() - (h.watchNewsSent.get(key) || 0) < WATCH_QUIET_MS) return;
+  h.watchNewsSent.set(key, Date.now());
+  const phone = ws.phoneId ? h.state.phones.find((p) => p.id === ws.phoneId) : null;
+  push(h, Notification.WATCHING, phone ? `${phone.name} kijkt mee` : 'Er wordt meegekeken', 'Op het scherm van de fotolijst', '/logboek', { except: ws.phoneId || null });
+}
 
 const isSource = (live, screenId) => !live.sourceScreenId || live.sourceScreenId === screenId;
 
@@ -37,6 +50,7 @@ liveServer.on('connection', (ws) => {
   const h = ws.household, live = h.live;
   live.viewers.add(ws);
   if (live.viewers.size === 1) { h.log('Fotolijst: live meekijken gestart'); live.frames = 0; }
+  watchNews(h, ws);
   // Wake the waiting frames; the first one to ask again becomes the source
   for (const w of live.waiters) { clearTimeout(w.timer); live.sourceScreenId ||= w.screenId; sendJson(w.res, 200, { live: w.screenId === live.sourceScreenId }); }
   live.waiters.clear();

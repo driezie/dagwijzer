@@ -122,7 +122,7 @@ De beheerpagina krijgt een kaart **Telefoons met de app**: lijst, knop "Ontkoppe
 
 ## 6. Pushmeldingen
 
-- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto, agenda, slaap } }`
+- `POST /api/app/push` (app-sleutel) body `{ token: 'ExponentPushToken[...]' | null, meldingen?: { antwoord, storing, batterij, foto, agenda, slaap, bericht, meekijken } }`
 - `POST /api/app/push/test` (app-sleutel) stuurt een testmelding naar deze telefoon en wacht kort op het afleverbewijs van Expo: `{ afgeleverd: true | false | null, reden }` (null = nog niet bekend). 409 zonder pushtoken, 429 binnen 20 s na de vorige. Elke pushmelding wordt na 15 s nagekeken; wat Apple of Google niet afleverde, komt met reden in het logboek.
   → `{ ok: true, meldingen }`. `token: null` = geen meldingen meer naar deze telefoon.
   Token moet passen op `/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/`.
@@ -138,6 +138,9 @@ De beheerpagina krijgt een kaart **Telefoons met de app**: lijst, knop "Ontkoppe
 | `storing` | fotolijst offline: geen teken van leven (`staat.lijst.laatst`) langer dan `OFFLINE_MINUTEN`; en weer online. Nieuw, **alleen push** (geen mail) | `Fotolijst offline` / `Fotolijst weer online` | `Sinds <klok> geen contact.` | `/` |
 | `batterij` | tablet ≤ 15% en laadt niet (zelfde plek als de mail) | `Batterij bijna leeg` | `De tablet staat op <n>% en laadt niet.` | `/` |
 | `foto` | nieuwe foto via de familielink (`door === 'familie'`) | `Nieuwe foto` | `<van> stuurde een foto` of `Er is een foto ingestuurd` | `/fotos` |
+| `foto` | nieuwe foto's uit de app of de beheerpagina: één melding per afzender, `FOTO_BUNDEL_SEC` (20) na de laatste foto; niet naar de telefoon die ze stuurde | `Nieuwe foto` / `Nieuwe foto's` | `<van> stuurde een foto` / `<van> stuurde <n> foto's` | `/fotos` |
+| `bericht` | een telefoon of de beheerpagina zet een bericht op de schermen; niet naar de telefoon die het stuurde | `<van> stuurde een bericht` | de tekst, ingekort tot 140 | `/berichten` |
+| `meekijken` | iemand begint live mee te kijken; per telefoon hoogstens eens per 10 minuten, niet naar de kijker zelf | `<naam> kijkt mee` / `Er wordt meegekeken` | `Op het scherm van de fotolijst` | `/logboek` |
 
 Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', priority: 'high', channelId: 'standaard' }`.
 
