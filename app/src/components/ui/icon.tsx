@@ -30,6 +30,8 @@ export const ICONS = {
   chevron: { ios: 'chevron.right', md: 'chevron_right' },
   back: { ios: 'chevron.left', md: 'chevron_left' },
   plus: { ios: 'plus', md: 'add' },
+  zoomIn: { ios: 'plus.magnifyingglass', md: 'zoom_in' },
+  zoomUit: { ios: 'minus.magnifyingglass', md: 'zoom_out' },
   bell: { ios: 'bell', md: 'notifications' },
   palette: { ios: 'paintpalette', md: 'palette' },
   wrench: { ios: 'wrench.and.screwdriver', md: 'build' },

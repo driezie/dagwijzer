@@ -1,5 +1,13 @@
 const tz = 'Europe/Amsterdam';
 
+/** The way the photo frame's slideshow says when it is: "Woensdag middag" (wit.html, diaTijd; parts of the day as in shared/dagwijzer.js). */
+export function dagEnDagdeel(t: number) {
+  const dag = new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'long' }).format(new Date(t));
+  const h = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
+  const deel = h < 7 || h >= 22 ? 'nacht' : h < 12 ? 'ochtend' : h < 18 ? 'middag' : 'avond';
+  return `${dag.charAt(0).toUpperCase()}${dag.slice(1)} ${deel}`;
+}
+
 export const uur = (t: number) => new Intl.DateTimeFormat('nl-NL', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
 /** "zojuist", "5 minuten geleden", "gisteren 14:02", "ma 3 dec 09:10" */
