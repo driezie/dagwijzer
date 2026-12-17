@@ -21,24 +21,25 @@ export type Bron = { uri: string; width: number; height: number };
 /** A part of a photo, in that photo's own pixels. */
 export type Deel = { x: number; y: number; breed: number; hoog: number };
 /** One photo to send: `deel` is the part to keep, null for the whole photo. */
-export type Gekozen = { bron: Bron; deel: Deel | null };
+/** A photo to send: the part to keep, and for the slideshow its title (tekst) and description. */
+export type Gekozen = { bron: Bron; deel: Deel | null; tekst?: string; beschrijving?: string };
 
-type Verzoek = { fotos: Bron[]; doel: Doel; van: string; klaar: (gekozen: Gekozen[]) => void };
+type Verzoek = { fotos: Bron[]; doel: Doel; van: string; naam: string; klaar: (gekozen: Gekozen[]) => void };
 let verzoek: Verzoek | null = null;
 
 /**
  * Show the photos one by one in the preview, where they can be cropped and moved. Resolves with the photos to
  * send (in the same order; skipped ones left out), or with an empty list when cancelled.
- * `van` is the name the photo frame shows under a photo ("Van Sanne").
+ * `van` is the name the photo frame shows under a photo ("Van Sanne"); `naam` the person of a birthday photo.
  */
-export async function snijBij(fotos: Bron[], doel: Doel, van = ''): Promise<Gekozen[]> {
+export async function snijBij(fotos: Bron[], doel: Doel, van = '', naam = ''): Promise<Gekozen[]> {
   if (!fotos.length) return [];
   verzoek?.klaar([]); // an older preview still open: it stops
   // iOS answers while the photo picker is still sliding away; a new screen can only come up once it is gone.
   if (Platform.OS === 'ios') await new Promise((r) => setTimeout(r, 450));
   return new Promise((resolve) => {
     const eigen: Verzoek = {
-      fotos, doel, van,
+      fotos, doel, van, naam,
       klaar: (gekozen) => { if (verzoek === eigen) verzoek = null; resolve(gekozen); },
     };
     verzoek = eigen;

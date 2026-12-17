@@ -30,8 +30,11 @@ export async function kiesFotos(bron: 'rol' | 'camera', van: string): Promise<Ge
   return snijBij(await kies(bron, true), 'fotolijst', van);
 }
 
-export async function stuurFoto(foto: Gekozen, van: string, tekst = ''): Promise<Foto> {
-  const j = await hub<{ foto: Foto }>('/api/beheer/fotos', { data: await alsJpeg(foto, 1600, 0.82), tekst, van });
+/** One photo to the slideshow, with the title and description typed in the preview. */
+export async function stuurFoto(foto: Gekozen, van: string): Promise<Foto> {
+  const j = await hub<{ foto: Foto }>('/api/beheer/fotos', {
+    data: await alsJpeg(foto, 1600, 0.82), tekst: foto.tekst ?? '', beschrijving: foto.beschrijving ?? '', van,
+  });
   return j.foto;
 }
 
@@ -39,8 +42,8 @@ export async function stuurFoto(foto: Gekozen, van: string, tekst = ''): Promise
  * The photo for one birthday, checked in the same preview as the slideshow (16:10), at most 1600 px.
  * Returns the data URL for POST /api/beheer/verjaardagen/foto, or null when cancelled.
  */
-export async function kiesVerjaardagsfoto(bron: 'rol' | 'camera'): Promise<string | null> {
-  const [foto] = await snijBij(await kies(bron, false), 'verjaardag');
+export async function kiesVerjaardagsfoto(bron: 'rol' | 'camera', naam = ''): Promise<string | null> {
+  const [foto] = await snijBij(await kies(bron, false), 'verjaardag', '', naam);
   return foto ? alsJpeg(foto, 1600, 0.82) : null;
 }
 

@@ -8,9 +8,11 @@ import { push, Notification } from '../notify.js';
 import { queueForFrames } from './screens.js';
 
 export const MAX_PHOTOS = 500;
+// A title (tekst) and below it a description of at most two lines on the frame
+export const MAX_CAPTION = 80, MAX_DESCRIPTION = 140;
 
 // Wire form for screens, the app and the family page
-export const photoList = (h) => h.state.photos.map((f) => ({ id: f.id, tekst: f.caption, van: f.sender, tijd: f.time }));
+export const photoList = (h) => h.state.photos.map((f) => ({ id: f.id, tekst: f.caption, beschrijving: f.description || '', van: f.sender, tijd: f.time }));
 
 function photosChanged(h) {
   queueForFrames(h, 'fotos');
@@ -36,20 +38,20 @@ function photoNews(h, phone, sender) {
 
 // source: 'beheer' (app or admin page) or 'familie' (family link); phone: the phone that sent it, if any
 export function addPhoto(h, body, source, phone = null) {
-  const { data, tekst, van } = JSON.parse(body.toString() || '{}');
+  const { data, tekst, beschrijving, van } = JSON.parse(body.toString() || '{}');
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
   const jpg = m && Buffer.from(m[1], 'base64');
   if (!jpg || jpg.length < 1000 || jpg[0] !== 0xFF || jpg[1] !== 0xD8 || jpg[2] !== 0xFF) throw new Error('geen geldige foto');
   if (h.state.photos.length >= MAX_PHOTOS) throw new Error(`er staan al ${MAX_PHOTOS} foto's; haal er eerst een paar weg`);
   const id = `${Date.now().toString(36)}${randomId(4)}`;
   fs.writeFileSync(h.photoFile(id), jpg);
-  const photo = { id, caption: textField(tekst, 80), sender: textField(van, 40), time: Date.now(), source };
+  const photo = { id, caption: textField(tekst, MAX_CAPTION), description: textField(beschrijving, MAX_DESCRIPTION), sender: textField(van, 40), time: Date.now(), source };
   h.state.photos.unshift(photo);
   photosChanged(h);
   h.log(`Foto ontvangen${photo.sender ? ` van ${photo.sender}` : ''}${source === 'familie' ? ' (familielink)' : ''}`);
   if (source === 'familie') push(h, Notification.PHOTO, 'Nieuwe foto', photo.sender ? `${photo.sender} stuurde een foto` : 'Er is een foto ingestuurd', '/fotos');
   else photoNews(h, phone, photo.sender);
-  return { id, tekst: photo.caption, van: photo.sender, tijd: photo.time, door: source };
+  return { id, tekst: photo.caption, beschrijving: photo.description, van: photo.sender, tijd: photo.time, door: source };
 }
 
 // The same for the app, the family link and a frame (hold a photo 2 s); source: 'beheer', 'familie' or 'fotolijst'

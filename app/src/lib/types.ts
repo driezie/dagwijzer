@@ -21,7 +21,7 @@ export type Status = {
   thema?: string | null;
 };
 
-export type Foto = { id: string; tekst: string; van: string; tijd: number };
+export type Foto = { id: string; tekst: string; beschrijving?: string; van: string; tijd: number };
 export type Fotos = { fotos: Foto[]; familieToken: string; max: number };
 
 export type Moment = { tijd: string; duur: number; titel: string; icoon: string; hint: string; dagen: number[]; melding?: boolean };

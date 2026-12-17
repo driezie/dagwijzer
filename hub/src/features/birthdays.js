@@ -8,6 +8,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { randomId, sendFile, sendJson, textField } from '../http.js';
 import { FILES, Part } from '../households/household.js';
+import { queueForFrames } from './screens.js';
 
 export const MAX_BIRTHDAY_PHOTOS = 200;
 
@@ -62,7 +63,8 @@ export function birthdaysForApp(h) {
 export const birthdaysForScreens = (h) => ({ fotos: h.state.birthdayPhotos.map((p) => ({ sleutel: p.key, naam: p.name, id: p.id })) });
 
 function birthdaysChanged(h) {
-  h.save(); h.changed(Part.BIRTHDAYS);
+  queueForFrames(h, 'verjaardagen');  // the frame fetches the list again (wit.html, laadJarigFotos)
+  h.save(); h.changed(Part.BIRTHDAYS, Part.COMMANDS);
 }
 
 /** Sets or replaces the photo of one person. body: { naam, data } with data a JPEG data URL; by: who chose it. */

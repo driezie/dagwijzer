@@ -33,7 +33,7 @@ export function emptyState() {
     screenQueues: {},         // screen id → commands waiting for that screen
     tablet: { lastHeartbeat: 0, info: {}, offlineReported: false, queue: [], screenshotTime: 0 },  // the old tablet
     profile: null,            // { name, photoType, version }
-    photos: [],               // [{ id, caption, sender, time, source }], newest first
+    photos: [],               // [{ id, caption, description, sender, time, source }], newest first
     birthdayPhotos: [],       // [{ key, name, id, time, by }], one photo per person; see birthdays.js
     familyToken: null,
     rhythm: null,             // null = the routine built into the screen
