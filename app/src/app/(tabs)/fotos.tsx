@@ -86,7 +86,7 @@ export default function FotosScherm() {
           <Lijst>
           {fotos.map((f) => (
             <Beweeg key={f.id}>
-            <Pressable onPress={() => router.push({ pathname: '/foto', params: { id: f.id, van: f.van, tijd: String(f.tijd), tekst: f.tekst } })}
+            <Pressable onPress={() => router.push({ pathname: '/foto', params: { id: f.id, van: f.van, tijd: String(f.tijd), tekst: f.tekst, beschrijving: f.beschrijving ?? '' } })}
               accessibilityRole="button" accessibilityLabel={`Foto${f.van ? ` van ${f.van}` : ''}, ${geleden(f.tijd)}${f.tekst ? `, ${f.tekst}` : ''}`}
               accessibilityHint="Opent de foto" style={({ pressed }) => pressed && { opacity: 0.8 }}>
               <Image source={beeldBron(`/api/beheer/foto/${f.id}.jpg`)} style={{ width: vak, height: vak, borderRadius: Radius.sm, backgroundColor: C.soft }}

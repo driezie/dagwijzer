@@ -50,7 +50,7 @@ export default function GebeurtenisScherm() {
               {g.fotos.length ? g.fotos.map((foto) => (
                 <Pressable key={foto.id} accessibilityRole="button" accessibilityHint="Opent de foto"
                   accessibilityLabel={`Foto${foto.van ? ` van ${foto.van}` : ''}, ${uur(foto.tijd)}${foto.tekst ? `, ${foto.tekst}` : ''}`}
-                  onPress={() => router.push({ pathname: '/foto', params: { id: foto.id, van: foto.van, tijd: String(foto.tijd), tekst: foto.tekst } })}
+                  onPress={() => router.push({ pathname: '/foto', params: { id: foto.id, van: foto.van, tijd: String(foto.tijd), tekst: foto.tekst, beschrijving: foto.beschrijving ?? '' } })}
                   style={({ pressed }) => [st.foto, pressed && { opacity: 0.8 }]}>
                   <Image source={beeldBron(`/api/beheer/foto/${foto.id}.jpg`)} contentFit="cover" cachePolicy="disk" transition={200}
                     style={{ width: breed, height: breed * 0.75, borderRadius: Radius.md, backgroundColor: C.soft }} />

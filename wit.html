@@ -111,19 +111,22 @@
            max-width: calc(100% - 6vmin); font-size: 2.8vmin; font-weight: 600; letter-spacing: -0.01em; text-align: left; }
   .jarig[hidden] { display: none; }
   .jarig img { width: 6vmin; height: 6vmin; flex: none; border-radius: 50%; background: var(--wit); padding: var(--s1); }
+  .jarig img.gezicht { padding: 0; object-fit: cover; background: none; }
   .jarig .pijl { width: 2vmin; height: 2vmin; color: var(--aqua); flex: none; }
   .jarig.vandaag { background: var(--aqua); color: var(--navy); }
   .jarig.vandaag .pijl { color: var(--navy); }
   /* Birthday sheet */
-  .vel .feest { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--s4); }
-  .vel .feest img { width: 30vmin; height: 30vmin; }
+  .vel .feest { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s8); min-height: 0; }
+  .vel .feest .portret { width: 30vmin; height: 30vmin; flex: none; }
+  .vel .feest .portret.gezicht { width: 52vmin; height: 52vmin; border-radius: 4vmin; object-fit: cover; }
+  .vel .feest .tekst { flex: 1; max-width: 90vmin; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s4); }
   .vel .feest .groot { font-size: 8vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
   .vel .feest .datum { font-size: 4.4vmin; color: var(--grijs); }
-  .vel .feest.wissel > * { animation: erin 360ms cubic-bezier(.2,.8,.2,1) both; }
-  .vel .feest.wissel > :nth-child(2) { animation-delay: 40ms; }
-  .vel .feest.wissel > :nth-child(n+3) { animation-delay: 80ms; }
+  .vel .feest.wissel .portret, .vel .feest.wissel .tekst > * { animation: erin 360ms cubic-bezier(.2,.8,.2,1) both; }
+  .vel .feest.wissel .tekst > :nth-child(2) { animation-delay: 40ms; }
+  .vel .feest.wissel .tekst > :nth-child(n+3) { animation-delay: 80ms; }
   .vel .feest .over[hidden] { display: none; }
-  .vel .feest .over { margin-top: var(--s2); font-size: 3.4vmin; font-weight: 600; color: var(--navy); background: var(--aqua); border-radius: 99px; padding: var(--s3) var(--s6); }
+  .vel .feest .over { font-size: 3.4vmin; font-weight: 600; color: var(--navy); background: var(--aqua); border-radius: 99px; padding: var(--s3) var(--s6); }
   #klok .k-rand { fill: var(--wit); stroke: var(--aqua); stroke-width: 6; }
   #klok .k-min, #klok .k-cijfer { display: none; }
   #klok .k-uur { stroke: var(--navy); stroke-opacity: 0.22; stroke-width: 4; stroke-linecap: round; }
@@ -419,17 +422,33 @@
      Only opacity changes (cheap on the frame): no blur, no moving photos. */
   .dia { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s; }
   .dia.aan { opacity: 1; visibility: visible; transition: opacity .8s ease; }
-  .dia img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
-  .dia img.zicht { opacity: 1; }
-  .dia img:not([src]) { visibility: hidden; }
-  .dia .vak { position: absolute; bottom: var(--rand); background: rgba(0, 0, 0, .62); color: #fff; border-radius: 3vmin; padding: var(--s4) var(--s5); }
-  .dia .wanneer { left: var(--rand); }
-  .dia .wanneer .t { font-size: 9vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-  .dia .wanneer .d { font-size: 3.4vmin; margin-top: var(--s2); }
-  .dia .bijschrift { right: var(--rand); max-width: 52vw; text-align: right; }
-  .dia .bijschrift .tekst { font-size: 3.6vmin; font-weight: 700; line-height: 1.25; text-wrap: balance; }
-  .dia .bijschrift .van { font-size: 2.6vmin; margin-top: var(--s1); color: #E6E6E6; }
-  .dia .bijschrift:empty { display: none; }
+  /* Two layers that crossfade. Each holds the whole photo and, behind it, the same photo tiny and blurred on a canvas,
+     stretched over the screen: it fills the sides of a photo that is not 16:10 (light work for the frame, no CSS blur) */
+  .dia .laag { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+  .dia .laag.zicht { opacity: 1; }
+  .dia .vul { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; }
+  .dia .vul.leeg { display: none; }
+  .dia .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .dia .foto:not([src]) { visibility: hidden; }
+  /* Dark from the bottom up, so white text stays readable on every photo */
+  .dia .verloop { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,.86) 0%, rgba(0,0,0,.62) 22%, rgba(0,0,0,.24) 40%, rgba(0,0,0,0) 56%); }
+  .dia .onder { position: absolute; left: var(--rand); right: var(--rand); bottom: var(--rand); display: flex; align-items: flex-end; gap: var(--s7); color: #fff; pointer-events: none; }
+  .dia .verhaal { flex: 1; min-width: 0; max-width: 62vw; }
+  .dia .verhaal > * { animation: erin 600ms cubic-bezier(.2,.8,.2,1) both; }
+  .dia .titel { font-size: 6.4vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+  .dia .beschrijving { font-size: 3.4vmin; line-height: 1.35; margin-top: var(--s3); color: #F2F2F2; text-wrap: pretty;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dia .van { margin-top: var(--s4); font-size: 2.8vmin; color: #E6E6E6; }
+  .dia .verhaal > :first-child { margin-top: 0; }
+  .dia .pil { display: inline-flex; align-items: center; gap: var(--s2); min-height: 6vmin; padding: 0 var(--s4) 0 var(--s2); border-radius: 99px;
+    background: var(--aqua); color: var(--navy); font-size: 2.8vmin; font-weight: 700; margin-bottom: var(--s4); }
+  .dia .pil img { width: 4.6vmin; height: 4.6vmin; border-radius: 50%; background: #fff; padding: .4vmin; }
+  .dia .verhaal.feestdia .titel { font-size: 9vmin; }
+  .dia .verhaal.feestdia .beschrijving { font-size: 4vmin; }
+  .dia .klok { flex: none; margin-left: auto; text-align: right; }
+  .dia .klok .t { font-size: 9vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .dia .klok .d { font-size: 3.4vmin; margin-top: var(--s2); color: #F2F2F2; }
   /* Hold a photo 2 s: ask whether it may go (for family; oma confirms nothing by accident) */
   .verstop { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); }
   .verstop[hidden] { display: none; }
@@ -599,10 +618,12 @@
   <section class="vel" id="velJarig" hidden>
     <header><h2>Verjaardag</h2><button class="knop sluit">Sluiten</button></header>
     <div class="feest">
-      <img src="img/ill/verjaardag.png" alt="">
-      <p class="groot" id="feestWie"></p>
-      <p class="datum" id="feestDatum"></p>
-      <p class="over" id="feestOver"></p>
+      <img class="portret" id="feestFoto" src="img/ill/verjaardag.png" alt="">
+      <div class="tekst">
+        <p class="over" id="feestOver"></p>
+        <p class="groot" id="feestWie"></p>
+        <p class="datum" id="feestDatum"></p>
+      </div>
     </div>
     <div class="weeknav">
       <button class="knop zacht" id="feestVorige">Vorige verjaardag</button>
@@ -620,9 +641,13 @@
   </div>
 
   <section class="dia" id="dia" aria-label="Foto's. Raak het scherm aan om terug te gaan." aria-hidden="true">
-    <img alt=""><img alt="">
-    <div class="vak wanneer"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
-    <div class="vak bijschrift" id="diaTekst"></div>
+    <div class="laag"><canvas class="vul" width="48" height="30"></canvas><img class="foto" alt=""></div>
+    <div class="laag"><canvas class="vul" width="48" height="30"></canvas><img class="foto" alt=""></div>
+    <div class="verloop"></div>
+    <div class="onder">
+      <div class="verhaal" id="diaTekst"></div>
+      <div class="klok"><p class="t" id="diaTijd"></p><p class="d" id="diaDag"></p></div>
+    </div>
     <div class="weg" id="diaWeg" hidden role="dialog" aria-labelledby="diaWegTitel">
       <h2 id="diaWegTitel">Deze foto weghalen?</h2>
       <p id="diaWegWanneer"></p>
@@ -750,6 +775,38 @@
   const LEEFTIJD = /\(\s*(\d{1,3}|(?:19|20)\d{2})\s*\)/;
   const isJarig = (t) => JARIG.test(t) || LEEFTIJD.test(t);
   let jarigTekst = '', feestIndex = 0;
+  // Own photos per birthday, chosen in the app. Key: the name in lower case with single spaces, as the hub stores it.
+  const jarigSleutel = (naam) => String(naam).normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  let jarigFotos = new Map();
+  const jarigUrls = new Map();
+  async function laadJarigFotos() {
+    if (!DW.HUB) return;
+    try {
+      const r = await DW.hubFetch('/api/tablet/verjaardagen');
+      if (!r.ok) return;
+      jarigFotos = new Map(((await r.json()).fotos || []).map((f) => [f.sleutel, f]));
+      tekenJarig(DW.nu());
+    } catch (e) { /* no internet: keep the last known */ }
+  }
+  // The photo as a blob URL (it needs the hub key), fetched once per photo: a new photo gets a new id
+  function jarigBeeld(id) {
+    if (!jarigUrls.has(id)) {
+      jarigUrls.set(id, DW.hubFetch(`/api/tablet/verjaardag/${id}.jpg`)
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))).then((b) => URL.createObjectURL(b))
+        .catch(() => { jarigUrls.delete(id); return null; }));
+    }
+    return jarigUrls.get(id);
+  }
+  // The person's face where there is a photo, else the birthday picture
+  async function toonGezicht(img, foto, naam) {
+    img.dataset.id = foto ? foto.id : '';
+    const terug = () => { img.src = 'img/ill/verjaardag.png'; img.alt = ''; img.classList.remove('gezicht'); };
+    if (!foto) return terug();
+    const url = await jarigBeeld(foto.id);
+    if (img.dataset.id !== foto.id) return;  // changed while loading
+    if (!url) return terug();
+    img.src = url; img.alt = naam ? `Foto van ${naam}` : ''; img.classList.add('gezicht');
+  }
   const VOORUIT = 400; // look as far ahead as the agenda goes
 
   // All birthdays in the agenda from today on, one per person and day
@@ -780,12 +837,14 @@
   }
   function tekenJarig(d) {
     const g = verjaardagen(d, 20)[0] || null;
-    const tekst = g ? g.kort : '';
+    const foto = g ? jarigFotos.get(jarigSleutel(g.naam)) : null;
+    const tekst = g ? g.kort + (foto ? ' ' + foto.id : '') : '';
     if (tekst === jarigTekst) return;
     jarigTekst = tekst;
     $('jarig').hidden = !g;
     $('jarig').classList.toggle('vandaag', !!g && g.n === 0);
-    $('jarigTekst').textContent = tekst;
+    $('jarigTekst').textContent = g ? g.kort : '';
+    toonGezicht($('jarig').querySelector('img'), foto, '');
   }
   function toonJarig(index) {
     const lijst = verjaardagen(DW.nu());
@@ -798,7 +857,9 @@
       $('feestWie').textContent = 'Geen verjaardagen in de agenda';
       $('feestDatum').textContent = 'Zodra er een verjaardag in de agenda staat, zie je hem hier.';
       $('feestOver').hidden = true;
+      toonGezicht($('feestFoto'), null, '');
     } else {
+      toonGezicht($('feestFoto'), jarigFotos.get(jarigSleutel(g.naam)) || null, g.naam);
       $('feestWie').textContent = g.leeftijd ? (g.n === 0 ? `${g.naam} is vandaag ${g.leeftijd} geworden!` : `${g.naam} wordt ${g.leeftijd} jaar`) : `${g.naam} is jarig`;
       $('feestDatum').textContent = DW.cap(DW.dagNaam(g.dag)) + ' ' + g.dag.getDate() + ' ' + DW.MAANDEN[g.dag.getMonth()] + ' ' + g.dag.getFullYear()
         + (g.i.heleDag ? '' : `, om ${g.i.tijd}`);
@@ -1420,9 +1481,10 @@
     const ids = fotos.map((f) => f.id);
     diaRij = diaRij.filter((f) => ids.indexOf(f.id) >= 0);
     diaRij.unshift(...fotos.filter((f) => voor.indexOf(f.id) < 0));
-    if (diaAan && diaVorige && ids.indexOf(diaVorige.id) < 0) { if (fotos.length) volgendeFoto(); else stopDia(); }  // the last one gone: the slideshow fades out
+    if (diaAan && diaVorige && !diaVorige.jarig && ids.indexOf(diaVorige.id) < 0) { if (fotos.length) volgendeFoto(); else stopDia(); }  // the last one gone: the slideshow fades out
   });
   addEventListener('dw-profiel', () => { laadProfiel(); });
+  addEventListener('dw-opdracht', (e) => { if (e.detail && e.detail.type === 'verjaardagen') laadJarigFotos(); });
   // After an update: say once that the new version is there
   try {
     const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null, v = c && c.versie;
@@ -1500,6 +1562,8 @@
   }
   laadFotos();
   setInterval(laadFotos, 10 * 60000);
+  laadJarigFotos();
+  setInterval(laadJarigFotos, 10 * 60000);  // safety net; a new photo comes at once as the command 'verjaardagen'
 
   // Name and picture from the hub (set by family in the app or on the admin page). Without internet the last
   // known name stays and the built-in picture, so the screen never ends up empty.
@@ -1529,7 +1593,38 @@
   // diaRonde goes up on every stop, so a photo that is still loading from before is ignored
   let diaHand = false;  // started by hand ("Nu bekijken"): also at night, until touched
   let diaAan = false, diaKlok = null, diaRij = [], diaLaag = 0, diaVorige = null, diaRonde = 0, diaBezig = false;
-  const lagen = $('dia').querySelectorAll('img');
+  const lagen = $('dia').querySelectorAll('.laag');
+  let diaTeller = 0, jarigBeurt = 0;
+  // On a birthday every third slide is the photo chosen for that person (several people: in turn)
+  function jarigDia() {
+    const lijst = verjaardagen(DW.nu(), 0).map((g) => ({ g, foto: jarigFotos.get(jarigSleutel(g.naam)) })).filter((x) => x.foto);
+    if (!lijst.length) return null;
+    const { g, foto } = lijst[jarigBeurt++ % lijst.length];
+    return { id: foto.id, jarig: true, naam: g.naam, leeftijd: g.leeftijd };
+  }
+  // When a photo was sent: vandaag, gisteren, a weekday within a week, else the date
+  function gestuurd(tijd) {
+    if (!tijd) return '';
+    const t = new Date(tijd), nu = DW.nu();
+    const dag = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12);  // noon: DW.dagNaam() treats early hours as the day before
+    const dagen = Math.round((new Date(nu.getFullYear(), nu.getMonth(), nu.getDate(), 12) - dag) / 864e5);
+    if (dagen <= 0) return 'vandaag';
+    if (dagen === 1) return 'gisteren';
+    if (dagen < 7) return DW.dagNaam(dag);
+    return `${dag.getDate()} ${DW.MAANDEN[dag.getMonth()]}` + (dag.getFullYear() !== nu.getFullYear() ? ` ${dag.getFullYear()}` : '');
+  }
+  // The text on a slide: a title, a description of at most two lines, and who sent it when
+  function diaVerhaal(f) {
+    if (f.jarig) {
+      const pil = el('p', 'pil'), taart = new Image();
+      taart.src = 'img/ill/verjaardag.png'; taart.alt = '';
+      pil.append(taart, 'Vandaag jarig');
+      return [pil, el('p', 'titel', `${f.naam} is vandaag jarig`), ...(f.leeftijd ? [el('p', 'beschrijving', `${f.leeftijd} jaar geworden`)] : [])];
+    }
+    const van = [f.van ? `Van ${f.van}` : '', gestuurd(f.tijd)].filter(Boolean).join(', ');
+    return [...(f.tekst ? [el('p', 'titel', f.tekst)] : []), ...(f.beschrijving ? [el('p', 'beschrijving', f.beschrijving)] : []),
+      ...(van ? [el('p', 'van', DW.cap(van))] : [])];
+  }
   function diaTijd(d, dd) {
     $('diaTijd').textContent = DW.digitaal(d);
     $('diaDag').textContent = `${DW.cap(DW.dagNaam(d))} ${dd.naam}`;
@@ -1541,14 +1636,25 @@
       && ![...document.querySelectorAll('.vel')].some((v) => !v.hidden) && !DW.status(d).huidig;
   }
   // Photos come with the hub key, so fetch them as a blob (the WebView keeps them in its cache: they never change)
-  async function laadBeeld(f, img) {
-    const r = await DW.hubFetch(`/api/tablet/foto/${f.id}.jpg`);
+  async function laadBeeld(f, laag) {
+    const r = await DW.hubFetch(f.jarig ? `/api/tablet/verjaardag/${f.id}.jpg` : `/api/tablet/foto/${f.id}.jpg`);
     if (!r.ok) throw new Error('foto ' + r.status);
     const url = URL.createObjectURL(await r.blob());
+    const img = laag.querySelector('.foto'), vul = laag.querySelector('.vul');
     const vorige = img.dataset.url;
     img.src = url; img.dataset.url = url;
     if (vorige) URL.revokeObjectURL(vorige);  // this layer is hidden now, so its old photo can go
     if (img.decode) await img.decode(); else await new Promise((ok, fout) => { img.onload = ok; img.onerror = fout; });
+    // A photo that is not 16:10 gets its own colours at the sides: drawn tiny, a little blurred, then stretched
+    const vult = Math.abs(img.naturalWidth / img.naturalHeight - 1.6) < 0.03;
+    vul.classList.toggle('leeg', vult);
+    if (!vult) {
+      const c = vul.getContext('2d'), k = Math.max(vul.width / img.naturalWidth, vul.height / img.naturalHeight) * 1.2;
+      const w = img.naturalWidth * k, h = img.naturalHeight * k;
+      c.clearRect(0, 0, vul.width, vul.height);
+      c.filter = 'blur(2px)';
+      c.drawImage(img, (vul.width - w) / 2, (vul.height - h) / 2, w, h);
+    }
   }
   async function volgendeFoto() {
     if (diaBezig) return;
@@ -1557,21 +1663,22 @@
   }
   async function wisselFoto(ronde) {
     for (let poging = 0; poging < 3 && diaAan && ronde === diaRonde; poging++) {
-      if (!diaRij.length) {
+      const jarig = ++diaTeller % 3 === 0 ? jarigDia() : null;
+      if (!jarig && !diaRij.length) {
         // A new random order each round, mixing old and new photos; never the same photo twice in a row
         diaRij = fotos.slice();
         for (let i = diaRij.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [diaRij[i], diaRij[j]] = [diaRij[j], diaRij[i]]; }
         if (diaRij.length > 1 && diaVorige && diaRij[0].id === diaVorige.id) diaRij.push(diaRij.shift());
       }
-      const f = diaRij.shift();
+      const f = jarig || diaRij.shift();
       const nieuw = lagen[1 - diaLaag], oud = lagen[diaLaag];
       try {
         await laadBeeld(f, nieuw);
         if (!diaAan || ronde !== diaRonde) return;
         nieuw.classList.add('zicht'); oud.classList.remove('zicht');
         diaLaag = 1 - diaLaag; diaVorige = f;
-        const tekst = $('diaTekst');
-        tekst.replaceChildren(...(f.tekst ? [el('p', 'tekst', f.tekst)] : []), ...(f.van ? [el('p', 'van', `Van ${f.van}`)] : []));
+        $('diaTekst').classList.toggle('feestdia', !!f.jarig);
+        $('diaTekst').replaceChildren(...diaVerhaal(f));
         return;
       } catch (e) { /* skip a photo that does not load */ }
     }
@@ -1591,7 +1698,12 @@
     $('dia').classList.remove('aan'); $('dia').setAttribute('aria-hidden', 'true');
     setTimeout(() => {
       if (diaAan) return;
-      for (const img of lagen) { img.classList.remove('zicht'); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.removeAttribute('src'); delete img.dataset.url; }
+      for (const laag of lagen) {
+        laag.classList.remove('zicht');
+        const img = laag.querySelector('.foto');
+        if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+        img.removeAttribute('src'); delete img.dataset.url;
+      }
     }, 900);
   }
   // ── Link a phone: a short code + QR (made here, no outside service), valid 10 minutes ──
@@ -1756,7 +1868,7 @@
   }
   $('dia').addEventListener('pointerdown', (e) => {
     diaGehouden = false;
-    if (!$('diaWeg').hidden || !diaVorige || !DW.HUB) return;
+    if (!$('diaWeg').hidden || !diaVorige || diaVorige.jarig || !DW.HUB) return;  // a birthday photo is removed in the app
     clearTimeout(diaHoud);
     diaHoud = setTimeout(() => {
       diaHoud = null; diaGehouden = true;

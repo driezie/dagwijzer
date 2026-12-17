@@ -439,13 +439,15 @@ try {
   const familie = (await vraag('/api/beheer/fotos', { cookie })).json.familieToken;
   const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(2000)]);
   const foto = await fetch(BASIS + '/api/familie/foto', { method: 'POST', headers: { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Kees' }) });
+    body: JSON.stringify({ data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Kees', tekst: 'Op het strand', beschrijving: 'Zondag in Scheveningen, met ijs' }) });
   check('foto via familielink', foto.status === 200);
   // Family link: see and remove photos; the photo frame removes one too
   const famH = { Authorization: `Bearer ${familie}`, 'Content-Type': 'application/json' };
   const famLijst = await (await fetch(BASIS + '/api/familie/fotos', { headers: famH })).json();
   const famId = (await foto.clone().json()).foto.id;
   check('familielink ziet de foto\'s', famLijst.fotos.some((f) => f.id === famId));
+  const famFoto = famLijst.fotos.find((f) => f.id === famId) || {};
+  check('foto bewaart titel en beschrijving', famFoto.tekst === 'Op het strand' && famFoto.beschrijving === 'Zondag in Scheveningen, met ijs');
   check('familielink haalt een foto op', (await fetch(BASIS + `/api/familie/foto/${famId}.jpg`, { headers: famH })).status === 200);
   check('foto\'s zien zonder sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos')).status === 401);
   check('weghalen met verkeerde sleutel geeft 401', (await fetch(BASIS + '/api/familie/fotos/weg', { method: 'POST', headers: { Authorization: 'Bearer fout' }, body: JSON.stringify({ id: famId }) })).status === 401);

@@ -1,7 +1,9 @@
-// The preview of one photo the way a screen shows it: the photo frame (16:10, the whole photo on black, with the
-// clock and the name over it like the slideshow in wit.html) or oma's round photo. Pinch to zoom, drag to move,
+// The preview of one photo the way a screen shows it: the photo frame (16:10, the whole photo with a blurred copy at
+// the sides, a dark gradient at the bottom with the title, description and clock, like the slideshow in wit.html)
+// or oma's round photo. Pinch to zoom, drag to move,
 // tap a spot to put it in the middle; the buttons under it (app/uitsnede.tsx) do the same for one finger or none.
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { type Ref, useEffect, useImperativeHandle } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
@@ -25,13 +27,16 @@ export type KaderGreep = {
   deel: () => Deel | null;
 };
 
+/** The text the slideshow shows over a photo (wit.html, diaVerhaal), already worded. */
+export type DiaTekst = { tijd: string; dag: string; titel?: string; beschrijving?: string; van?: string; jarig?: boolean };
+
 /** The size of the window in the preview: the photo frame is 16:10, oma's photo square (shown round). */
 export const kaderHoogte = (vorm: Vorm, breed: number) => (vorm === 'rond' ? breed : Math.round((breed * SCHERM.hoog) / SCHERM.breed));
 
-export function UitsnedeKader({ bron, vorm, breed, klok, opZoom, label, ref }: {
+export function UitsnedeKader({ bron, vorm, breed, dia, opZoom, label, ref }: {
   bron: Bron; vorm: Vorm; breed: number;
-  /** The slideshow's clock and "Van ..." over the photo (only for photos in the slideshow). */
-  klok?: { tijd: string; dag: string; van: string };
+  /** The slideshow's text and clock over the photo (only for the photo frame). */
+  dia?: DiaTekst;
   /** Called after every change with the zoom now, for the buttons and the warning. */
   opZoom: (schaal: number) => void;
   label: string;
@@ -115,9 +120,9 @@ export function UitsnedeKader({ bron, vorm, breed, klok, opZoom, label, ref }: {
     transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: schaal.get() / maat.get().min }],
   }));
 
-  // The slideshow's boxes at the size they have on the 1280 px screen, where 1 vmin is 8 px.
+  // The slideshow's text at the size it has on the 1280 px screen, where 1 vmin is 8 px.
   const vmin = (kw / SCHERM.breed) * 8;
-  const vak = { bottom: 4 * vmin, borderRadius: 3 * vmin, paddingVertical: 2 * vmin, paddingHorizontal: 3 * vmin };
+  const titelMaat = (dia?.jarig ? 9 : 6.4) * vmin;
   const scherm = (
     <GestureDetector gesture={gebaren}>
       <View style={[st.scherm, { width: kw, height: kh }, vorm === 'rond' && st.schermRond]}
@@ -125,6 +130,8 @@ export function UitsnedeKader({ bron, vorm, breed, klok, opZoom, label, ref }: {
         accessibilityHint="Knijp, of gebruik de knoppen eronder, om in of uit te zoomen"
         accessibilityActions={[{ name: 'increment', label: 'Inzoomen' }, { name: 'decrement', label: 'Uitzoomen' }]}
         onAccessibilityAction={(e) => zoom(e.nativeEvent.actionName === 'increment' ? ZOOMSTAP : 1 / ZOOMSTAP)}>
+        {/* Like the frame: where the photo does not reach, a dark blurred copy of it fills the screen. */}
+        {vorm === 'scherm' ? <Image source={{ uri: bron.uri }} style={st.wazig} contentFit="cover" blurRadius={24} pointerEvents="none" /> : null}
         {/* The window takes the gestures, not the photo (in a browser, dragging a photo would start a file drag). */}
         <Animated.View pointerEvents="none" style={[st.beeld, { width: basisB, height: basisH, left: (kw - basisB) / 2, top: (kh - basisH) / 2 }, beeldStijl]}>
           {/* Full resolution while zoomed in: no downscaling to the laid-out size. */}
@@ -137,17 +144,32 @@ export function UitsnedeKader({ bron, vorm, breed, klok, opZoom, label, ref }: {
             <View pointerEvents="none" style={[st.cirkel, { borderRadius: kw / 2 }]} />
           </>
         ) : null}
-        {klok ? (
+        {dia ? (
           <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
-            <View style={[st.vak, vak, { left: 4 * vmin }]}>
-              <T style={[st.tijd, { fontSize: 9 * vmin, lineHeight: 9 * vmin }]} kleur="#FFFFFF" allowFontScaling={false}>{klok.tijd}</T>
-              <T style={{ fontSize: 3.4 * vmin, lineHeight: 4.4 * vmin, marginTop: vmin }} kleur="#FFFFFF" allowFontScaling={false}>{klok.dag}</T>
-            </View>
-            {klok.van ? (
-              <View style={[st.vak, vak, { right: 4 * vmin }]}>
-                <T style={{ fontSize: 2.6 * vmin, lineHeight: 3.4 * vmin }} kleur="#E6E6E6" allowFontScaling={false}>{`Van ${klok.van}`}</T>
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.24)', 'rgba(0,0,0,0.62)', 'rgba(0,0,0,0.86)']}
+              locations={[0.44, 0.6, 0.78, 1]} style={StyleSheet.absoluteFill} />
+            <View style={[st.onder, { left: 4 * vmin, right: 4 * vmin, bottom: 4 * vmin, gap: 6 * vmin }]}>
+              <View style={{ flex: 1, maxWidth: kw * 0.62 }}>
+                {dia.jarig ? (
+                  <View style={[st.pil, { height: 6 * vmin, paddingHorizontal: 2 * vmin, marginBottom: 2 * vmin }]}>
+                    <T style={[st.vet, { fontSize: 2.8 * vmin, lineHeight: 3.6 * vmin }]} kleur="#0E3550" allowFontScaling={false}>Vandaag jarig</T>
+                  </View>
+                ) : null}
+                {dia.titel ? (
+                  <T style={[st.titel, { fontSize: titelMaat, lineHeight: titelMaat * 1.1 }]} kleur="#FFFFFF" numberOfLines={3} allowFontScaling={false}>{dia.titel}</T>
+                ) : null}
+                {dia.beschrijving ? (
+                  <T style={{ fontSize: 3.4 * vmin, lineHeight: 4.6 * vmin, marginTop: dia.titel ? 1.5 * vmin : 0 }} kleur="#F2F2F2" numberOfLines={2} allowFontScaling={false}>{dia.beschrijving}</T>
+                ) : null}
+                {dia.van ? (
+                  <T style={{ fontSize: 2.8 * vmin, lineHeight: 3.6 * vmin, marginTop: dia.titel || dia.beschrijving ? 2 * vmin : 0 }} kleur="#E6E6E6" allowFontScaling={false}>{dia.van}</T>
+                ) : null}
               </View>
-            ) : null}
+              <View style={st.klok}>
+                <T style={[st.tijd, { fontSize: 9 * vmin, lineHeight: 9 * vmin }]} kleur="#FFFFFF" allowFontScaling={false}>{dia.tijd}</T>
+                <T style={{ fontSize: 3.4 * vmin, lineHeight: 4.4 * vmin, marginTop: vmin }} kleur="#F2F2F2" allowFontScaling={false}>{dia.dag}</T>
+              </View>
+            </View>
           </View>
         ) : null}
       </View>
@@ -168,6 +190,12 @@ const st = stijlen(() => ({
   vul: { width: '100%', height: '100%' },
   ring: { position: 'absolute', borderColor: 'rgba(0,0,0,0.55)' },
   cirkel: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 2, borderColor: '#FFFFFF' },
-  vak: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.62)' },
+  wazig: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.55 },
+  onder: { position: 'absolute', flexDirection: 'row', alignItems: 'flex-end' },
+  titel: { fontWeight: '700', letterSpacing: -0.5 },
+  vet: { fontWeight: '700' },
+  // The frame's own colours (aqua and navy), not the app's
+  pil: { alignSelf: 'flex-start', justifyContent: 'center', borderRadius: 999, backgroundColor: '#B6F0F3' },
+  klok: { alignItems: 'flex-end' },
   tijd: { fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
 }));
