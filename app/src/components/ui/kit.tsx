@@ -1,17 +1,22 @@
-// The one set of components for every screen: white cards with a hairline (no shadows), sections with a
-// title and a link, Apple button styles, and chips that always pair an icon with a word. Screens, text and
+// The one set of components for every screen: milk glass cards (components/ui/glas.tsx) that press in a
+// little under the finger, sections with a title and a link, Apple button styles, and chips that always pair an
+// icon with a word. Screens, text and
 // form fields live in components/ui.tsx. Every size comes from the 4 pt tokens in constants/theme.ts.
 // Spacing between blocks comes from the screen (gap); components never add outer margins.
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { T } from '@/components/ui';
 import { C, type Kleur, Radius, Size, Space, stijlen } from '@/constants/theme';
 
+import { useMelkglas } from './glas';
 import { Icon, type IconName } from './icon';
+import { useIndruk } from './tik';
 
 const tik = () => void Haptics.selectionAsync().catch(() => {});
+const DrukVlak = Animated.createAnimatedComponent(Pressable);
 
 /* ---------- Card ---------- */
 export function Card({ children, toon = 'surface', style, onPress, label, hint, titel, rechts }: {
@@ -21,7 +26,9 @@ export function Card({ children, toon = 'surface', style, onPress, label, hint, 
   /** Small header inside the card, with something on the right (a word or a link). */
   titel?: string; rechts?: ReactNode;
 }) {
-  const binnen = [s.card, toon === 'surface' && s.cardLijn, { backgroundColor: C[toon] }, style];
+  const melk = useMelkglas();
+  const druk = useIndruk(0.98);
+  const binnen = [s.card, toon === 'surface' ? melk : { backgroundColor: C[toon] }, style];
   if (!onPress) {
     return (
       <View style={binnen}>
@@ -36,10 +43,10 @@ export function Card({ children, toon = 'surface', style, onPress, label, hint, 
     );
   }
   return (
-    <Pressable onPress={() => { tik(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
-      style={({ pressed }) => [...binnen, pressed && { opacity: 0.88 }]}>
+    <DrukVlak onPress={() => { tik(); onPress(); }} onPressIn={druk.in} onPressOut={druk.uit}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} style={[...binnen, druk.stijl]}>
       {children}
-    </Pressable>
+    </DrukVlak>
   );
 }
 
@@ -67,8 +74,8 @@ export type ButtonStijl = 'filled' | 'tinted' | 'bordered' | 'danger' | 'plain';
 const STIJL = (): Record<ButtonStijl, { bg: string; fg: Kleur; rand: string }> => ({
   filled: { bg: C.primary, fg: 'onPrimary', rand: C.primary },
   tinted: { bg: C.primarySoft, fg: 'primary', rand: C.primarySoft },
-  bordered: { bg: C.surface, fg: 'primary', rand: C.separator },
-  danger: { bg: C.surface, fg: 'badInk', rand: C.separator },
+  bordered: { bg: C.melkglas, fg: 'primary', rand: C.separator },
+  danger: { bg: C.melkglas, fg: 'badInk', rand: C.separator },
   plain: { bg: 'transparent', fg: 'primary', rand: 'transparent' },
 });
 export function Button({ label, onPress, stijl = 'filled', icon, uit, bezig, klein, hint }: {
@@ -146,8 +153,7 @@ export function IconTile({ icon, kleur = 'primary', bg = 'primarySoft', size = S
 }
 
 const s = stijlen(() => ({
-  card: { borderRadius: Radius.xl, padding: Space.lg, gap: Space.md, overflow: 'hidden' },
-  cardLijn: { borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
+  card: { borderRadius: Radius.glas, padding: Space.lg, gap: Space.md, overflow: 'hidden' },
   cardKop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Space.sm },
   knoppen: { gap: Space.sm, alignSelf: 'stretch' },
   section: { gap: Space.md },

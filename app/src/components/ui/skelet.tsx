@@ -117,10 +117,10 @@ export function SkeletRaster({ aantal = 6, vak }: { aantal?: number; vak: number
 const st = stijlen(() => ({
   rij: { minHeight: Size.tap + Space.md, justifyContent: 'center', gap: Space.xs, paddingVertical: Space.sm },
   lijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
-  kaart: { backgroundColor: C.surface, borderRadius: Radius.xl, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
+  kaart: { backgroundColor: C.melkglas, borderRadius: Radius.glas, padding: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.glasRand },
   kaartRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   raster: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
-  groep: { backgroundColor: C.surface, borderRadius: Radius.lg, paddingHorizontal: Space.lg },
+  groep: { backgroundColor: C.melkglas, borderRadius: Radius.glas, paddingHorizontal: Space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.glasRand },
   groepRij: { minHeight: Size.tap + Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.md },
 }));

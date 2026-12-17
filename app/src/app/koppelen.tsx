@@ -137,7 +137,7 @@ export default function Koppelen() {
             <Veld label="Koppelcode" value={code} onChangeText={toonCode} placeholder="XXXX-XXXX" autoCapitalize="characters" autoFocus
               autoCorrect={false} autoComplete="off" maxLength={9} returnKeyType="go" onSubmitEditing={() => void doe('code')}
               uitleg="De code staat onder de QR-code op het scherm."
-              style={{ fontSize: 24, letterSpacing: 4, fontVariant: ['tabular-nums'] }} />
+              style={{ letterSpacing: 2, fontVariant: ['tabular-nums'] }} />
             <Button label="Koppelen" onPress={() => void doe('code')} bezig={bezig === 'code'} uit={!!bezig} />
           </Animated.View>
         ) : null}

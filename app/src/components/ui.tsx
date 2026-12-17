@@ -2,11 +2,12 @@
 // Cards, buttons and chips live in components/ui/kit.tsx (one set for the whole app).
 import type { ReactNode } from 'react';
 import {
-  Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
   type TextInputProps, type TextProps, type TextStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useMelkglas } from '@/components/ui/glas';
 import { Icon } from '@/components/ui/icon';
 import { binnenOmhoog, schuif, weg } from '@/components/ui/motion';
 import Animated from 'react-native-reanimated';
@@ -109,13 +110,14 @@ export function Melding({ tekst, fout }: { tekst?: string | null; fout?: boolean
 export function Keuze<W extends string | number>({ opties, waarde, kies, label }: {
   opties: { waarde: W; label: string }[]; waarde: W; kies: (w: W) => void; label: string;
 }) {
+  const melk = useMelkglas();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={s.keuze}>
       {opties.map((o) => {
         const aan = o.waarde === waarde;
         return (
           <Pressable key={String(o.waarde)} accessibilityRole="radio" accessibilityState={{ checked: aan }} accessibilityLabel={o.label}
-            onPress={() => kies(o.waarde)} style={[s.keuzeOptie, aan && { backgroundColor: C.primary }]}>
+            onPress={() => kies(o.waarde)} style={[s.keuzeOptie, aan ? { backgroundColor: C.primary, borderColor: C.primary } : melk]}>
             <T v="subhead" kleur={aan ? C.onPrimary : C.ink} style={{ fontWeight: '600' }}>{o.label}</T>
           </Pressable>
         );
@@ -131,11 +133,13 @@ export const s = stijlen(() => ({
   veldgroep: { gap: Space.sm },
   rij: { minHeight: Size.tap + Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm },
   rijLijn: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  // Every text field looks like the one on Berichten: white, a thin dark edge, round ends (feedback 17 December 2026).
+  // 10 + 22 + 10 + the two 1 px borders = 44: one line is exactly a tap target high.
   veld: {
-    minHeight: Size.tap + Space.xs, borderWidth: 2, borderColor: C.border, borderRadius: Radius.md, backgroundColor: C.surface,
-    paddingHorizontal: Space.md, paddingVertical: Platform.OS === 'ios' ? Space.md : Space.sm, fontSize: 17, color: C.ink,
+    minHeight: Size.tap, borderWidth: 1, borderColor: C.muted, borderRadius: Radius.glas, backgroundColor: C.surface,
+    paddingHorizontal: Space.lg, paddingVertical: 10, fontSize: 17, color: C.ink,
   },
   melding: { padding: Space.md, borderRadius: Radius.md },
   keuze: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  keuzeOptie: { minHeight: Size.tap, minWidth: Size.tap, paddingHorizontal: Space.md, borderRadius: Radius.md, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  keuzeOptie: { minHeight: Size.tap, minWidth: Size.tap, paddingHorizontal: Space.lg, borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
 }));

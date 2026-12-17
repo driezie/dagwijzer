@@ -15,6 +15,7 @@ export const ICONS = {
   gear: { ios: 'gearshape', md: 'settings' },
   gearVol: { ios: 'gearshape.fill', md: 'settings' },
   chat: { ios: 'bubble.left', md: 'chat_bubble' },
+  send: { ios: 'paperplane.fill', md: 'send' },
   chatVol: { ios: 'bubble.left.fill', md: 'chat_bubble' },
   live: { ios: 'play.rectangle', md: 'smart_display' },
   scherm: { ios: 'display', md: 'desktop_windows' },

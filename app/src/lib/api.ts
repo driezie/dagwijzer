@@ -120,6 +120,11 @@ const STROOM_SOORTEN: Record<string, string[]> = {
   '/api/beheer/agenda': ['gewijzigd:agenda'],
 };
 
+// Every screen that shows the same data gets each fresh copy, whoever loaded it: so the hourglass on the
+// Berichten tab follows at once when Berichten loads the status after sending (not only via the live stream).
+const delers = new Map<string, Set<(d: unknown) => void>>();
+function deel(pad: string, d: unknown) { delers.get(pad)?.forEach((zet) => zet(d)); }
+
 export function useHub<T>(pad: string, elke = 0) {
   const [data, setData] = useState<T | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -130,11 +135,18 @@ export function useHub<T>(pad: string, elke = 0) {
 
   // Results are only applied in promise callbacks, never synchronously in the effect.
   const haal = useCallback(() => (sleutel ? hub<T>(pad) : Promise.reject(new HubFout('Niet gekoppeld.'))).then(
-    (d) => { if (levend.current) { setData(d); setFout(null); } },
+    (d) => { if (levend.current) { setData(d); setFout(null); } deel(pad, d); },
     (e: Error) => { if (levend.current) setFout(e.message); },
   ).finally(() => { if (levend.current) setBezig(false); }), [pad, sleutel]);
 
   const vernieuw = useCallback(async () => { setBezig(true); await haal(); }, [haal]);
+
+  useEffect(() => {
+    const zet = (d: unknown) => { if (levend.current) setData(d as T); };
+    const set = delers.get(pad) ?? new Set();
+    set.add(zet); delers.set(pad, set);
+    return () => { set.delete(zet); if (!set.size) delers.delete(pad); };
+  }, [pad]);
 
   // Load on mount, again when the screen comes back into view (after a sheet closes), and every `elke` ms
   // while in front. The first focus is skipped: native tabs on web do not always send it, so mount loads.

@@ -1,19 +1,20 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { Melding, T } from '@/components/ui';
 import { Beweeg } from '@/components/ui/motion';
 import { Avatar } from '@/components/ui/avatar';
+import { Glas, useMelkglas } from '@/components/ui/glas';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Groep, GroepRij } from '@/components/ui/groep';
 import { Button, Card, IconTile, LinkButton, Section } from '@/components/ui/kit';
 import { SkeletHeld } from '@/components/ui/skelet';
 import { RondeKnop } from '@/components/ui/balk';
 import { HeroScreen } from '@/components/ui/screen';
-import { kiesTik, useSpeel } from '@/components/ui/tik';
+import { kiesTik, useIndruk, useSpeel } from '@/components/ui/tik';
 import { C, Radius, Size, Space, stijlen } from '@/constants/theme';
 import { beeldBron, opdracht, useHub } from '@/lib/api';
 import { dagVan, geleden, uur } from '@/lib/format';
@@ -88,6 +89,8 @@ export default function Vandaag() {
 
   const lb = s?.laatsteBericht;
   const fotos = f?.fotos ?? [];
+  // The newest photos take turns on top, newest first (at most 12, so it stays light).
+  const heldFotos = fotos.slice(0, 12).map((x) => beeldBron(`/api/beheer/foto/${x.id}.jpg`)).filter((b) => !!b);
   const volgende = volgendMoment(ritme?.ritme, nu);
   const vandaagPunten = vandaagLijst(agenda, ritme?.ritme, nu);
   const nuTijd = dagEnTijd(nu).tijd;
@@ -106,7 +109,7 @@ export default function Vandaag() {
   return (
     <HeroScreen
       titel="Vandaag"
-      foto={fotos[0] ? beeldBron(`/api/beheer/foto/${fotos[0].id}.jpg`) : null}
+      fotos={heldFotos}
       vernieuw={() => { void vernieuw(); void fotosVernieuw(); void agendaVernieuw(); void laadRitme(); void laadProfiel(true); }}
       bezig={bezig && !!s}
       rechts={
@@ -114,10 +117,12 @@ export default function Vandaag() {
           {/* Frame offline: a yellow round button with the crossed-out wifi, straight to the help page. */}
           {/* Asleep for the night: a calm tag with the moon, the same height as the buttons, instead of the warning */}
           {slaapt ? (
-            <View style={st.slaap} accessible accessibilityLabel={`De fotolijst staat in de slaapstand tot ${uur(s!.lijst.slaapTot!)}`}>
-              <Icon name="moon" size={18} kleur="primary" />
-              <T v="subhead" kleur={C.ink}>Slaapstand actief</T>
-            </View>
+            <Glas style={st.slaap}>
+              <View style={st.slaapRij} accessible accessibilityLabel={`De fotolijst staat in de slaapstand tot ${uur(s!.lijst.slaapTot!)}`}>
+                <Icon name="moon" size={18} kleur="primary" />
+                <T v="subhead" kleur={C.ink}>Slaapstand actief</T>
+              </View>
+            </Glas>
           ) : aan === false ? (
             <RondeKnop icon="wifiOff" waarschuw speel="wiebel" onPress={() => router.push('/onderhoud')}
               label={`De fotolijst is niet bereikbaar.${s?.lijst.laatst ? ` Laatst gezien ${geleden(s.lijst.laatst)}.` : ''} Tik voor hulp.`} />
@@ -133,7 +138,10 @@ export default function Vandaag() {
           <View style={st.tekst}>
             <T v="largeTitle" numberOfLines={1}>{profiel.naam}</T>
             {/* Touched in the last 15 minutes: the text in the calm green (ok colour), not the bright one */}
-            <T v="subhead" kleur={recent ? C.okInk : C.muted}>{actiefTekst(s?.laatsteBediening, nu)}</T>
+            {/* A new line crossfades in when the time changes, instead of jumping (transitions.dev, text swap) */}
+            <Beweeg key={actiefTekst(s?.laatsteBediening, nu)}>
+              <T v="subhead" kleur={recent ? C.okInk : C.muted}>{actiefTekst(s?.laatsteBediening, nu)}</T>
+            </Beweeg>
           </View>
         </Pressable>
       )}>
@@ -194,30 +202,35 @@ export default function Vandaag() {
 /**
  * A big, plain button with an icon: the four main things to do. `primair` (the agenda, top left) is navy
  * with white text and a light blue tile, so the most used thing stands out.
- * The others are plain. Quiet, in the same colours as the cards on
- * this page (surface with a hairline, the soft icon tile), so they do not shout. Same tile size and outline
- * icons as those cards, so the icons sit in proportion with the text. The icon plays a little move when tapped.
+ * The others are plain. Quiet, milk glass like the cards on this page, so they do not shout. Same tile size
+ * and outline icons as those cards, so the icons sit in proportion with the text. The block presses in a
+ * little under the finger and the icon plays a little move when tapped.
  */
 function Actie({ icon, titel, onPress, primair }: { icon: IconName; titel: string; onPress: () => void; primair?: boolean }) {
   const { stijl, speel } = useSpeel(icon === 'camera2' ? 'kantel' : 'sprong');
+  const druk = useIndruk(0.97);
+  const melk = useMelkglas();
   return (
-    <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} accessibilityRole="button" accessibilityLabel={titel}
-      style={({ pressed }) => [st.actie, primair && st.primair, pressed && { opacity: 0.85 }]}>
-      <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}>
-        {primair ? <IconTile icon={icon} kleur="opTegel" bg="lichtblauw" /> : <IconTile icon={icon} />}
-      </Animated.View>
-      <T v="headline" kleur={primair ? C.onActie : C.ink}>{titel}</T>
-    </Pressable>
+    <Animated.View style={[st.actieVak, druk.stijl]}>
+      <Pressable onPress={() => { kiesTik(); speel(); onPress(); }} onPressIn={druk.in} onPressOut={druk.uit}
+        accessibilityRole="button" accessibilityLabel={titel} style={[st.actie, primair ? st.primair : melk]}>
+        <Animated.View style={[{ alignSelf: 'flex-start' }, stijl]}>
+          {primair ? <IconTile icon={icon} kleur="opTegel" bg="lichtblauw" /> : <IconTile icon={icon} />}
+        </Animated.View>
+        <T v="headline" kleur={primair ? C.onActie : C.ink}>{titel}</T>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const st = stijlen(() => ({
   kopKnoppen: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  slaap: { height: Size.tap, borderRadius: Size.tap / 2, paddingHorizontal: Space.lg, flexDirection: 'row', alignItems: 'center', gap: Space.sm, backgroundColor: C.primarySoft },
+  slaap: { height: Size.tap, borderRadius: Size.tap / 2 },
+  slaapRij: { flex: 1, paddingHorizontal: Space.lg, flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   acties: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  actie: { flexBasis: '47%', flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.xl,
-    backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, justifyContent: 'space-between' },
-  primair: { backgroundColor: C.actie, borderColor: C.actie },
+  actieVak: { flexBasis: '47%', flexGrow: 1 },
+  actie: { flexGrow: 1, minHeight: 104, padding: Space.lg, gap: Space.md, borderRadius: Radius.glas, justifyContent: 'space-between' },
+  primair: { backgroundColor: C.actie, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2)' },
   held: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   tekst: { flex: 1, gap: Space.xs },

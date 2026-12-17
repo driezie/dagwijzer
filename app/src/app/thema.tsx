@@ -64,7 +64,7 @@ export default function Thema() {
 
 const st = stijlen(() => ({
   raster: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.md },
-  thema: { width: '47%', flexGrow: 1, backgroundColor: C.surface, padding: Space.sm, borderRadius: Radius.lg, borderWidth: 2, borderColor: C.border, gap: 2 },
+  thema: { width: '47%', flexGrow: 1, backgroundColor: C.melkglas, padding: Space.sm, borderRadius: Radius.lg, borderWidth: 2, borderColor: C.border, gap: 2 },
   actief: { borderColor: C.primary, borderWidth: 4, padding: Space.sm - 2 },
   staal: { flexDirection: 'row', height: 64, borderRadius: Radius.sm, overflow: 'hidden', marginBottom: Space.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
 }));

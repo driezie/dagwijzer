@@ -65,7 +65,7 @@ export default function Instellingen() {
         <GroepRij titel={profiel.naam} sub="Naam en foto aanpassen" beeld={<Avatar profiel={profiel} size={52} />} speel="sprong" onPress={() => router.push('/profiel')} />
       </Groep>
       <Groep titel="Fotolijst">
-        <GroepRij titel="Thema" sub="Voor het scherm van de fotolijst, niet de app" icon="palette" speel="kantel" onPress={() => router.push('/thema')} />
+        {/* Thema is hidden on purpose (feedback 17 December 2026); app/thema.tsx stays for later. */}
         <GroepRij titel="Routines" sub="Vaste momenten van de dag" icon="clock" speel="rond" onPress={() => router.push('/ritme')} />
         <GroepRij titel="Google Agenda" sub="Een Google-account koppelen" icon="link" speel="sprong" onPress={() => router.push('/google')} />
       </Groep>

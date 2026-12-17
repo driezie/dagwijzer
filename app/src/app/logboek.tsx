@@ -34,7 +34,6 @@ export default function Logboek() {
   const [sinds] = useState(huidigGezien);
   const nieuwste = alles[0]?.tijd ?? 0;
   useEffect(() => { if (nieuwste) markeerGezien(nieuwste); }, [nieuwste]);
-  const aantalNieuw = lijst.filter((g) => isNieuw(g, sinds)).length;
 
   const dagen: { kop: string; items: Gebeurtenis[] }[] = [];
   for (const g of lijst) {
@@ -60,12 +59,6 @@ export default function Logboek() {
       {!s && bezig ? <Card><SkeletRijen aantal={6} /></Card> : null}
       {!s ? <Melding tekst={fout} fout /> : null}
       {s && !lijst.length ? <T v="body" kleur={C.muted}>Er is nog niets gebeurd.</T> : null}
-      {aantalNieuw ? (
-        <View style={st.kop}>
-          <View style={st.stip} />
-          <T v="subhead" kleur={C.muted}>{aantalNieuw === 1 ? '1 nieuwe melding sinds je vorige keer' : `${aantalNieuw} nieuwe meldingen sinds je vorige keer`}</T>
-        </View>
-      ) : null}
       {dagen.map((d, i) => (
         <Groep key={d.kop} titel={d.kop}
           voet={i === dagen.length - 1 && !meer ? 'Dit is het begin van het logboek.' : undefined}>
@@ -87,7 +80,6 @@ export default function Logboek() {
 }
 
 const st = stijlen(() => ({
-  kop: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.lg },
   achter: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   // A new line: a small green dot, with "Nieuw" in the text as well (the dot alone is not enough).
   stip: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.groen },

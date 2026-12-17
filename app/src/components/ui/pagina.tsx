@@ -3,7 +3,8 @@
 //   Vandaag has (same height, same title style), so every tab starts the same way.
 // - Page further in (`terug`): a round back button on the left, the title in the middle and room for a
 //   round button on the right, like the settings pages of the Claude app.
-// Content scrolls out from under a soft fade at the top, and from under the floating main action.
+// Content scrolls out from under a soft fade at the top, and on tab pages on under the floating glass tab bar.
+// Behind it all the still sky (components/ui/glas.tsx).
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { type ReactNode, useRef } from 'react';
@@ -15,6 +16,8 @@ import { T } from '@/components/ui';
 import { C, MaxWidth, Size, Space, stijlen } from '@/constants/theme';
 
 import { type Actie, RondeKnop, ZWEEF_RUIMTE, ZwevendeActie } from './balk';
+import { Lucht } from './glas';
+import { useTabRuimte } from './tabbalk';
 
 const FADE = Space.lg;
 /** Same row height as the bar on Vandaag (HeroScreen), so the titles line up between tabs. */
@@ -34,8 +37,11 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  // Pages further in run to the bottom of the screen; tab pages end at the tab bar, which keeps its own safe area.
-  const onder = terug ? insets.bottom : 0;
+  // Pages further in run to the bottom of the screen; tab pages run on under the floating tab bar, which keeps
+  // its own safe area: the last line and the main action stay clear of it.
+  const tabRuimte = useTabRuimte();
+  const onder = terug ? insets.bottom : tabRuimte;
+  const balkHoogte = insets.top + Space.sm + BAR_RIJ + Space.sm;
   // The soft fade under the bar shows once anything has scrolled under it (plain scroll event, so it
   // works the same on iOS, Android and the web).
   const fadeZicht = useSharedValue(0);
@@ -54,6 +60,8 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
 
   return (
     <View style={st.vul}>
+      {/* The sky stays one colour behind the bar and its fade, so the fade matches it exactly. */}
+      <Lucht vlak={balkHoogte + FADE} />
       <View style={[st.balk, { paddingTop: insets.top + Space.sm }]}>
         <View style={st.balkRij}>
           {terug ? (
@@ -87,10 +95,10 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
           </View>
         </ScrollView>
         <Animated.View style={[st.fadeBoven, vervaag]} pointerEvents="none">
-          <LinearGradient colors={[C.background, C.backgroundNul]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[C.luchtBoven, C.luchtBovenNul]} style={StyleSheet.absoluteFill} />
         </Animated.View>
         {actie ? <ZwevendeActie {...actie} onder={onder} /> : (
-          <LinearGradient colors={[C.backgroundNul, C.background]} style={[st.fadeOnder, { height: FADE + onder, bottom: 0 }]} pointerEvents="none" />
+          <LinearGradient colors={[C.backgroundNul, C.background]} style={[st.fadeOnder, { height: FADE + (terug ? onder : Space.xxl), bottom: 0 }]} pointerEvents="none" />
         )}
       </View>
     </View>
@@ -98,8 +106,8 @@ export function Pagina({ titel, intro, terug, links, rechts, actie, vernieuw, be
 }
 
 const st = stijlen(() => ({
-  vul: { flex: 1, backgroundColor: C.background },
-  balk: { paddingHorizontal: Space.lg, paddingBottom: Space.sm, backgroundColor: C.background },
+  vul: { flex: 1 },
+  balk: { paddingHorizontal: Space.lg, paddingBottom: Space.sm },
   balkRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md, height: BAR_RIJ, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   titel: { flex: 1 },
   titelMidden: { flexShrink: 1, textAlign: 'center' },
