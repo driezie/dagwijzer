@@ -43,6 +43,18 @@ export async function luisterNaarMeldingen() {
   if (laatste) open(laatste.notification.request.content.data);
 }
 
+/** A notification on this phone only, made by the app itself. Only when notifications are already allowed: never asks. */
+export async function meldOpDezeTelefoon(titel: string, tekst: string) {
+  const n = await laad();
+  if (!n || !Device.isDevice) return;
+  const p = await metLimiet(n.getPermissionsAsync()).catch(() => null);
+  if (!p?.granted) return;
+  await metLimiet(n.scheduleNotificationAsync({
+    content: { title: titel, body: tekst, sound: 'default' },
+    trigger: Platform.OS === 'android' ? { channelId: 'standaard' } : null,
+  }));
+}
+
 export type PushToestand = 'aan' | 'uit' | 'geweigerd' | 'niet-mogelijk';
 
 export async function pushToestand(): Promise<PushToestand> {
