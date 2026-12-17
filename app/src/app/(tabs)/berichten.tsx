@@ -38,14 +38,14 @@ export default function Berichten() {
 
   async function weghalen() {
     setWeg(null);
-    try { await opdracht('bericht-weg'); setWeg({ tekst: 'Het bericht gaat van de fotolijst.' }); void vernieuw(); }
+    try { await opdracht('bericht-weg'); setWeg({ tekst: 'Het bericht gaat van het scherm.' }); void vernieuw(); }
     catch (e) { setWeg({ tekst: (e as Error).message, fout: true }); }
   }
 
   return (
     <View style={{ flex: 1 }}>
       <Pagina titel="Berichten" vernieuw={() => void vernieuw()} bezig={laden && !!s}
-        rechts={s?.laatsteBericht ? <RondeKnop icon="trash" label="Bericht van de fotolijst halen" onPress={() => void weghalen()} /> : undefined}>
+        rechts={s?.laatsteBericht ? <RondeKnop icon="trash" label="Bericht van het scherm halen" onPress={() => void weghalen()} /> : undefined}>
         {laadFout && !s ? <Melding tekst={laadFout} fout /> : null}
         <Melding tekst={weg?.tekst ?? null} fout={weg?.fout} />
         <BerichtFotolijst s={s} concept={voorbeeld} />

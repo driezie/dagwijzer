@@ -18,7 +18,7 @@ import { checkFramePagesSilent, checkFramesOffline, reportStatus } from './src/f
 import { calendarDue, keepChannels, refreshCalendar } from './src/features/calendar.js';
 import { prepareUpdateFolders } from './src/features/updates.js';
 import { screenRoutes } from './src/routes/screen.js';
-import { appRoutes, pairRoute } from './src/routes/app.js';
+import { appRoutes, nearbyRoute, pairRoute } from './src/routes/app.js';
 import { adminRoutes } from './src/routes/admin.js';
 import { familyRoutes } from './src/routes/family.js';
 import { authRoutes } from './src/routes/auth.js';
@@ -57,6 +57,7 @@ const server = http.createServer(async (req, res) => {
 
     // ── The app ──
     if (p === '/api/app/koppel' && req.method === 'POST') return void await pairRoute(req, res);
+    if ((p === '/api/app/zoek' || p === '/api/app/verzoek' || p === '/api/app/verzoek/status') && req.method === 'POST') return void await nearbyRoute(req, res, p);
     const phone = phoneOf(req);
     if (p.startsWith('/api/app/')) {
       if (!phone) return sendJson(res, 401, { fout: 'niet ingelogd' });

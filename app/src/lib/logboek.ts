@@ -85,11 +85,11 @@ type Regel = { re: RegExp; soort: Soort; icon: IconName; titel: (m: RegExpMatchA
 
 const REGELS: Regel[] = [
   { re: /^Foto ontvangen(?: van (.+?))?( \(familielink\))?$/, soort: 'foto', icon: 'photo', titel: (m) => `Foto toegevoegd${m[1] ? ` door ${m[1]}` : ''}`, sub: (m) => (m[2] ? 'Via de familielink' : undefined) },
-  { re: /^Foto weggehaald( \(familielink\))?( op de fotolijst)?$/, soort: 'fotoWeg', icon: 'trash', titel: (m) => `Foto weggehaald${m[2] ? ' op de fotolijst' : ''}`, sub: (m) => (m[1] ? 'Via de familielink' : undefined) },
-  { re: /^Opdracht klaargezet: bericht-weg/, soort: 'bericht', icon: 'chat', titel: () => 'Bericht van de fotolijst gehaald' },
+  { re: /^Foto weggehaald( \(familielink\))?( op de fotolijst)?$/, soort: 'fotoWeg', icon: 'trash', titel: (m) => `Foto weggehaald${m[2] ? ' op het scherm' : ''}`, sub: (m) => (m[1] ? 'Via de familielink' : undefined) },
+  { re: /^Opdracht klaargezet: bericht-weg/, soort: 'bericht', icon: 'chat', titel: () => 'Bericht van het scherm gehaald' },
   { re: /^Opdracht klaargezet: bericht(?: \((.*)\))?$/, soort: 'bericht', icon: 'chat', titel: () => 'Bericht verstuurd', sub: (m) => (m[1] ? `"${m[1]}"` : undefined) },
   { re: /^Oma antwoordde: (.+)$/, soort: 'antwoord', icon: 'heart', titel: (m) => `Oma antwoordde "${m[1]}"` },
-  { re: /^Afspraak verstopt( op de fotolijst)?: (.+)$/, soort: 'afspraak', icon: 'calendar', titel: (m) => `Afspraak verstopt${m[1] ? ' op de fotolijst' : ''}`, sub: (m) => m[2] },
+  { re: /^Afspraak verstopt( op de fotolijst)?: (.+)$/, soort: 'afspraak', icon: 'calendar', titel: (m) => `Afspraak verstopt${m[1] ? ' op het scherm' : ''}`, sub: (m) => m[2] },
   { re: /^Afspraak toegevoegd(?: door (.+?))?: (.+) \((.+)\)$/, soort: 'afspraak', icon: 'calendar', titel: (m) => `Afspraak toegevoegd${m[1] ? ` door ${m[1]}` : ''}`, sub: (m) => m[2] },
   { re: /^Afspraak weggehaald(?: door (.+?))?: (.+) \((.+)\)$/, soort: 'afspraak', icon: 'trash', titel: (m) => `Afspraak weggehaald${m[1] ? ` door ${m[1]}` : ''}`, sub: (m) => m[2] },
   { re: /^Afspraak teruggezet: (.+)$/, soort: 'afspraak', icon: 'calendar', titel: () => 'Afspraak teruggezet', sub: (m) => m[1] },

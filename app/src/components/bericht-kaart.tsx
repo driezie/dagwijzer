@@ -36,12 +36,12 @@ export function BerichtKaart({ s, weghalen, nieuw }: { s: Status | null | undefi
             <Button label="Weghalen" stijl="bordered" klein onPress={weghalen} />
           </Card>
         ) : (
-          <Card onPress={nieuw} label={nieuw ? 'Er staat geen bericht op de fotolijst. Bericht sturen' : undefined}
+          <Card onPress={nieuw} label={nieuw ? 'Er staat geen bericht op het scherm. Bericht sturen' : undefined}
             hint={nieuw ? 'Opent Berichten' : undefined}>
             <View style={st.rij}>
               <IconTile icon="chat" />
               <View style={st.tekst}>
-                <T v="headline">Geen bericht op de fotolijst</T>
+                <T v="headline">Geen bericht op het scherm</T>
                 {nieuw ? <T v="subhead" kleur={C.muted}>Tik om oma een bericht te sturen</T> : null}
               </View>
               {nieuw ? <Icon name="chevron" size={14} kleur="muted" /> : null}

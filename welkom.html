@@ -16,14 +16,15 @@
          --navy: #0E3550; --aqua: #B6F0F3; --wit: #FFFFFF; --grijs: #9CC0D2; background: var(--navy); }
   body { font-family: 'Figtree', system-ui, sans-serif; font-weight: 500; color: var(--wit); background: var(--navy);
          overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
-  /* Two columns that never change size, so nothing shifts when the code appears or goes */
-  main { height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s8); padding: var(--s7) var(--s8);
+  /* Two columns that never change size, so nothing shifts when the text changes */
+  main { height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s6); padding: var(--s7) var(--s7) var(--s7) var(--s8);
          opacity: 0; transition: opacity 500ms ease-out; }
   body.toon main { opacity: 1; }
   .tekst { display: grid; row-gap: var(--s5); align-content: center; justify-items: start; max-width: 70vmin; }
   h1 { font-size: 7vmin; line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
   .uitleg { font-size: 3.4vmin; line-height: 1.4; text-wrap: pretty; color: var(--wit); }
   .stappen { display: grid; row-gap: var(--s3); margin-top: var(--s2); }
+  .stappen[hidden] { display: none; }
   .stap { display: grid; grid-template-columns: 5vmin 1fr; column-gap: var(--s4); align-items: center; font-size: 3.2vmin; color: var(--grijs); }
   /* Every circle is the same 5vmin disc. An open step is only a faded fill: its border is there for the size but
      transparent, so the fill (painted under the border) shows through and no ring is seen. */
@@ -35,31 +36,34 @@
   .stap.klaar { color: var(--wit); }
   .stap.klaar .bol { background: var(--aqua); border-color: var(--aqua); color: var(--navy); }
   .stap.klaar .bol svg { display: block; }
-  /* Busy: wifi works, the screen keeps trying to reach the hub. The ring of the current step turns. */
+  /* Busy: the ring of the current step turns */
   .stap.bezig { color: var(--wit); font-weight: 700; }
   .stap.bezig .bol { border-color: rgba(182, 240, 243, 0.25); border-top-color: var(--aqua); background: rgba(182, 240, 243, 0.18);
                      animation: draai 900ms linear infinite; }
   @keyframes draai { to { transform: rotate(360deg); } }
+  .knoppen { display: grid; grid-auto-flow: column; column-gap: var(--s4); justify-content: start; }
+  .knoppen[hidden] { display: none; }
   .knop { min-height: 44px; height: 10vmin; padding: 0 var(--s7); border-radius: 5vmin; border: 0; background: var(--wit); color: var(--navy);
           font: 600 3.4vmin 'Figtree', system-ui, sans-serif; }
+  .knop.tweede { background: transparent; color: var(--wit); border: 0.4vmin solid rgba(255, 255, 255, 0.55); }
   .knop[hidden] { display: none; }
   .knop:active { opacity: 0.85; }
-  /* The code fades in and rises a little once it is there; it fades out again when the screen is set up */
-  .rechts { display: grid; justify-items: center; row-gap: var(--s4); min-width: 44vmin;
-            opacity: 0; transform: translateY(2vmin); visibility: hidden;
-            transition: opacity 500ms ease-out, transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 600ms; }
-  .rechts.zicht { opacity: 1; transform: none; visibility: visible; transition: opacity 500ms ease-out, transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
-  .qr { width: 40vmin; height: 40vmin; background: #FFFFFF; border-radius: 3vmin; padding: var(--s3); display: grid; place-items: center; transition: opacity 300ms ease; }
-  .qr svg { width: 100%; height: 100%; display: block; }
-  .qr.uit { opacity: 0.12; }
-  .qr.laden { animation: laden 1600ms ease-in-out infinite; }
-  @keyframes laden { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.22; } }
-  .code { font-size: 6vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
-  .geldig { font-size: 2.6vmin; color: var(--grijs); min-height: 1.4em; }
+  .knop:focus { outline: none; }
+  .knop:disabled { opacity: 0.5; }
+  /* The disc (shared/koppelbeeld.js) comes in once there is a hub and stays until the screen starts */
+  .rechts { display: grid; justify-items: center; row-gap: var(--s3);
+            opacity: 0; visibility: hidden; transition: opacity 700ms ease-out, visibility 0s linear 700ms; }
+  .rechts.zicht { opacity: 1; visibility: visible; transition: opacity 700ms ease-out, visibility 0s; }
+  .beeld { width: 66vmin; height: 66vmin; }
+  /* Typing the code is the way out when scanning does not work: big enough to read from the couch */
+  .onder { display: grid; justify-items: center; row-gap: var(--s2); transition: opacity 300ms ease-out;
+           font-size: 3vmin; color: var(--grijs); text-align: center; }
+  .onder.weg { opacity: 0; visibility: hidden; }
+  .code { font-size: 6.4vmin; line-height: 1.1; color: var(--wit); font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
   /* A new title and text come in softly instead of jumping */
   .erin { animation: erin 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   @keyframes erin { from { opacity: 0; transform: translateY(1.5vmin); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { main, .rechts, .rechts.zicht, .qr { transition: none; } .erin, .qr.laden { animation: none; }
+  @media (prefers-reduced-motion: reduce) { main, .rechts, .rechts.zicht, .onder { transition: none; } .erin { animation: none; }
     .stap.bezig .bol { animation-duration: 2400ms; } }
 </style>
 </head>
@@ -70,24 +74,28 @@
       <h1 id="titel">Welkom bij NuenZo</h1>
       <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
     </div>
-    <div class="stappen">
+    <div class="knoppen" id="vraag" hidden>
+      <button class="knop" id="knopJa">Ja, koppelen</button>
+      <button class="knop tweede" id="knopNee">Nee</button>
+    </div>
+    <div class="stappen" id="stappen">
       <div class="stap nu" id="stapWifi"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Verbinden met wifi</span></div>
-      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Koppelen met de app</span></div>
-      <div class="stap" id="stapKlaar"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen afronden in de app</span></div>
+      <div class="stap" id="stapApp"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Koppelen met je telefoon</span></div>
+      <div class="stap" id="stapKlaar"><span class="bol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Instellen op je telefoon</span></div>
     </div>
     <button class="knop" id="knopWifi" hidden>Wifi kiezen</button>
-    <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
   </section>
   <section class="rechts" id="rechts">
-    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de app NuenZo"></div>
-    <p class="code" id="code">····-····</p>
-    <p class="geldig" id="geldig" aria-live="polite"></p>
+    <div class="beeld" id="beeld" role="img" aria-label="Cirkel om dit scherm te koppelen: scan hem met de app NuenZo"></div>
+    <p class="onder" id="onder"><span>Of typ deze code in de app</span><span class="code" id="code"></span></p>
   </section>
 </main>
-<script src="shared/qrcode.js"></script><!-- QR Code Generator, Kazuhiko Arase, MIT -->
+<script src="shared/stippencode.js"></script>
+<script src="shared/koppelbeeld.js"></script>
 <script>
-// A new screen signs itself up at the hub and shows a code with QR. The first phone that uses it in the app
-// sets the screen up and becomes the owner; then the kiosk app keeps the key and starts Dagwijzer.
+// A new screen signs itself up at the hub and waits. A phone on the same wifi that opens the app NuenZo finds it and
+// asks to pair; a tap on Ja here pairs it, and that phone becomes the owner. Or the phone scans the code in the disc
+// (or types it). Then the kiosk app keeps the key and starts Dagwijzer.
 // Plain ES2017 (no ?. or ??), so it also runs in older Android WebViews.
 (function () {
   'use strict';
@@ -100,10 +108,15 @@
   var OPSLAG = 'dagwijzer.aanmelding';  // the key while the screen is not set up yet, so a restart keeps the same screen
   var sleutel = '';
   try { sleutel = localStorage.getItem(OPSLAG) || ''; } catch (e) { /* no storage */ }
-  var peil = null, tel = null, volgende = null, verloopt = 0;
+  var peil = null, volgende = null, peilMs = 0;
+  var code = null;        // { code, link, verloopt }: the code for scanning or typing, renewed before it runs out
+  var verzoek = null;     // the request of a phone nearby that the screen shows now
+  var gekoppeld = false;  // a phone paired: from then on the screen follows the app's last steps
+  var wachtOpJa = false;  // Ja was tapped: the phone picks up the answer within a second or two
+  var beeld = Koppelbeeld.maak($('beeld'));
 
   // Never one word alone on the last line: the old WebView on the frame ignores text-wrap, so the last two words stay together
-  var heel = function (s) { return String(s).replace(/ (\S+)$/, '\u00a0$1'); };
+  var heel = function (s) { return String(s).replace(/ (\S+)$/, ' $1'); };
   function tekst(titel, uitleg) {
     titel = heel(titel); uitleg = heel(uitleg);
     if ($('titel').textContent === titel && $('uitleg').textContent === uitleg) return;
@@ -112,21 +125,18 @@
   }
   function stap(id, stand) { $(id).className = 'stap' + (stand ? ' ' + stand : ''); }
   function rechts(aan) { $('rechts').classList.toggle('zicht', aan); }
-  function stop() { clearInterval(peil); clearInterval(tel); clearTimeout(volgende); peil = tel = volgende = null; }
+  function onder(aan) { $('onder').classList.toggle('weg', !aan); }
+  function vraagKnoppen(aan) { $('vraag').hidden = !aan; $('stappen').hidden = aan; $('knopJa').disabled = $('knopNee').disabled = false; }
+  function stop() { clearInterval(peil); clearTimeout(volgende); peil = volgende = null; peilMs = 0; }
+  var toestel = function (platform) { return platform === 'ios' ? 'iPhone' : platform === 'android' ? 'Android-telefoon' : 'telefoon'; };
 
-  // Wifi works, but the hub does not answer (yet). Wifi stays ticked and the page keeps loading (turning ring,
-  // pulsing code spot) while it tries again. It never sends you back to the wifi step for this.
+  // Wifi works, but the hub does not answer (yet). Wifi stays ticked and the page keeps loading while it tries again.
+  // It never sends you back to the wifi step for this.
   function blijfProberen(ms) {
-    rechts(true); $('qr').className = 'qr uit laden'; $('code').textContent = '····-····'; $('geldig').textContent = '';
+    rechts(true); onder(false); beeld.zet('laden'); vraagKnoppen(false);
     stap('stapWifi', 'klaar'); stap('stapApp', 'bezig'); stap('stapKlaar', '');
-    $('knopWifi').hidden = true; $('knopNieuw').hidden = true;
-    tekst('De server is tijdelijk niet bereikbaar', 'We proberen het opnieuw.');
-    var tot = Date.now() + ms;
-    var zet = function () {
-      var s = Math.max(1, Math.ceil((tot - Date.now()) / 1000));
-      $('geldig').textContent = 'Opnieuw proberen over ' + s + (s === 1 ? ' seconde' : ' seconden');
-    };
-    zet(); tel = setInterval(zet, 250);
+    $('knopWifi').hidden = true;
+    tekst('De server is tijdelijk niet bereikbaar', 'We proberen het zo opnieuw.');
     volgende = setTimeout(begin, ms);
   }
 
@@ -137,38 +147,44 @@
     o.headers = Object.assign({ 'Content-Type': 'application/json' }, sleutel ? { Authorization: 'Bearer ' + sleutel } : {}, o.headers || {});
     return fetch(HUB + pad, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
   }
+  function vergeten() { sleutel = ''; code = null; try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ } }
 
-  function tekenQr(link) {
-    var q = qrcode(0, 'M'); q.addData(link); q.make();
-    var n = q.getModuleCount(), rand = 4, d = '';
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + rand) + ' ' + (y + rand) + 'h1v1h-1z';
-    $('qr').innerHTML = '<svg viewBox="0 0 ' + (n + 2 * rand) + ' ' + (n + 2 * rand) + '" shape-rendering="crispEdges" aria-hidden="true"><path d="' + d + '" fill="#000"/></svg>';
+  // Nearby on the wifi: the app checks this screen on its own address at home (Buurt.java in the kiosk). The hub hears
+  // that address with every status; the kiosk hears the id the hub gave this wait, and answers the phone with it.
+  function buurtAdres() {
+    try { var a = window.Kiosk && Kiosk.buurtAdres ? Kiosk.buurtAdres() : ''; return a ? '?lokaal=' + encodeURIComponent(a) : ''; } catch (e) { return ''; }
   }
+  function buurtId(id) { try { if (window.Kiosk && Kiosk.buurtId) Kiosk.buurtId(id || ''); } catch (e) { /* older app */ } }
 
-  // Step 1: internet and the hub. Tries again every 5 seconds until it works.
-  async function begin() {
+  // Step 1: internet and the hub. Tries again every 5 seconds until it works. Never twice at the same time (the page
+  // starts, and the kiosk app shows it a moment later), or the screen would sign up twice.
+  var beginnen = null;
+  function begin() {
+    if (!beginnen) beginnen = start().then(function () { beginnen = null; }, function () { beginnen = null; });
+    return beginnen;
+  }
+  async function start() {
     stop();
     if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van NuenZo is. Neem contact op met wie je het scherm gaf.'); return; }
     var ok = false;
-    if ($('stapApp').className === 'stap bezig') $('geldig').textContent = 'Nu opnieuw proberen';
     try {  // a simple request without headers, so no preflight is needed
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
       ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
     } catch (e) { ok = false; }
     if (!ok && navigator.onLine !== false) return blijfProberen(5000);
     if (!ok) {  // no wifi: that step first
-      rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
-      tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app NuenZo op je telefoon.');
-      $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
+      rechts(false); vraagKnoppen(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
+      tekst('Verbind het scherm met wifi', 'Daarna koppel je het met de app NuenZo op je telefoon.');
+      $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen);
       volgende = setTimeout(begin, 5000);
       return;
     }
     $('knopWifi').hidden = true;
-    stap('stapWifi', 'klaar'); stap('stapApp', 'nu'); stap('stapKlaar', '');
     // Step 2: our own key (once; kept until the screen is set up)
     if (!sleutel) {
       try {
-        var model = (navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '';
+        // The kiosk app knows the device (brand and product); otherwise the model from the browser, without " Build/…"
+        var model = cfg.model || ((navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '').replace(/ Build\/.*$/, '');
         var r = await haal('/api/tablet/aanmelden', { method: 'POST', body: JSON.stringify({ model: model }) });
         var j = await r.json();
         if (!r.ok || !j.sleutel) throw new Error(j.fout || 'geen sleutel');
@@ -178,87 +194,122 @@
         return blijfProberen(5000);  // the hub answered but the sign-up failed: keep loading and try again
       }
     }
-    nieuweCode();
+    // Step 3: wait for a phone. A code is there too (for scanning), quietly renewed before it runs out.
+    if (!(await haalCode())) return;
+    if (gekoppeld) return;
+    wacht();
+    volgStatus(1000);
   }
 
-  // Step 3: a code with QR, 30 minutes. Every 3 seconds we ask whether a phone used it.
-  async function nieuweCode() {
-    stop();
-    $('knopNieuw').hidden = true; $('qr').className = 'qr uit'; $('code').textContent = '····-····'; $('geldig').textContent = '';
-    var j;
+  async function haalCode() {
     try {
       var r = await haal('/api/tablet/aanmelden/code', { method: 'POST', body: '{}' });
-      if (r.status === 401) {  // the hub forgot this screen (not set up within a day): start over
-        sleutel = ''; try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
-        return begin();
-      }
-      j = await r.json();
+      // The hub forgot this screen (not set up within a day): start over, once this round is done
+      if (r.status === 401) { vergeten(); setTimeout(begin, 50); return false; }
+      var j = await r.json();
       if (!r.ok) throw new Error(j.fout || 'geen code');
-    } catch (e) { return begin(); }
-    if (j.gekoppeld) return toonGekoppeld(j);
-    tekst('Stel dit scherm in met de app', 'Open de app NuenZo op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
-    rechts(true);
-    $('code').textContent = j.code;
-    tekenQr(j.link); $('qr').className = 'qr';
-    verloopt = j.verloopt;
-    var aftellen = function () {
-      var over = Math.max(0, Math.round((verloopt - Date.now()) / 1000));
-      if (!over) {
-        stop(); $('qr').className = 'qr uit'; $('geldig').textContent = 'Deze code is verlopen.'; $('knopNieuw').hidden = false;
-        return;
-      }
-      $('geldig').textContent = 'Nog ' + Math.floor(over / 60) + ':' + String(over % 60).padStart(2, '0') + ' geldig';
-    };
-    aftellen(); tel = setInterval(aftellen, 1000);
-    volgStatus();
+      if (j.gekoppeld) { toonGekoppeld(j); return true; }
+      code = { code: j.code, link: j.link, verloopt: j.verloopt };
+      $('code').textContent = j.code;
+      beeld.code(j.code);
+      return true;
+    } catch (e) { setTimeout(begin, 50); return false; }
   }
 
-  // Every 3 seconds: did a phone use the code, and did the app finish its setup steps?
-  function volgStatus() {
-    if (peil) return;
+  // Waiting: the cloud turns quietly. The texts follow what the hub says about phones nearby.
+  function wacht() {
+    verzoek = null; wachtOpJa = false; vraagKnoppen(false);
+    rechts(true); onder(true);
+    stap('stapWifi', 'klaar'); stap('stapApp', 'nu'); stap('stapKlaar', '');
+    beeld.zet('rust');
+    tekst(RUST_TITEL, RUST_UITLEG);
+  }
+  var RUST_TITEL = 'Open de NuenZo app', RUST_UITLEG = 'Verbind je telefoon met dit scherm om het scherm te koppelen. Scan de cirkel of gebruik de code in de app.';
+
+  // Every second: is a phone nearby, does one ask to pair, did one pair? A little slower while the app does its steps.
+  function volgStatus(ms) {
+    if (peil && peilMs === ms) return;
+    clearInterval(peil); peilMs = ms;
     peil = setInterval(async function () {
       try {
-        var r = await haal('/api/tablet/aanmelden/status');
-        if (r.status === 401) {  // the hub forgot this screen: sign up again
-          sleutel = ''; try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
-          return begin();
-        }
+        var r = await haal('/api/tablet/aanmelden/status' + buurtAdres());
+        if (r.status === 401) { vergeten(); buurtId(''); return begin(); }  // the hub forgot this screen: sign up again
         var s = await r.json();
-        if (s.gekoppeld) toonGekoppeld(s);
-      } catch (e) { if (navigator.onLine === false) begin(); /* otherwise again in 3 s */ }
-    }, 3000);
+        buurtId(s.gekoppeld ? '' : s.buurt);
+        if (s.gekoppeld) return toonGekoppeld(s);
+        if (code && code.verloopt - Date.now() < 60e3) haalCode();
+        if (s.verzoek) return toonVerzoek(s.verzoek);
+        if (verzoek && !s.verzoek) wacht();  // the request is gone (it expired, or the phone gave up)
+        if (!verzoek && !wachtOpJa) {
+          beeld.zet(s.telefoon ? 'dichtbij' : 'rust');
+          if (s.telefoon) tekst('Je telefoon is in de buurt', 'Tik in de app op Koppelen.');
+          else tekst(RUST_TITEL, RUST_UITLEG);
+        }
+      } catch (e) { if (navigator.onLine === false) begin(); /* otherwise again shortly */ }
+    }, ms);
   }
 
-  // Paired: the screen waits here until the last steps in the app are done (an older hub sends no 'klaar')
+  // A phone nearby asks to pair: the person at the screen decides with a tap
+  function toonVerzoek(v) {
+    if (verzoek && verzoek.id === v.id) return;
+    verzoek = v; wachtOpJa = false;
+    beeld.zet('vraag'); onder(false); vraagKnoppen(true);
+    // No-break spaces keep the last words together: this WebView has no text-wrap: balance
+    tekst(v.naam ? v.naam + ' wil dit scherm\u00a0koppelen' : 'Een ' + toestel(v.platform) + ' wil\u00a0koppelen',
+      'Ben jij dat? Tik dan op Ja. Wie dit scherm instelt, wordt de eigenaar.');
+  }
+  async function antwoord(ja) {
+    if (!verzoek) return;
+    $('knopJa').disabled = $('knopNee').disabled = true;
+    var id = verzoek.id;
+    try { await haal('/api/tablet/aanmelden/antwoord', { method: 'POST', body: JSON.stringify({ verzoek: id, ja: ja }) }); } catch (e) { /* the status says what happened */ }
+    if (ja) {
+      wachtOpJa = true; verzoek = null; vraagKnoppen(false);
+      setTimeout(function () { if (wachtOpJa && !gekoppeld) wacht(); }, 30000);  // the phone never came for the answer
+      beeld.zet('dichtbij');
+      tekst('Even koppelen', 'Kijk op je telefoon.');
+    } else {
+      wacht();
+    }
+  }
+
+  // Paired: the code in the disc makes way for a tick, and the screen follows the app's last steps and shows what is known
+  // (who paired, on what phone, who the screen is for). It starts once the app says it is done (an older hub sends no 'klaar').
   function toonGekoppeld(s) {
-    if (s.klaar !== false) return klaar(s.naam);
-    clearInterval(tel); tel = null;
-    rechts(false); $('knopNieuw').hidden = true;
-    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'nu');
-    tekst('Rond het instellen af in de app', (s.naam ? s.naam + ' heeft' : 'Je telefoon heeft')
-      + ' het scherm gekoppeld. Doorloop de laatste stappen op je telefoon, daarna start het scherm hier vanzelf.');
-    volgStatus();
+    if (!gekoppeld) { gekoppeld = true; beeld.gevonden(); }
+    if (s.klaar !== false) return klaar(s);
+    var wat = function () {
+      if (s.voor) return 'Fotolijst van ' + s.voor;
+      if (s.naam) return 'Gekoppeld met ' + s.naam;
+      return 'Gekoppeld met je ' + toestel(s.platform);
+    };
+    verzoek = null; vraagKnoppen(false);
+    rechts(true); onder(false);
+    stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'bezig');
+    tekst(wat(), (s.voor && s.naam ? 'Ingesteld door ' + s.naam + '. ' : '') + 'Rond het instellen af op je telefoon, daarna start dit scherm vanzelf.');
+    volgStatus(1500);
   }
 
   // Set up: the kiosk app keeps the key and loads Dagwijzer under this page; this page stays until Dagwijzer is ready
-  function klaar(naam) {
-    stop(); rechts(false);
+  function klaar(s) {
+    stop(); rechts(true); onder(false); vraagKnoppen(false);
     stap('stapWifi', 'klaar'); stap('stapApp', 'klaar'); stap('stapKlaar', 'klaar');
-    $('knopWifi').hidden = $('knopNieuw').hidden = true;
-    tekst(naam ? 'Ingesteld door ' + naam : 'Het scherm is ingesteld', 'Het scherm start nu.');
+    $('knopWifi').hidden = true;
+    tekst(s.voor ? 'Fotolijst van ' + s.voor : 'Het scherm is ingesteld', (s.naam ? 'Ingesteld door ' + s.naam + '. ' : '') + 'Het scherm start nu.');
     setTimeout(function () {
       if (KIOSK && KIOSK.bewaarSleutel) {
         KIOSK.bewaarSleutel(sleutel);
         try { localStorage.removeItem(OPSLAG); } catch (e) { /* ok */ }
       }
-    }, 900);
+    }, 1600);
   }
 
   $('knopWifi').addEventListener('click', function () { if (KIOSK && KIOSK.instellingen) KIOSK.instellingen('wifi'); });
-  $('knopNieuw').addEventListener('click', function () { nieuweCode(); });
+  $('knopJa').addEventListener('click', function () { antwoord(true); });
+  $('knopNee').addEventListener('click', function () { antwoord(false); });
   // Back from the wifi settings: look again straight away
-  window.addEventListener('offline', function () { if (peil) begin(); });  // wifi gone while the code shows: back to the wifi step
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !peil) begin(); });
+  window.addEventListener('offline', function () { if (peil) begin(); });  // wifi gone while waiting: back to the wifi step
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !peil && !gekoppeld) begin(); });
   // Fade in once the font is there, so the text does not change letter shape while it appears
   var toon = function () {
     document.body.classList.add('toon');

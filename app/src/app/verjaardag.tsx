@@ -47,7 +47,7 @@ export default function VerjaardagScherm() {
   }
 
   function weg() {
-    vraag('Foto weghalen?', `Op de verjaardag van ${naam} laat de fotolijst dan de gewone foto's zien.`, 'Weghalen', async () => {
+    vraag('Foto weghalen?', `Op de verjaardag van ${naam} laat het scherm dan de gewone foto's zien.`, 'Weghalen', async () => {
       setBezig('weg'); setMelding(null);
       try {
         setData(await hub<Verjaardagen>('/api/beheer/verjaardagen/weg', { sleutel }));
@@ -75,7 +75,7 @@ export default function VerjaardagScherm() {
       {v?.foto ? (
         <T v="subhead" kleur={C.muted}>{[v.foto.door ? `Gekozen door ${v.foto.door}` : 'Gekozen', geleden(v.foto.tijd)].join(', ')}</T>
       ) : (
-        <T v="body" kleur={C.muted}>Zonder eigen foto laat de fotolijst op de verjaardag de gewone foto&apos;s zien.</T>
+        <T v="body" kleur={C.muted}>Zonder eigen foto laat het scherm op de verjaardag de gewone foto&apos;s zien.</T>
       )}
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
       <ButtonRij>

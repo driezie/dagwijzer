@@ -70,7 +70,7 @@ export function BerichtSchrijven({ stuur, onHoogte, onConcept }: {
       setTekst(''); setEigen(''); setKnoppen('geen'); setStaan('vandaag'); setKies(null);
       // Sent: the keyboard goes away, so the frame with the new message is in full view (feedback 17 December 2026).
       Keyboard.dismiss();
-      setMelding({ tekst: 'Verstuurd. Het staat binnen een minuut op de fotolijst.' });
+      setMelding({ tekst: 'Verstuurd. Het staat binnen een minuut op het scherm.' });
     } catch (e) {
       setMelding({ tekst: (e as Error).message, fout: true });
     } finally {

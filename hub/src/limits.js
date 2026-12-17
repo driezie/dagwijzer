@@ -16,6 +16,15 @@ export function windowOf(counter, duration) {
   if (now - counter.since > duration) { counter.n = 0; counter.since = now; }
   return counter;
 }
+// At most max times per window per address (pairing nearby: looking around, and asking a screen)
+export const nearbyLooks = new Map();
+export const nearbyRequests = new Map();
+export function tooOften(counter, ip, max, duration) {
+  const now = Date.now(), c = counter.get(ip) || { n: 0, since: now, duration };
+  if (now - c.since > duration) { c.n = 0; c.since = now; }
+  c.n += 1; counter.set(ip, c);
+  return c.n > max;
+}
 export const pairFailures = { n: 0, since: 0 };       // wrong pairing attempts: max 30 per 10 minutes
 export const pairingCodesMade = { n: 0, since: 0 };   // pairing codes made: max 20 per hour
 export const screensSignedUp = { n: 0, since: 0 };    // new screens: max 10 per hour
@@ -32,7 +41,8 @@ export function tooManyFamilyUploads(ip) {
 // Forget addresses whose window has passed, so these counters do not grow forever
 setInterval(() => {
   const now = Date.now();
-  for (const [counter, duration] of [[loginAttempts, 10 * 60e3], [pairAttempts, 10 * 60e3], [familyUploads, 3600e3]]) {
+  for (const [counter, duration] of [[loginAttempts, 10 * 60e3], [pairAttempts, 10 * 60e3], [familyUploads, 3600e3],
+    [nearbyLooks, 60e3], [nearbyRequests, 10 * 60e3]]) {
     for (const [ip, c] of counter) if (now - c.since > duration) counter.delete(ip);
   }
 }, 10 * 60e3).unref();

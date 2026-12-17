@@ -385,15 +385,21 @@
   .koppelknop { align-self: stretch; min-height: 44px; height: 9vmin; border-radius: 4vmin; background: var(--rij); color: var(--wit); font-size: 3.2vmin; font-weight: 600; }
   .koppelknop[hidden] { display: none; }
   .vel .koppel { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s7); min-height: 0; }
-  .vel .koppel .qr { width: 58vmin; height: 58vmin; background: #FFFFFF; border-radius: 4vmin; padding: var(--s3); display: grid; place-items: center; }
-  .vel .koppel .qr svg { width: 100%; height: 100%; display: block; }
-  .vel .koppel .qr.uit { opacity: 0.15; }
+  /* The pairing disc (shared/koppelbeeld.js): the app reads the dots, the dark sheet around it is part of the code */
+  .vel .koppel .kbeeld { width: 64vmin; height: 64vmin; }
+  .vel .koppel .kbeeld .kb-schijf { background: var(--wolk); }
   .vel .koppeltekst { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
   .vel .koppeltekst .uitleg { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
   .vel .koppeltekst .code { font-size: 9vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
   .vel .koppeltekst .geldig { font-size: 3vmin; color: var(--grijs); min-height: 1.4em; }
   .vel .koppeltekst .knop { height: 10vmin; padding: 0 var(--s7); font-size: 3.4vmin; font-weight: 600; }
-  .vel .koppeltekst .knop[hidden] { display: none; }
+  .vel .koppeltekst .knop[hidden], .vel .koppeltekst [hidden] { display: none; }
+  /* A phone nearby asks to pair (same wifi): a plain question with two big answers */
+  .vel .koppelvraag { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
+  .vel .koppelvraag .vraag { font-size: 6vmin; font-weight: 700; line-height: 1.2; text-wrap: balance; max-width: 18ch; }
+  .vel .koppelvraag .uitleg { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
+  .vel .koppelvraag .koppelknoppen { display: flex; gap: var(--s4); }
+  .vel .koppelvraag .knop { height: 12vmin; min-width: 24vmin; padding: 0 var(--s7); font-size: 4vmin; font-weight: 700; }
   .familieknop { align-self: center; min-height: 44px; height: 8vmin; padding: 0 var(--s6); border-radius: 4vmin; background: transparent;
                  color: var(--grijs); font-size: 2.6vmin; text-decoration: underline; text-underline-offset: .5vmin; flex: none; }
   .familie { display: flex; flex-direction: column; gap: var(--s4); }
@@ -586,12 +592,17 @@
   <section class="vel" id="velKoppel" hidden aria-labelledby="koppelTitel">
     <header><h2 id="koppelTitel">Telefoon koppelen</h2><button class="knop sluit">Sluiten</button></header>
     <div class="koppel">
-      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de app NuenZo te koppelen"></div>
+      <div class="kbeeld" id="koppelBeeld" role="img" aria-label="Cirkel om een telefoon te koppelen: scan hem met de app NuenZo"></div>
       <div class="koppeltekst">
-        <p class="uitleg">Scan met de camera van je telefoon, of open de app NuenZo en typ deze code.</p>
+        <p class="uitleg" id="koppelUitleg">Open de app NuenZo op dezelfde wifi. Of scan de cirkel met de app.</p>
         <p class="code" id="koppelCode">····-····</p>
         <p class="geldig" id="koppelGeldig" aria-live="polite"></p>
         <button class="knop" id="koppelNieuw" hidden>Nieuwe code</button>
+        <div class="koppelvraag" id="koppelVraag" role="alertdialog" aria-labelledby="koppelVraagTitel" hidden>
+          <p class="vraag" id="koppelVraagTitel"></p>
+          <p class="uitleg">Ben jij dat? Tik dan op Ja.</p>
+          <div class="koppelknoppen"><button class="knop" id="koppelJa">Ja, koppelen</button><button class="knop" id="koppelNee">Nee</button></div>
+        </div>
       </div>
     </div>
   </section>
@@ -656,7 +667,8 @@
 
 <script>window.DW_GEEN_THEMA = true; // this page has its own design, never load a tablet theme</script>
 <script src="shared/dagwijzer.js"></script>
-<script src="shared/qrcode.js"></script><!-- QR Code Generator, Kazuhiko Arase, MIT -->
+<script src="shared/stippencode.js"></script>
+<script src="shared/koppelbeeld.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   // Titles come from the schedule as (escaped) HTML; turn them back into plain text
@@ -1595,21 +1607,48 @@
     }, 900);
   }
   // ── Link a phone: a short code + QR (made here, no outside service), valid 10 minutes ──
-  // The hub gives the code (POST /api/tablet/koppelcode); every 3 s we ask whether a phone used it.
+  // The hub gives the code (POST /api/tablet/koppelcode); every second we ask whether a phone used it, or whether
+  // a phone on the same wifi asks to pair (then this sheet asks Ja or Nee, docs: app/docs/API.md, In de buurt).
   let koppel = null, koppelPeil = null, koppelTel = null;
-  function stopKoppel() { clearInterval(koppelPeil); clearInterval(koppelTel); koppelPeil = koppelTel = null; koppel = null; }
+  function stopKoppel() { clearInterval(koppelPeil); clearInterval(koppelTel); koppelPeil = koppelTel = null; koppel = null; toonKoppelVraag(null); buurtId(''); }
+  /** The kiosk answers a phone on the wifi with this id while the frame waits to be paired (Buurt.java); '' stops that. */
+  function buurtId(id) { try { if (window.Kiosk && Kiosk.buurtId) Kiosk.buurtId(id || ''); } catch (e) { /* older app */ } }
+  /** Show (or with null hide) the question of a phone nearby; the code and its explanation step aside meanwhile. */
+  function toonKoppelVraag(v) {
+    const vraagt = !!v;
+    ['koppelUitleg', 'koppelCode', 'koppelGeldig'].forEach((id) => { $(id).hidden = vraagt; });
+    $('koppelVraag').hidden = !vraagt;
+    if (koppelBeeld) koppelBeeld.zet(vraagt ? 'vraag' : 'rust');  // the disc breathes while a phone asks
+    if (!vraagt) return;
+    const toestel = v.platform === 'ios' ? 'Een iPhone' : v.platform === 'android' ? 'Een Android-telefoon' : 'Een telefoon';
+    // A no-break space keeps "wil koppelen" together: this WebView has no text-wrap: balance
+    $('koppelVraagTitel').textContent = `${v.naam || toestel} wil\u00a0koppelen`;
+    $('koppelJa').disabled = $('koppelNee').disabled = false;
+  }
+  async function beantwoordKoppel(ja) {
+    if (!koppel || !koppel.vraag) return;
+    const id = koppel.vraag.id;
+    koppel.beantwoord = id;
+    $('koppelJa').disabled = $('koppelNee').disabled = true;
+    try { await DW.hubFetch('/api/tablet/koppel/antwoord', { method: 'POST', body: JSON.stringify({ verzoek: id, ja }) }); } catch (e) { /* the phone times out */ }
+    if (!koppel) return;
+    koppel.vraag = null; toonKoppelVraag(null);
+    if (!ja) return;
+    // "Even koppelen…" until the phone is in; if it never comes (phone gone), back to the countdown after 30 s
+    koppel.ja = true; koppelMelding('Even koppelen…');
+    const deze = koppel;
+    setTimeout(() => { deze.ja = false; }, 30000);
+  }
   function koppelMelding(t) { $('koppelGeldig').textContent = t; }
-  function tekenQr(link) {
-    const q = qrcode(0, 'M');  // version picked automatically, error correction M
-    q.addData(link); q.make();
-    const n = q.getModuleCount(), rand = 4;  // the quiet border a scanner needs
-    let d = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + rand} ${y + rand}h1v1h-1z`;
-    $('koppelQr').innerHTML = `<svg viewBox="0 0 ${n + 2 * rand} ${n + 2 * rand}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#000"/></svg>`;
+  // The disc is made once, the first time the sheet is open (it measures itself)
+  let koppelBeeld = null;
+  function beeld() {
+    if (!koppelBeeld) koppelBeeld = Koppelbeeld.maak($('koppelBeeld'));
+    return koppelBeeld;
   }
   async function nieuweKoppelcode() {
     stopKoppel();
-    $('koppelNieuw').hidden = true; $('koppelNieuw').textContent = 'Nieuwe code'; $('koppelQr').classList.add('uit');
+    $('koppelNieuw').hidden = true; $('koppelNieuw').textContent = 'Nieuwe code'; beeld().terug();
     $('koppelCode').textContent = '····-····'; $('koppelCode').style.fontSize = ''; $('koppelCode').style.letterSpacing = '';
     clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);
     koppelMelding('Even geduld…');
@@ -1619,33 +1658,42 @@
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.code || !j.link) { koppelMelding(j.fout || 'Dat lukte nu niet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
     } catch (e) { koppelMelding('Geen verbinding met internet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
-    koppel = { code: j.code, kaal: j.code.replace(/[^A-Z0-9]/gi, ''), verloopt: j.verloopt };
+    koppel = { code: j.code, kaal: j.code.replace(/[^A-Z0-9]/gi, ''), verloopt: j.verloopt, vraag: null, beantwoord: null, ja: false };
     $('koppelCode').textContent = j.code;
-    tekenQr(j.link); $('koppelQr').classList.remove('uit');
+    beeld().code(j.code); beeld().zet('rust');
     const tel = () => {
       const over = Math.max(0, Math.round((koppel.verloopt - Date.now()) / 1000));
       if (!over) { verlopen(); return; }
+      if (koppel.ja) return;  // "Even koppelen…" stays until the phone is in
       koppelMelding(`Nog ${Math.floor(over / 60)}:${String(over % 60).padStart(2, '0')} geldig`);
     };
-    const verlopen = () => { stopKoppel(); $('koppelQr').classList.add('uit'); koppelMelding('Deze code is verlopen.'); $('koppelNieuw').hidden = false; };
+    const verlopen = () => { stopKoppel(); beeld().zet('uit'); koppelMelding('Deze code is verlopen.'); $('koppelNieuw').hidden = false; };
     tel(); koppelTel = setInterval(tel, 1000);
     koppelPeil = setInterval(async () => {
       if ($('velKoppel').hidden) { stopKoppel(); return; }  // closed: stop asking
       if (!koppel) return;
       try {
-        const r = await DW.hubFetch(`/api/tablet/koppelcode/status?code=${encodeURIComponent(koppel.kaal)}`);
+        // Nearby on the wifi: the hub hears this frame's home address, the kiosk the id to answer the phone with (Buurt.java)
+        let lokaal = '';
+        try { lokaal = window.Kiosk && Kiosk.buurtAdres ? Kiosk.buurtAdres() : ''; } catch (e) { /* older app */ }
+        const r = await DW.hubFetch(`/api/tablet/koppelcode/status?code=${encodeURIComponent(koppel.kaal)}${lokaal ? `&lokaal=${encodeURIComponent(lokaal)}` : ''}`);
         if (!r.ok) return;
         const s = await r.json();
+        buurtId(s.gebruikt || s.verlopen ? '' : s.buurt);
         if (s.gebruikt) {
-          stopKoppel(); $('koppelQr').classList.add('uit');
-          koppelMelding('Wil je nog een telefoon koppelen? Elke telefoon krijgt een eigen code.');
+          stopKoppel(); beeld().gevonden();
+          koppelMelding(''); $('koppelUitleg').hidden = true;  // just "Gekoppeld" and the button for another phone
           $('koppelCode').textContent = s.naam ? `Gekoppeld met ${s.naam}` : 'Gekoppeld';
           $('koppelCode').style.fontSize = '6vmin'; $('koppelCode').style.letterSpacing = '0';
           $('koppelNieuw').textContent = 'Nog een telefoon koppelen'; $('koppelNieuw').hidden = false;
           clearTimeout(velKlok); velKlok = setTimeout(sluit, 60000);  // nobody links another: close after a minute
         } else if (s.verlopen) verlopen();
-      } catch (e) { /* try again in 3 s */ }
-    }, 3000);
+        else if (s.verzoek && s.verzoek.id !== koppel.beantwoord && (!koppel.vraag || koppel.vraag.id !== s.verzoek.id)) {
+          koppel.vraag = s.verzoek; toonKoppelVraag(s.verzoek);
+          clearTimeout(velKlok); velKlok = setTimeout(sluit, 10 * 60000);
+        } else if (!s.verzoek && koppel.vraag) { koppel.vraag = null; toonKoppelVraag(null); }  // the phone gave up
+      } catch (e) { /* try again in a second */ }
+    }, 1000);
   }
   // Maintenance sheet: hold the clock 5 s. Opens Android's wifi settings through the kiosk bridge
   // (unlocks the kiosk for 10 minutes; Hoofd locks it again on return after that).
@@ -1677,6 +1725,8 @@
     nieuweKoppelcode();
   });
   $('koppelNieuw').addEventListener('click', nieuweKoppelcode);
+  $('koppelJa').addEventListener('click', () => beantwoordKoppel(true));
+  $('koppelNee').addEventListener('click', () => beantwoordKoppel(false));
   if (!DW.HUB) $('knopKoppel').hidden = true;
 
   // A different family photo behind each widget, every time the profile opens
