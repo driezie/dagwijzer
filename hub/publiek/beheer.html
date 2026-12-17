@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>nu en zo · Beheer</title>
+<title>NuenZo · Beheer</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, sans-serif; background: #F4F1EA; color: #1E1B16; }
@@ -200,7 +200,7 @@
 
     <section class="kaart">
       <h2>Onderhoud</h2>
-      <p class="klein">Het scherm zit op slot: oma kan er niets anders mee dan nu en zo. Wil jij er even bij (bv. wifi instellen)?</p>
+      <p class="klein">Het scherm zit op slot: oma kan er niets anders mee dan NuenZo. Wil jij er even bij (bv. wifi instellen)?</p>
       <div class="knoppen">
         <button class="zacht" id="onderhoud">Vergrendeling 10 minuten open</button>
         <button class="zacht" id="opheffen">Vergrendeling definitief opheffen…</button>
@@ -211,7 +211,7 @@
 
     <section class="kaart">
       <h2>Telefoons met de app <span class="klein" id="telInfo"></span></h2>
-      <p class="klein">Met de app nu en zo op je telefoon doe je hetzelfde als hier. Maak een koppelcode en typ die over in de app. De code werkt 10 minuten en maar één keer.</p>
+      <p class="klein">Met de app NuenZo op je telefoon doe je hetzelfde als hier. Maak een koppelcode en typ die over in de app. De code werkt 10 minuten en maar één keer.</p>
       <label for="telNaam">Voor wie <span class="klein">(mag leeg)</span></label>
       <input id="telNaam" maxlength="40" placeholder="bijv. Sanne">
       <div class="knoppen"><button id="telCode">Koppelcode maken</button></div>
@@ -572,7 +572,7 @@
   $('berichtWeg').onclick = () => opdracht('bericht-weg');
   $('onderhoud').onclick = () => opdracht('onderhoud', 10);
   $('update').onclick = () => opdracht('update');
-  api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: nu en zo ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
+  api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: NuenZo ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
   $('opheffen').onclick = () => { if (confirm('Weet je het zeker? Het scherm is daarna weer een gewoon apparaat, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };
   $('volumeZet').onclick = () => opdracht('volume', Number($('volume').value));

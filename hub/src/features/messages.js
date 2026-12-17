@@ -45,7 +45,7 @@ export function handleAnswer(h, a, by) {
   const m = h.state.message && h.state.message.id === answer.id ? h.state.message : null;
   const c = (m && m.content) || {};
   h.log(`Oma antwoordde: ${answer.text}`);
-  mail(h, `nu en zo: oma antwoordde "${answer.text}"`,
+  mail(h, `NuenZo: oma antwoordde "${answer.text}"`,
     `Oma tikte om ${formatTime(answer.time)} op "${answer.text}"` + (m ? `\n\nOp het bericht van ${c.van}: "${c.tekst}"` : '') + '\n');
   push(h, Notification.ANSWER, 'Oma antwoordde', `"${answer.text}"${m ? ` op: ${String(c.tekst || '').slice(0, 60)}` : ''}`);
   h.save(); h.changed(Part.MESSAGE); sendMessageToApps(h);

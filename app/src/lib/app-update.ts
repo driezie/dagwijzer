@@ -41,7 +41,7 @@ async function meldBijgewerkt() {
   try {
     if (SecureStore.getItem(GEMELD) === id) return;
     await SecureStore.setItemAsync(GEMELD, id);
-    await meldOpDezeTelefoon('nu en zo is bijgewerkt', 'Je gebruikt nu de nieuwste versie van de app.');
+    await meldOpDezeTelefoon('NuenZo is bijgewerkt', 'Je gebruikt nu de nieuwste versie van de app.');
   } catch {
     // No notification is fine; the app itself works the same.
   }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- nu en zo (brand/nuenzo/kleuren.md): navy vlak, witte klok, zongele stralen. Het kleurthema van de
+    <!-- NuenZo (brand/nuenzo/kleuren.md): navy vlak, witte klok, zongele stralen. Het kleurthema van de
          pagina kan het vlak later veranderen (Kiosk.opstartKleur); de stralen blijven altijd zongeel. -->
     <color name="opstart">#FF133248</color>
     <color name="logo">#FFFFFFFF</color>

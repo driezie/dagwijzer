@@ -23,7 +23,7 @@ async function laad() {
       handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
     });
     if (Platform.OS === 'android') {
-      await N.setNotificationChannelAsync('standaard', { name: 'nu en zo', importance: N.AndroidImportance.HIGH });
+      await N.setNotificationChannelAsync('standaard', { name: 'NuenZo', importance: N.AndroidImportance.HIGH });
     }
   }
   return N;
@@ -72,7 +72,7 @@ export async function zetPushAan(meldingen: Meldingen) {
   if (!n || !Device.isDevice) throw new Error('Meldingen werken alleen op een echte telefoon.');
   let p = await metLimiet(n.getPermissionsAsync());
   if (!p.granted) p = await metLimiet(n.requestPermissionsAsync(), 60000);
-  if (!p.granted) throw new Error('Meldingen staan uit voor nu en zo. Zet ze aan in de instellingen van je telefoon.');
+  if (!p.granted) throw new Error('Meldingen staan uit voor NuenZo. Zet ze aan in de instellingen van je telefoon.');
   const projectId = (Constants.expoConfig?.extra?.eas?.projectId as string | undefined) ?? Constants.easConfig?.projectId;
   let token: string;
   try {

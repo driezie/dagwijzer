@@ -41,7 +41,7 @@ export default function Instellingen() {
   const tikken = useRef<number[]>([]);
   function tikVersie() {
     if (!vierdeTik(tikken.current)) return;
-    Alert.alert('Instellingen op de fotolijst openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt nu en zo vanzelf terug.', [
+    Alert.alert('Instellingen op de fotolijst openen?', 'De instellingen van Android staan dan 10 minuten open op het scherm. Daarna komt NuenZo vanzelf terug.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Openen', onPress: () => void openInstellingen() },
     ]);
@@ -75,7 +75,7 @@ export default function Instellingen() {
         <GroepRij titel="Familie toevoegen" icon="phone" speel="sprong" onPress={() => router.push('/telefoons')} />
         <GroepRij titel="Weergave" icon={thema === 'donker' ? 'moon' : 'sun'} waarde={{ auto: 'Automatisch', licht: 'Licht', donker: 'Donker' }[weergave]} speel="draai" onPress={() => router.push('/weergave')} />
       </Groep>
-      <Groep titel="Over nu en zo" voet="De app nu en zo is gemaakt door Driezie Studio uit Ede.">
+      <Groep titel="Over NuenZo" voet="De app NuenZo is gemaakt door Driezie Studio uit Ede.">
         <GroepRij titel="Versie van de app" icon="info" waarde={build ? `${versie} (${build})` : versie} verborgen onPress={tikVersie} />
       </Groep>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />

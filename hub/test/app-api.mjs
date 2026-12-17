@@ -133,7 +133,7 @@ try {
   check('/k/<code> is een openbare pagina', qp.status === 200 && (qp.headers.get('content-type') || '').startsWith('text/html'));
   check('/k/<code> wordt niet geïndexeerd', /noindex/.test(qp.headers.get('x-robots-tag') || '') && qh.includes('<meta name="robots" content="noindex'));
   const diep = `dagwijzer://koppelen?koppel=${kaal}&amp;hub=${encodeURIComponent(BASIS)}`;
-  check('/k/<code> heeft de knop naar de app met koppel= en hub=', qh.includes(`href="${diep}"`) && qh.includes('Open de app nu en zo') && !qh.includes('?code='), qh.slice(0, 200));
+  check('/k/<code> heeft de knop naar de app met koppel= en hub=', qh.includes(`href="${diep}"`) && qh.includes('Open de app NuenZo') && !qh.includes('?code='), qh.slice(0, 200));
   check('/k/<code> opent de app meteen', qh.includes(`location.href = "dagwijzer://koppelen?koppel=${kaal}&hub=${encodeURIComponent(BASIS)}"`));
   check('/k/<code> toont de code en vraagt om een uitnodiging zonder APP_DOWNLOAD_URL', qh.includes(lkj.code) &&
     qh.includes('Heb je de app nog niet? Vraag iemand van de familie om een uitnodiging.') && !qh.includes('Installeer de app eerst'));

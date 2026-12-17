@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Appearance, Platform, StyleSheet } from 'react-native';
 
 /**
- * nu en zo design tokens. The colours of the brand (brand/nuenzo/kleuren.md: navy #133248, light blue #A8CDD4,
+ * NuenZo design tokens. The colours of the brand (brand/nuenzo/kleuren.md: navy #133248, light blue #A8CDD4,
  * sun yellow #F5C451, white) on an ice-blue page, like the screen at home (wit.html), and a dark version on a
  * deep navy page. Every text colour reaches at least 4.5:1 on the surface it sits on, in both (dark: 5.8:1 or
  * more); status is never told by colour alone (there is always a word next to it).

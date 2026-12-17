@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opstartscherm: effen navy vlak met het nu en zo-symbool precies in het midden (202dp, net als in de pagina's) -->
+<!-- Opstartscherm: effen navy vlak met het NuenZo-symbool precies in het midden (202dp, net als in de pagina's) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:opacity="opaque">
     <item android:drawable="@color/opstart" />
     <item android:drawable="@drawable/logo" android:gravity="center" android:width="202dp" android:height="202dp" />

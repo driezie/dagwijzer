@@ -77,7 +77,7 @@ export async function appRoutes(req, res, url, who) {
     if (!phone.push) return reply(409, { fout: 'Meldingen staan uit op deze telefoon.' });
     if ((phone.lastTestPush || 0) > Date.now() - 20e3) return reply(429, { fout: 'Wacht even voor je nog een testmelding stuurt.' });
     phone.lastTestPush = Date.now();
-    const [sent] = await sendPush(h, [phone], 'Testmelding', 'Meldingen van nu en zo komen aan op deze telefoon.', { url: '/meldingen', soort: 'test' }, { checkReceipts: false });
+    const [sent] = await sendPush(h, [phone], 'Testmelding', 'Meldingen van NuenZo komen aan op deze telefoon.', { url: '/meldingen', soort: 'test' }, { checkReceipts: false });
     if (!sent.ok) return reply(200, { afgeleverd: false, reden: sent.reason });
     const [checked] = await checkDelivery(h, [sent], 'Testmelding', Math.min(config.receiptDelayMs, 6000));
     return reply(200, { afgeleverd: checked.ok ? (checked.delivered ? true : null) : false, reden: checked.ok ? null : checked.reason });

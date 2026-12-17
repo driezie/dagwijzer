@@ -7,7 +7,7 @@ import android.os.SystemClock;
 import android.view.View;
 
 /**
- * The start screen while the screen loads: the nu en zo symbol of the start window (res/drawable/logo.xml),
+ * The start screen while the screen loads: the NuenZo symbol of the start window (res/drawable/logo.xml),
  * but alive. The sun-yellow rays stand still. The minute hand sweeps round once every 2.4 s (easing in and out), the hour hand moves along,
  * so an hour passes on every turn. Frame 0 is exactly the still logo, so window → this view never jumps.
  * Same timing as the CSS animation in the pages (#opstart).

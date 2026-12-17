@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "nu en zo",
+    "name": "NuenZo",
     "slug": "dagwijzer",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -53,8 +53,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "nu en zo gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
-          "cameraPermission": "nu en zo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "photosPermission": "NuenZo gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
+          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false
         }
       ],
@@ -69,7 +69,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "nu en zo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

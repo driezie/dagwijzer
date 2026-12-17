@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>nu en zo · Welkom</title>
+<title>NuenZo · Welkom</title>
 <link rel="stylesheet" href="shared/fonts/figtree.css">
 <style>
   /* First start of a new screen (kiosk config "aanmelden": true, no key yet). Same navy as the app's
@@ -67,7 +67,7 @@
 <main id="main">
   <section class="tekst">
     <div id="kop" aria-live="polite" style="display: grid; row-gap: var(--s4);">
-      <h1 id="titel">Welkom bij nu&nbsp;en&nbsp;zo</h1>
+      <h1 id="titel">Welkom bij NuenZo</h1>
       <p class="uitleg" id="uitleg">Even kijken of er internet is.</p>
     </div>
     <div class="stappen">
@@ -79,7 +79,7 @@
     <button class="knop" id="knopNieuw" hidden>Nieuwe code</button>
   </section>
   <section class="rechts" id="rechts">
-    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de app nu en zo"></div>
+    <div class="qr uit" id="qr" role="img" aria-label="QR-code om dit scherm in te stellen met de app NuenZo"></div>
     <p class="code" id="code">····-····</p>
     <p class="geldig" id="geldig" aria-live="polite"></p>
   </section>
@@ -103,7 +103,7 @@
   var peil = null, tel = null, volgende = null, verloopt = 0;
 
   // Never one word alone on the last line: the old WebView on the frame ignores text-wrap, so the last two words stay together
-  var heel = function (s) { return String(s).replace(/nu en zo/g, 'nu\u00a0en\u00a0zo').replace(/ (\S+)$/, '\u00a0$1'); };
+  var heel = function (s) { return String(s).replace(/ (\S+)$/, '\u00a0$1'); };
   function tekst(titel, uitleg) {
     titel = heel(titel); uitleg = heel(uitleg);
     if ($('titel').textContent === titel && $('uitleg').textContent === uitleg) return;
@@ -148,7 +148,7 @@
   // Step 1: internet and the hub. Tries again every 5 seconds until it works.
   async function begin() {
     stop();
-    if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van nu en zo is. Neem contact op met wie je het scherm gaf.'); return; }
+    if (!HUB) { tekst('Dit scherm is nog niet klaar', 'Het weet niet waar de server van NuenZo is. Neem contact op met wie je het scherm gaf.'); return; }
     var ok = false;
     if ($('stapApp').className === 'stap bezig') $('geldig').textContent = 'Nu opnieuw proberen';
     try {  // a simple request without headers, so no preflight is needed
@@ -158,7 +158,7 @@
     if (!ok && navigator.onLine !== false) return blijfProberen(5000);
     if (!ok) {  // no wifi: that step first
       rechts(false); stap('stapWifi', 'nu'); stap('stapApp', ''); stap('stapKlaar', '');
-      tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app nu en zo op je telefoon.');
+      tekst('Verbind het scherm met wifi', 'Daarna stel je het in met de app NuenZo op je telefoon.');
       $('knopWifi').hidden = !(KIOSK && KIOSK.instellingen); $('knopNieuw').hidden = true;
       volgende = setTimeout(begin, 5000);
       return;
@@ -196,7 +196,7 @@
       if (!r.ok) throw new Error(j.fout || 'geen code');
     } catch (e) { return begin(); }
     if (j.gekoppeld) return toonGekoppeld(j);
-    tekst('Stel dit scherm in met de app', 'Open de app nu en zo op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
+    tekst('Stel dit scherm in met de app', 'Open de app NuenZo op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
     rechts(true);
     $('code').textContent = j.code;
     tekenQr(j.link); $('qr').className = 'qr';

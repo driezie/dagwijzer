@@ -36,7 +36,7 @@ export const config = {
   // Mail (Resend) goes to the main household's family only; other households get push notifications
   resendKey: env.RESEND_API_KEY || '',
   mailTo: env.MELDING_AAN || '',
-  mailFrom: env.MELDING_VAN || 'nu en zo <onboarding@resend.dev>',
+  mailFrom: env.MELDING_VAN || 'NuenZo <onboarding@resend.dev>',
   // STORINGSMAILS=uit: no mail when a screen goes offline or comes back (answers still mail)
   outageMails: (env.STORINGSMAILS || 'aan').toLowerCase() !== 'uit',
   offlineMinutes: Number(env.OFFLINE_MINUTEN || 10),
