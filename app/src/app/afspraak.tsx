@@ -113,7 +113,7 @@ export default function AfspraakScherm() {
         ) : null}
 
         <Veld label="Plaats (mag leeg)" value={locatie} onChangeText={setLocatie} maxLength={120} placeholder="Bijvoorbeeld Dorpsstraat 12" />
-        <Veld label="Beschrijving (mag leeg)" uitleg="Staat op de fotolijst onder de afspraak." value={beschrijving} onChangeText={setBeschrijving}
+        <Veld label="Beschrijving (mag leeg)" uitleg="Staat op het scherm onder de afspraak." value={beschrijving} onChangeText={setBeschrijving}
           maxLength={400} multiline placeholder="Bijvoorbeeld Pasje meenemen, Anna haalt je op" />
 
         <Melding tekst={fout} fout />
