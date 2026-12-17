@@ -65,7 +65,7 @@ export default function MeldingenScherm() {
       // First make sure the phone allows notifications and the hub has today's token
       if (soorten) { await zetPushAan(soorten); setToestand(await pushToestand().catch(() => toestand)); }
       const r = await hub<{ afgeleverd: boolean | null; reden: string | null }>('/api/app/push/test', {});
-      if (r.afgeleverd === true) setMelding({ tekst: 'De testmelding is afgeleverd. Zie je hem niet? Kijk dan of Focus aanstaat, of dat meldingen voor nu en zo aanstaan in de instellingen van je telefoon.' });
+      if (r.afgeleverd === true) setMelding({ tekst: 'De testmelding is afgeleverd. Zie je hem niet? Kijk dan of Focus aanstaat, of dat meldingen voor NuenZo aanstaan in de instellingen van je telefoon.' });
       else if (r.afgeleverd === null) setMelding({ tekst: 'De testmelding is verstuurd. Of hij is aangekomen, is nog niet bekend.' });
       else setMelding({ tekst: `De testmelding kwam niet aan (${r.reden ?? 'onbekend'}). Dit staat ook in het logboek.`, fout: true });
     } catch (e) {
@@ -80,7 +80,7 @@ export default function MeldingenScherm() {
       {soorten ? (
         <>
           <Groep titel="Deze telefoon" metIcoon={false} voet={toestand === 'geweigerd'
-            ? 'Meldingen staan uit voor nu en zo in de instellingen van je telefoon.'
+            ? 'Meldingen staan uit voor NuenZo in de instellingen van je telefoon.'
             : 'Je telefoon waarschuwt je als er iets is.'}>
             <SchakelRij titel="Meldingen" waarde={aan} uit={bezig} kies={(v) => void zet(v)} />
             {toestand === 'geweigerd' ? <GroepRij titel="Instellingen openen" onPress={() => void Linking.openSettings()} /> : null}

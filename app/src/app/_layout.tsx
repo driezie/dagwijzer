@@ -75,6 +75,8 @@ export default function RootLayout() {
           <Stack.Screen name="meldingen" options={detail} />
           <Stack.Screen name="verjaardagen" options={detail} />
           <Stack.Screen name="verjaardag" options={blad} />
+          {/* Crop and move a photo before it is sent (lib/uitsnede.ts); over any page or sheet, no swipe away. */}
+          <Stack.Screen name="uitsnede" options={{ presentation: 'fullScreenModal', gestureEnabled: false, contentStyle: { backgroundColor: C.background } }} />
         </Stack.Protected>
       </Stack>
       {gekoppeld ? <ServerWeg /> : null}

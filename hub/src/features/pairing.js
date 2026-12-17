@@ -114,7 +114,7 @@ export function pairingPage(code, hubAddress) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>nu en zo koppelen</title>
+<title>NuenZo koppelen</title>
 <style>
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #F4F7FA; color: #0B2A3F; }
   main { max-width: 28rem; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 24px; text-align: center; }
@@ -128,8 +128,8 @@ export function pairingPage(code, hubAddress) {
 </head>
 <body>
 <main>
-  <h1>Koppel je telefoon aan nu en zo</h1>
-  <a class="knop" href="${escapeHtml(app)}">Open de app nu en zo</a>
+  <h1>Koppel je telefoon aan NuenZo</h1>
+  <a class="knop" href="${escapeHtml(app)}">Open de app NuenZo</a>
 ${config.appDownloadUrl
     ? `  <a class="knop tweede" href="${escapeHtml(config.appDownloadUrl)}">Installeer de app eerst</a>
   <p>Typ daarna deze code in de app.</p>`

@@ -458,7 +458,7 @@ public class Hoofd extends Activity {
         try {
             float dp = getResources().getDisplayMetrics().density;
             TextView k = new TextView(getApplicationContext());
-            k.setText("Terug naar nu en zo");
+            k.setText("Terug naar NuenZo");
             k.setTextColor(0xFFFFFFFF);
             k.setTextSize(22);
             k.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

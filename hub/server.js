@@ -1,4 +1,4 @@
-// nu en zo hub: runs on Coolify. Serves the screens, the family app and the admin page, for many households.
+// NuenZo hub: runs on Coolify. Serves the screens, the family app and the admin page, for many households.
 // A household (one person's screens, phones, photos, calendar, ...) is the unit of isolation: every request is
 // first tied to one household by its key, and only ever reads or changes that household. See HUISHOUDENS.md.
 //
@@ -119,7 +119,7 @@ setInterval(() => { for (const h of allHouseholds()) keepChannels(h); }, 3600e3)
 for (const h of allHouseholds()) { refreshCalendar(h); keepChannels(h); }
 
 startVncRelay();
-server.listen(config.port, () => console.log(`nu en zo hub op poort ${config.port} (${allHouseholds().length} huishouden${allHouseholds().length === 1 ? '' : 's'})`));
+server.listen(config.port, () => console.log(`NuenZo hub op poort ${config.port} (${allHouseholds().length} huishouden${allHouseholds().length === 1 ? '' : 's'})`));
 
 // Write every household to disk before stopping (Coolify sends SIGTERM on a redeploy)
 for (const signal of ['SIGTERM', 'SIGINT']) {

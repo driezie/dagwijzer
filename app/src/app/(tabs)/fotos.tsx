@@ -29,13 +29,14 @@ export default function FotosScherm() {
   async function voegToe(bron: 'rol' | 'camera') {
     setMelding(null);
     try {
-      const assets = await kiesFotos(bron);
-      if (!assets.length) return;
+      // First the preview of each photo the way the photo frame shows it, to crop and move (lib/uitsnede.ts).
       const van = getSessie()?.naam ?? '';
+      const gekozen = await kiesFotos(bron, van);
+      if (!gekozen.length) return;
       let gelukt = 0;
-      for (const [i, a] of assets.entries()) {
-        setVoortgang(`Foto ${i + 1} van ${assets.length} versturen…`);
-        try { await stuurFoto(a, van); gelukt++; }
+      for (const [i, f] of gekozen.entries()) {
+        setVoortgang(`Foto ${i + 1} van ${gekozen.length} versturen…`);
+        try { await stuurFoto(f, van); gelukt++; }
         catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); break; }
       }
       if (gelukt) setMelding({ tekst: gelukt === 1 ? 'De foto staat erbij. De fotolijst laat hem binnen een paar minuten zien.' : `${gelukt} foto's staan erbij.` });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>nu en zo · Wit</title>
+<title>NuenZo · Wit</title>
 <script>
   // Before the first paint: colour theme and text size from the profile, so nothing changes or shifts afterwards
   (() => { try {
@@ -588,9 +588,9 @@
   <section class="vel" id="velKoppel" hidden aria-labelledby="koppelTitel">
     <header><h2 id="koppelTitel">Telefoon koppelen</h2><button class="knop sluit">Sluiten</button></header>
     <div class="koppel">
-      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de app nu en zo te koppelen"></div>
+      <div class="qr" id="koppelQr" role="img" aria-label="QR-code om de app NuenZo te koppelen"></div>
       <div class="koppeltekst">
-        <p class="uitleg">Scan met de camera van je telefoon, of open de app nu en zo en typ deze code.</p>
+        <p class="uitleg">Scan met de camera van je telefoon, of open de app NuenZo en typ deze code.</p>
         <p class="code" id="koppelCode">····-····</p>
         <p class="geldig" id="koppelGeldig" aria-live="polite"></p>
         <button class="knop" id="koppelNieuw" hidden>Nieuwe code</button>
@@ -645,7 +645,7 @@
       <dl class="onderhoudinfo">
         <dt>Internet</dt><dd id="ohNet">Even kijken…</dd>
         <dt>Versie</dt><dd id="ohVersie">-</dd>
-        <dt>Terug</dt><dd>Tik onderin op Terug naar nu en zo. Na 10 minuten komt het scherm ook vanzelf terug.</dd>
+        <dt>Terug</dt><dd>Tik onderin op Terug naar NuenZo. Na 10 minuten komt het scherm ook vanzelf terug.</dd>
       </dl>
     </div>
   </section>
@@ -1374,7 +1374,7 @@
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
     // The app's start screen (the clock while it loads) takes the theme's background from the next start on;
-    // the nu en zo clock itself stays white with sun-yellow rays
+    // the NuenZo clock itself stays white with sun-yellow rays
     if (window.Kiosk && window.Kiosk.opstartKleur) {
       const st = getComputedStyle(document.documentElement);
       try { window.Kiosk.opstartKleur(st.getPropertyValue('--zwart').trim(), '#FFFFFF'); } catch (e) { /* older app */ }
@@ -1449,7 +1449,7 @@
     $('profielDag').textContent = s.volgend ? `Straks om ${s.volgend.tijd}: ${plat(s.volgend.titel)}` : s.items.length ? '' : 'Een rustige dag';
     $('familie').hidden = true; $('knopFamilie').setAttribute('aria-expanded', 'false');
     $('velProfiel').querySelector('.instellingen').scrollTop = 0;
-    let over = 'nu en zo';
+    let over = 'NuenZo';
     try { const c = window.Kiosk && Kiosk.config ? JSON.parse(Kiosk.config()) : null; if (c && c.versie) over += ` ${c.versie}`; } catch (e) { /* no app */ }
     const vj = verjaardagen(d);
     $('profielJarig').textContent = vj.length ? cap(vj[0].kort) : '';
@@ -1668,7 +1668,7 @@
       $('ohNet').textContent = 'Even kijken…';
       let ok = false;
       try { const r = await DW.hubFetch('/gezond', { cache: 'no-store' }, 6000); ok = !!(r && r.ok); } catch (e) { ok = false; }
-      $('ohNet').textContent = ok ? 'Verbonden met de server van nu en zo' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
+      $('ohNet').textContent = ok ? 'Verbonden met de server van NuenZo' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
     }
     $('knopWifi').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('wifi'); });
     $('knopAndroid').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('alles'); });

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NuenZo · Een rustig scherm voor mensen met dementie</title>
+<meta name="description" content="NuenZo is een rustige fotolijst voor mensen met dementie. Het scherm laat zien welke dag het is en wat er vandaag gebeurt. Wie dichtbij staat, helpt mee met een app.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#D8E8EC">
+<link rel="canonical" href="https://nuenzo.nl/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nl_NL">
+<meta property="og:site_name" content="NuenZo">
+<meta property="og:title" content="NuenZo · Een rustig scherm voor mensen met dementie">
+<meta property="og:description" content="Een fotolijst die laat zien welke dag het is en wat er vandaag gebeurt. Wie dichtbij staat, helpt mee vanaf de telefoon.">
+<meta property="og:url" content="https://nuenzo.nl/">
+<meta property="og:image" content="https://nuenzo.nl/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Het scherm van NuenZo met de dag, de tijd en wat er vandaag nog gebeurt">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "WebSite", "name": "NuenZo", "url": "https://nuenzo.nl/",
+  "description": "Een rustig scherm in een fotolijst dat laat zien wat er nu is en wat er straks komt, met een app voor de mensen eromheen.",
+  "publisher": { "@type": "Organization", "name": "Driezie Studio", "url": "https://driezie.studio" } }
+</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/nuenzo.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<header class="balk">
+  <div class="balk-in">
+    <a class="logo" href="/" aria-label="NuenZo, naar de homepage"><img src="/favicon.svg" alt="">NuenZo</a>
+    <nav aria-label="Hoofdmenu">
+      <a href="/hoe-het-werkt">Hoe het werkt</a>
+      <a href="/support">Hulp</a>
+      <a class="knop primair" href="#installeren">App installeren</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="held" aria-labelledby="titel">
+    <div>
+      <h1 id="titel" class="verschijn">Een rustige dag, in één oogopslag</h1>
+      <p class="intro verschijn later">NuenZo is een fotolijst voor iemand met dementie. Het scherm laat groot en duidelijk zien welke dag het is en wat er vandaag gebeurt. Wie dichtbij staat, helpt mee vanaf de telefoon.</p>
+      <div class="knoppen verschijn laatst">
+        <a class="knop primair" href="#installeren">App installeren</a>
+        <a class="knop melk" href="/hoe-het-werkt">Hoe het werkt</a>
+      </div>
+    </div>
+
+    <figure class="verschijn later" style="margin:0">
+      <div class="fotolijst">
+        <div class="scherm" role="img" aria-label="Het scherm van NuenZo. Links een klok met de dag, de datum en de tijd. Rechts een bericht van Sanne en wat er vandaag nog gebeurt.">
+          <div class="scherm-in" id="scherm" aria-hidden="true">
+            <div class="s-links">
+              <div class="s-lucht">
+                <div class="s-zon"></div>
+                <svg class="s-wolk een" viewBox="0 0 200 110"><path d="M40 100a32 32 0 0 1 4-63 44 44 0 0 1 82-10 34 34 0 0 1 52 30 22 22 0 0 1-4 43z"/></svg>
+                <svg class="s-wolk twee" viewBox="0 0 200 110"><path d="M40 100a32 32 0 0 1 4-63 44 44 0 0 1 82-10 34 34 0 0 1 52 30 22 22 0 0 1-4 43z"/></svg>
+              </div>
+              <svg class="s-klok" viewBox="0 0 200 200">
+                <circle class="rand" cx="100" cy="100" r="94"/>
+                <g id="uren"></g>
+                <line class="wijzer" id="uurwijzer" x1="100" y1="100" x2="100" y2="58" stroke-width="9"/>
+                <line class="wijzer" id="minwijzer" x1="100" y1="100" x2="100" y2="34" stroke-width="5"/>
+                <circle cx="100" cy="100" r="6" fill="#0E3550"/>
+              </svg>
+              <div class="s-dag" id="sDag">Woensdag</div>
+              <div class="s-datum" id="sDatum">16 december</div>
+              <div class="s-tijd" id="sTijd">15:11</div>
+              <div class="s-weer">Buiten 8° · bewolkt</div>
+            </div>
+            <div class="s-dagen" id="sDagen">
+              <div class="s-weeknr">Week 51</div>
+              <div class="s-dagknop voorbij"><b>ma</b><small>14</small></div>
+              <div class="s-dagknop voorbij"><b>di</b><small>15</small></div>
+              <div class="s-dagknop vandaag"><b>wo</b><small>16</small></div>
+              <div class="s-dagknop"><b>do</b><small>17</small></div>
+              <div class="s-dagknop"><b>vr</b><small>18</small></div>
+              <div class="s-dagknop"><b>za</b><small>19</small></div>
+              <div class="s-dagknop"><b>zo</b><small>20</small></div>
+            </div>
+            <div class="s-rechts">
+              <div class="s-boven">
+                <div class="s-tabs"><span class="s-tab aan">Vandaag</span><span class="s-tab">Morgen</span></div>
+                <div class="s-profiel">Oma <i>O</i></div>
+              </div>
+              <div class="s-bericht">
+                <div><small>Bericht van Sanne</small><p>Hoi oma! Ik kom vanmiddag om 3 uur langs.</p></div>
+                <span>Lezen</span>
+              </div>
+              <div class="s-kop">Vandaag</div>
+              <div id="sRijen">
+                <div class="s-rij klaar"><span class="t">12:30</span><img src="/img/ill/lunch.png" alt=""><span class="titel">Lunch</span></div>
+                <div class="s-rij nu"><span class="t">15:00</span><img src="/img/ill/verjaardag.png" alt=""><span class="titel">Verjaardag Sam<span class="hint">Nu bezig</span></span></div>
+                <div class="s-rij"><span class="t">17:30</span><img src="/img/ill/avondeten.png" alt=""><span class="titel">Avondeten</span></div>
+                <div class="s-rij"><span class="t">22:00</span><img src="/img/ill/bedtijd.png" alt=""><span class="titel">Bedtijd</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="bijschrift">Zo ziet het scherm eruit. De klok loopt gelijk met die van jou.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sectie" aria-labelledby="wat">
+    <h2 id="wat" class="verschijn">Rust voor wie het nodig heeft, overzicht voor wie helpt</h2>
+    <p class="onder verschijn">Geen knoppen om te leren en geen meldingen die laten schrikken. Wel een scherm dat de dag vertelt, en een app voor de mensen eromheen.</p>
+    <div class="drie">
+      <article class="kaart verschijn">
+        <div class="tegel geel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <h3>De dag staat altijd klaar</h3>
+        <p>Dag, datum en tijd staan groot in beeld. Wat nu gebeurt staat bovenaan, wat voorbij is verdwijnt vanzelf. 's Nachts gaat het scherm uit.</p>
+      </article>
+      <article class="kaart verschijn later">
+        <div class="tegel blauw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></div>
+        <h3>Familie blijft dichtbij</h3>
+        <p>Stuur een berichtje of foto naar het scherm en zie wanneer er een antwoord komt. Ook als je niet langs kunt komen.</p>
+      </article>
+      <article class="kaart verschijn laatst">
+        <div class="tegel geel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Alleen voor wie jij toelaat</h3>
+        <p>Wat je deelt, blijft bij de mensen die je zelf uitnodigt. Een telefoon koppel je met een code die tien minuten werkt.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="pagina" aria-labelledby="waarom">
+    <article class="kaart brief verschijn">
+      <p class="datum">December 2026</p>
+      <h2 id="waarom" class="brief-kop">Waarom ik NuenZo heb gemaakt</h2>
+      <p>Mijn oma heeft dementie. Een gewone dag kan voor haar verwarrend zijn. Welke dag is het, komt er vandaag iemand, wat gebeurt er straks. Wij waren er niet altijd om het te zeggen.</p>
+      <p>Daarom heb ik voor haar een fotolijst gemaakt die haar dag rustig laat zien. Groot en duidelijk, met wat er nu gebeurt en wat er straks komt. Als ze wil, tikt ze op een dag en ziet ze wat er dan staat.</p>
+      <p>Ik heb alles zelf ontworpen en gebouwd, met één vraag steeds in mijn achterhoofd. Snapt oma dit meteen? Elke letter, elke kleur en elk woord is daarop gekozen.</p>
+      <p class="groet"><img src="/favicon.svg" alt="">Hartelijke groet,<br>Jelte, maker van NuenZo</p>
+    </article>
+  </section>
+
+  <section class="sectie" id="installeren" aria-labelledby="app">
+    <div class="kaart installeren verschijn">
+      <div>
+        <h2 id="app">De app installeren</h2>
+        <p>Heeft iemand je uitgenodigd voor een scherm van NuenZo? Installeer de app en vraag die persoon om een koppelcode. Die werkt tien minuten.</p>
+        <p class="klein">Android vraagt misschien of je apps uit deze bron wilt toestaan. Kies dan Toestaan. Op de iPhone installeer je eerst TestFlight van Apple, daarna open je de link nog een keer.</p>
+      </div>
+      <div class="knoppen">
+        <a class="knop primair" href="https://cdn.driezie.studio/nuenzo/nu-en-zo.apk" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          Download voor Android
+        </a>
+        <a class="knop melk" href="https://testflight.apple.com/join/MYbg7pxS">iPhone via TestFlight</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sectie" aria-labelledby="contact">
+    <div class="contact verschijn">
+      <svg class="zon" viewBox="0 0 1024 1024" aria-hidden="true"><g stroke="#F5C451" stroke-width="45" stroke-linecap="round"><line x1="512" y1="246" x2="512" y2="146"/><line x1="700" y1="324" x2="771" y2="253"/><line x1="778" y1="512" x2="878" y2="512"/><line x1="700" y1="700" x2="771" y2="771"/><line x1="324" y1="700" x2="253" y2="771"/><line x1="246" y1="512" x2="146" y2="512"/><line x1="324" y1="324" x2="253" y2="253"/></g><circle cx="512" cy="512" r="180" fill="none" stroke="#fff" stroke-width="29"/></svg>
+      <div>
+        <h2 id="contact">Ook een scherm voor iemand in jouw omgeving?</h2>
+        <p>NuenZo is nog nieuw. Denk je dat het iemand helpt die je kent, stuur me dan een mail. Dan kijken we samen hoe je kunt beginnen.</p>
+      </div>
+      <a class="knop licht" href="mailto:contact@driezie.studio?subject=NuenZo">Stuur een e-mail</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="/hoe-het-werkt">Hoe het werkt</a>
+  <a href="/support">Hulp en contact</a>
+  <a href="/privacy">Privacy</a>
+  <p>Gemaakt door <a href="https://driezie.studio">Driezie Studio</a> in Ede.</p>
+</footer>
+<script src="/js/nuenzo.js" defer></script>
+</body>
+</html>

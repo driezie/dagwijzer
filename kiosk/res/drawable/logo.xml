@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- nu en zo-symbool: een witte klok met gele zonnestralen (brand/nuenzo/nuenzo-symbool.svg), omgerekend naar
+<!-- NuenZo-symbool: een witte klok met gele zonnestralen (brand/nuenzo/nuenzo-symbool.svg), omgerekend naar
      een vak van 360 met de klok (r 80) in het midden. Zelfde tekening als #opstart in wit.html en dagritme.html
      en als Laadklok.java, zodat opstartanimatie, app en pagina naadloos in elkaar overgaan. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

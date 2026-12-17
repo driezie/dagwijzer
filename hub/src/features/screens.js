@@ -44,7 +44,7 @@ export function frameSeen(h, screenId) {
   if (s.offlineReported) {
     s.offlineReported = false; h.save();
     h.log(`${frameName(h, screenId)} weer online`);
-    outageMail(h, 'nu en zo: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${formatTime(Date.now())}.`);
+    outageMail(h, 'NuenZo: de fotolijst is weer online', `De fotolijst meldt zich weer sinds ${formatTime(Date.now())}.`);
     push(h, Notification.OUTAGE, 'Fotolijst weer online', `De fotolijst heeft weer contact sinds ${formatTime(Date.now())}.`);
   }
   // The first sign of life after the night: it is awake again (once per night, only after a 'sleeps' notice)
@@ -146,7 +146,7 @@ export function checkFramesOffline(h) {
     if (Date.now() - s.lastSeen > config.offlineMinutes * 60e3) {
       s.offlineReported = true; h.save();
       h.log(`${frameName(h, id)} offline`);
-      outageMail(h, 'nu en zo: de fotolijst is offline',
+      outageMail(h, 'NuenZo: de fotolijst is offline',
         `De fotolijst heeft zich sinds ${formatTime(s.lastSeen)} niet meer gemeld.\n\n` +
         `Mogelijke oorzaken: wifi of internet weg, stekker eruit, of de fotolijst staat uit.\n` +
         `De fotolijst blijft zelf gewoon werken met de laatst bekende gegevens.`);

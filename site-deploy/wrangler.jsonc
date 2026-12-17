@@ -1,0 +1,20 @@
+// Deploys the public nuenzo.nl website (static files in ../site) as a
+// Cloudflare Worker with static assets. Deploy by hand: npx wrangler@4 deploy
+{
+  "name": "nuenzo-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "account_id": "7f7acc9b48d672c17011bfabc3c0b4e1",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../site",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "nuenzo.nl", "custom_domain": true },
+    { "pattern": "www.nuenzo.nl", "custom_domain": true }
+  ]
+}
