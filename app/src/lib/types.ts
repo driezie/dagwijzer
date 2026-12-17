@@ -30,6 +30,8 @@ export type Ritme = { ritme: Moment[]; dagdelen: Dagdelen; standaard: boolean };
 
 export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag: boolean; datum: string; tijd: string | null; eindTijd: string | null;
   eindDatum?: string;
+  /** Plain text with line breaks, at most 400 characters; empty when there is none. */
+  beschrijving?: string;
   /** Hidden on the screens (held on the photo frame); can be put back. */
   verstopt?: boolean;
   /** In a Google calendar the app may change: can be removed from the app. */
