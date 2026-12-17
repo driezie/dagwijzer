@@ -8,6 +8,18 @@
       "cwd": "app",
       "env": { "EXPO_PUBLIC_HUB_URL": "http://localhost:5264", "EXPO_NO_TELEMETRY": "1" },
       "port": 8110
+    },
+    {
+      "name": "nuenzo-site",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "serve@14", "site", "-l", "5620", "--no-clipboard"],
+      "port": 5620
+    },
+    {
+      "name": "dagwijzer-schermen",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "serve@14", ".", "-l", "5621", "--no-clipboard"],
+      "port": 5621
     }
   ]
 }
