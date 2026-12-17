@@ -209,8 +209,10 @@
                     color: var(--ink); background: var(--wit); border-radius: 99px; padding: var(--s2) var(--s3); }
   .rij .ico { width: 7vmin; height: 7vmin; display: grid; place-items: center; font-size: 4.4vmin; }
   .rij .ico img { width: 100%; height: 100%; object-fit: contain; }
-  .rij .titel { font-size: 3.6vmin; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rij .hint { color: var(--zacht); font-size: 2.8vmin; white-space: normal; text-wrap: pretty; }
+  /* The whole title, over as many lines as it needs: never cut off with "..." (Jelte, 17 December 2026) */
+  .rij .titel { font-size: 3.6vmin; line-height: 1.2; min-width: 0; overflow-wrap: break-word; text-wrap: pretty; }
+  /* Place and description of an appointment keep their own lines */
+  .rij .hint { color: var(--zacht); font-size: 2.8vmin; line-height: 1.3; white-space: pre-line; overflow-wrap: break-word; text-wrap: pretty; }
   .lijst .rij .hint { color: var(--grijs); }  /* on the dark list the soft colour was only about 2:1: now as clear as the times */
   .rij.klaar { opacity: 0.4; }
   /* On yellow the secondary text stays navy, for contrast */
@@ -863,7 +865,9 @@
       const tekst = el('div');
       tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
-      if (i.fase === 'nu' && (i.zin || i.hint)) tekst.append(el('p', 'hint', plat(i.zin || i.hint)));
+      // The appointment of now: its place and whole description (details); a routine: its sentence or hint
+      const meer = i.details || i.zin || i.hint;
+      if (i.fase === 'nu' && meer) tekst.append(el('p', 'hint', plat(meer)));
       r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       lijst.push(r);
     }
@@ -1065,7 +1069,8 @@
       r.dataset.k = (i.heleDag ? 'hd' : i.tijd) + '|' + titel;
       const tekst = el('div'); tekst.style.minWidth = '0';
       tekst.append(el('p', 'titel', titel));
-      if (i.hint) tekst.append(el('p', 'hint', plat(i.hint)));
+      const meer = i.details || i.hint;  // an appointment: place and whole description
+      if (meer) tekst.append(el('p', 'hint', plat(meer)));
       r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
       return r;
     }) : [el('p', 'leeg', 'Er staat niets op de planning.')];
@@ -1095,8 +1100,8 @@
     // Rebuild the list only when its content changes, so nothing flickers or animates every 10 seconds
     tekenDagen(d);
     const sleutel = JSON.stringify([tab, weekVerschuiving, gekozenDag && DW.datum(gekozenDag), DW.datum(d), bericht && bericht.id,
-      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, !!(i.id && netVerstopt(i.id))])
-        : tab === 'morgen' || tab === 'dag' ? DW.vandaag(getoondeDag(d)).map((i) => [i.tijd, i.titel, i.hint]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
+      tab === 'vandaag' ? s.items.map((i) => [i.tijd, i.titel, i.fase, i.details, !!(i.id && netVerstopt(i.id))])
+        : tab === 'morgen' || tab === 'dag' ? DW.vandaag(getoondeDag(d)).map((i) => [i.tijd, i.titel, i.hint, i.details]) : DW.vandaag(d).length + ':' + DW.dagdeel(d).key + ':' + (DW.AGENDA || []).length]);
     const l = $('lijst');
     if (sleutel !== laatsteSleutel || animeer) {
       // Same view and day, new content (from the hub): only what changed moves. A new view: rebuild with the slide-in.

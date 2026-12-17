@@ -24,7 +24,7 @@ const wanneer = (i: AgendaItem) => [
   i.heleDag ? 'Hele dag' : `${i.tijd}${i.eindTijd ? ` tot ${i.eindTijd}` : ''}`,
   i.locatie || null,
   i.verstopt ? 'Verstopt op het scherm' : null,
-].filter(Boolean).join(', ');
+].filter(Boolean).join(', ') + (i.beschrijving ? `\n${i.beschrijving}` : '');
 
 const kop = (iso: string, n: number) => {
   const lang = dagLang(iso);

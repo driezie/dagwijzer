@@ -403,10 +403,12 @@ const DW = (() => {
       let titel = a.titel || '', icoon = '📅';
       const m = titel.match(/^(\S+)\s+([\s\S]*)$/);
       if (m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1])) { icoon = m[1]; titel = m[2]; }
-      const omschrijving = String(a.beschrijving || '').replace(/#melding/gi, '').trim().split('\n')[0];
+      const omschrijving = String(a.beschrijving || '').replace(/#melding/gi, '').replace(/\n{3,}/g, '\n\n').trim();
       return {
         tijd: a.heleDag ? '00:00' : a.tijd, duur: a.heleDag ? 0 : a.duur || 30,
-        titel: esc(titel), icoon: esc(oudEmoji(icoon)), hint: esc(a.locatie || omschrijving || ''),
+        titel: esc(titel), icoon: esc(oudEmoji(icoon)), hint: esc(a.locatie || omschrijving.split('\n')[0] || ''),
+        // The photo frame shows the place and the whole description under the title, each on its own lines
+        details: esc([a.locatie, omschrijving].filter(Boolean).join('\n')),
         id: a.id || null, datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
         melding: /#melding/i.test(a.beschrijving || ''), zin: '',
       };

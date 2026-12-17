@@ -33,6 +33,27 @@ export async function googleApi(h, apiPath) {
 }
 const calendarIdsOf = (g) => (g.calendarIds && g.calendarIds.length ? g.calendarIds : ['primary']);
 
+// Google keeps a description typed on its website as HTML. The screens get plain text with its line breaks,
+// at most 400 characters.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const entity = (m, e) => {
+  const code = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : e[0] === '#' ? Number(e.slice(1)) : null;
+  if (code === null) return ENTITIES[e.toLowerCase()] ?? m;
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+};
+export function plainDescription(text) {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, '\n')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity)
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 400);
+}
+
 // A stable id per appointment (one occurrence of a repeating one), so it can be hidden on the screens
 const appointmentId = (key) => crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
 const sortItems = (items) => items.sort((a, b) => (a.datum + (a.tijd || '00:00')).localeCompare(b.datum + (b.tijd || '00:00')));
@@ -56,7 +77,7 @@ async function fetchGoogle(h) {
       if (writable) refs.set(itemId, { calendarId: id, eventId: e.id, repeats: !!e.recurringEventId });
       items.push({
         id: itemId,
-        titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
+        titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: plainDescription(e.description),
         heleDag: allDay, datum: s.slice(0, 10), tijd: allDay ? null : s.slice(11, 16),
         eindDatum: end.slice(0, 10), eindTijd: allDay ? null : end.slice(11, 16),
         duur: allDay ? 0 : Math.max(5, Math.round((new Date(end) - new Date(s)) / 60e3)),
@@ -149,7 +170,7 @@ async function fetchIcal() {
     const s = localTime(start), e = localTime(end || start);
     items.push({
       id: appointmentId(`i|${item.uid || item.summary}|${s.datum}T${s.tijd || 'dag'}`),
-      titel: item.summary || '(zonder titel)', locatie: item.location || '', beschrijving: String(item.description || '').slice(0, 400),
+      titel: item.summary || '(zonder titel)', locatie: item.location || '', beschrijving: plainDescription(item.description),
       heleDag: !!start.isDate, datum: s.datum, tijd: s.tijd, eindDatum: e.datum, eindTijd: e.tijd,
       duur: start.isDate ? 0 : Math.max(5, Math.round((end ? end.toJSDate() - start.toJSDate() : 30 * 60e3) / 60e3)),
     });
@@ -298,25 +319,30 @@ const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const clock = (m) => `${twoDigits(Math.floor(m / 60))}:${twoDigits(m % 60)}`;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: config.timeZone });
 
-/** Checks what the app sent: a title, a day, and optionally a start time, end time and place. */
+/** Checks what the app sent: a title, a day, and optionally a start time, end time, place and description. */
 export function checkNewAppointment(input) {
   const titel = String(input.titel ?? '').trim().replace(/\s+/g, ' ');
   const locatie = String(input.locatie ?? '').trim().replace(/\s+/g, ' ');
+  // The description keeps its line breaks (at most one empty line in a row); spaces within a line are tidied up
+  const beschrijving = String(input.beschrijving ?? '').replace(/\r\n?/g, '\n').split('\n')
+    .map((l) => l.trim().replace(/\s+/g, ' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   const datum = String(input.datum ?? ''), tijd = input.tijd ? String(input.tijd) : null, eindTijd = input.eindTijd ? String(input.eindTijd) : null;
   if (!titel) throw new AppointmentError(400, 'Geef de afspraak een naam.');
   if (titel.length > 120) throw new AppointmentError(400, 'De naam is te lang (hooguit 120 tekens).');
   if (locatie.length > 120) throw new AppointmentError(400, 'De plaats is te lang (hooguit 120 tekens).');
+  if (beschrijving.length > 400) throw new AppointmentError(400, 'De beschrijving is te lang (hooguit 400 tekens).');
   if (!validDate(datum)) throw new AppointmentError(400, 'Kies een dag.');
   if (datum < today()) throw new AppointmentError(400, 'Deze dag is al voorbij.');
   if (datum > addDays(today(), 366)) throw new AppointmentError(400, 'Kies een dag binnen een jaar.');
   if (tijd && !TIME.test(tijd)) throw new AppointmentError(400, 'De begintijd klopt niet.');
   if (eindTijd && (!tijd || !TIME.test(eindTijd))) throw new AppointmentError(400, 'De eindtijd klopt niet.');
   if (tijd && eindTijd && minutes(eindTijd) <= minutes(tijd)) throw new AppointmentError(400, 'De eindtijd moet na de begintijd liggen.');
-  return { titel, locatie, datum, tijd, eindTijd };
+  return { titel, locatie, beschrijving, datum, tijd, eindTijd };
 }
 
-function googleEvent({ titel, locatie, datum, tijd, eindTijd }) {
-  const base = { summary: titel, ...(locatie ? { location: locatie } : {}), extendedProperties: { private: { nuenzo: 'app' } } };
+function googleEvent({ titel, locatie, beschrijving, datum, tijd, eindTijd }) {
+  const base = { summary: titel, ...(locatie ? { location: locatie } : {}), ...(beschrijving ? { description: beschrijving } : {}),
+    extendedProperties: { private: { nuenzo: 'app' } } };
   if (!tijd) return { ...base, start: { date: datum }, end: { date: addDays(datum, 1) } };
   // Without an end time: an hour, at most until midnight
   const end = eindTijd || clock(Math.min(minutes(tijd) + 60, 23 * 60 + 59));

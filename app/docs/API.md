@@ -160,7 +160,7 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
 | Agenda (verstopte afspraken met `verstopt: true`, elke afspraak met `id`) | `GET /api/beheer/agenda` |
 | Verstopte afspraak weer op de schermen | `POST /api/beheer/agenda/terug` `{ id }` |
-| Afspraak toevoegen in Google Agenda (`toevoegen.kan` in `GET /api/beheer/agenda`) | `POST /api/beheer/agenda/nieuw` `{ titel, datum, tijd?, eindTijd?, locatie? }` → agenda + `{ id }` |
+| Afspraak toevoegen in Google Agenda (`toevoegen.kan` in `GET /api/beheer/agenda`) | `POST /api/beheer/agenda/nieuw` `{ titel, datum, tijd?, eindTijd?, locatie?, beschrijving? }` (beschrijving hoogstens 400 tekens, met regels) → agenda + `{ id }` |
 | Afspraak weghalen uit Google Agenda (alleen met `weghalen: true`; bij `herhaalt` alleen deze keer) | `POST /api/beheer/agenda/weg` `{ id }` → agenda |
 | Screenshot van de tablet | `GET /api/beheer/screenshot` |
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
