@@ -198,6 +198,18 @@ Controle, in deze volgorde:
 Faalt 3, dan de firewall direct loskoppelen en de Coolify-adressen opnieuw nakijken.
 Faalt 4 of 5, dan de firewall loskoppelen en de ontbrekende poort uit stap 0 erbij zetten.
 
+**Tempelaar, 18 december 2026, 18:20:42 UTC**: Hetzner-firewall `beheer-tempelaar` (id `12399619`) gekoppeld
+aan server `huchie` (id 180319300), met precies de regels hierboven (Coolify-lijsten vlak ervoor opnieuw
+opgehaald, ongewijzigd). Gecontroleerd:
+- SSH op 46.225.233.177 loopt vast op een time-out; SSH via Tailscale (100.71.249.32) werkt.
+- Coolify Validate Server: `reachable` en `usable`, met een SSH-login van 94.130.40.7 na de firewall.
+- Home Assistant-statistieken: elke minuut een login van 167.233.152.146, ook na de firewall.
+- api.nuenzo.nl en dagwijzer.driezie.studio `/gezond` 200, tempelaar.driezie.studio antwoordt; oma's lijst
+  online. Poorten 5500 en 8080 geven van buiten geen antwoord meer.
+
+Terugdraaien: Hetzner-console, Firewalls, `beheer-tempelaar`, bij Applied to de server weghalen. Of met de API:
+`POST /v1/firewalls/12399619/actions/remove_from_resources` met `{"remove_from":[{"type":"server","server":{"id":180319300}}]}`.
+
 ### Stap 4 (later, los te beslissen)
 
 Als stap 3 een week goed gaat: in sshd wachtwoord-inloggen uitzetten als dat nog aan staat
