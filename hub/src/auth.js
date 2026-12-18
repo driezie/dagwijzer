@@ -6,7 +6,6 @@
 import crypto from 'node:crypto';
 import { config, sessionSecret } from './config.js';
 import { bearer, safeEqual } from './http.js';
-import { adminReachable } from './tailnet.js';
 import { MAIN_FRAME_ID } from './households/household.js';
 import { findPhone, findScreen, mainHousehold } from './households/registry.js';
 import { touchPhone } from './features/phones.js';
@@ -39,9 +38,7 @@ export function makeSession() {
   const expires = String(Date.now() + 30 * 24 * 3600e3);
   return expires + '.' + crypto.createHmac('sha256', sessionSecret).update(expires).digest('base64url');
 }
-// With BEHEER_ALLEEN_TAILSCALE=aan a cookie only counts from the tailnet, so a stolen cookie is useless elsewhere.
 export function hasSession(req) {
-  if (!adminReachable(req)) return false;
   const m = /(?:^|;\s*)dw_sessie=([^;]+)/.exec(req.headers.cookie || '');
   if (!m) return false;
   const [expires, signature] = m[1].split('.');
