@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomKey, writeJsonAtomic, readJsonFile } from '../http.js';
 import { defaultNotifications } from '../notify.js';
+import { ownsDataDir } from '../lease.js';
 
 export const MAIN_HOUSEHOLD_ID = '1';
 // The photo frame with the built-in LIJST_TOKEN key has no stored screen record; this is its id
@@ -108,12 +109,15 @@ export class Household {
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.saveNow(), 300);
   }
+  // A hub whose data folder was taken over by a newer one (a redeploy) writes nothing more: see lease.js
   saveNow() {
     clearTimeout(this.saveTimer);
+    if (!ownsDataDir()) return;
     writeJsonAtomic(this.file(FILES.state), this.state);
   }
-  saveBattery() { fs.writeFile(this.file(FILES.battery), JSON.stringify(this.batteryLog), () => {}); }
+  saveBattery() { if (ownsDataDir()) fs.writeFile(this.file(FILES.battery), JSON.stringify(this.batteryLog), () => {}); }
   saveGoogle() {
+    if (!ownsDataDir()) return;
     if (this.google) writeJsonAtomic(this.file(FILES.google), this.google);
     else fs.rmSync(this.file(FILES.google), { force: true });
   }

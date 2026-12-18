@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { randomId, safeEqual, sha256, writeJsonAtomic, readJsonFile } from '../http.js';
 import { Household, MAIN_HOUSEHOLD_ID } from './household.js';
 import { migrateLegacyData } from './migrate.js';
+import { claimDataDir, ownsDataDir } from '../lease.js';
 
 export const INDEX_FILE = 'households.json';
 export const HOUSEHOLDS_DIR = 'households';
@@ -18,12 +19,13 @@ const householdDir = (id) => path.join(config.dataDir, HOUSEHOLDS_DIR, id);
 
 export function saveIndex() {
   index.households = [...households.values()].map((h) => ({ id: h.id, created: h.state.created }));
-  writeJsonAtomic(indexPath(), index);
+  if (ownsDataDir()) writeJsonAtomic(indexPath(), index);
 }
 
 // Load every household; on the first start after the update, move the old single-household data into household 1
 export function loadHouseholds() {
   fs.mkdirSync(config.dataDir, { recursive: true });
+  claimDataDir(config.dataDir);   // from now on an older hub that is still shutting down writes nothing
   migrateLegacyData(config.dataDir);
   index = { ...index, ...readJsonFile(indexPath(), {}) };
   if (!Array.isArray(index.pendingScreens)) index.pendingScreens = [];
