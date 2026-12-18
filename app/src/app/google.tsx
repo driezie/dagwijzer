@@ -41,7 +41,7 @@ export default function GoogleScherm() {
       const r = await WebBrowser.openAuthSessionAsync(adres, terug);
       if (r.type !== 'success') return;
       const q = Linking.parse(r.url).queryParams;
-      if (q?.agenda === 'gekoppeld') setMelding({ tekst: 'Google Agenda is gekoppeld. De afspraken staan binnen een paar minuten op de fotolijst.' });
+      if (q?.agenda === 'gekoppeld') setMelding({ tekst: 'Google Agenda is gekoppeld. De afspraken staan binnen een paar minuten op het scherm.' });
       else setMelding({ tekst: 'Koppelen met Google lukte niet. Probeer het opnieuw.', fout: true });
       await vernieuw();
     } catch (e) {
@@ -52,7 +52,7 @@ export default function GoogleScherm() {
   }
 
   function vraagOntkoppel() {
-    Alert.alert('Google Agenda ontkoppelen?', `De afspraken van ${g?.email ?? 'dit account'} verdwijnen van het scherm en de fotolijst. Je kunt later opnieuw koppelen.`, [
+    Alert.alert('Google Agenda ontkoppelen?', `De afspraken van ${g?.email ?? 'dit account'} verdwijnen van het scherm. Je kunt later opnieuw koppelen.`, [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Ontkoppelen', style: 'destructive', onPress: () => void ontkoppel() },
     ]);
@@ -75,7 +75,7 @@ export default function GoogleScherm() {
 
   return (
     <Pagina titel="Google Agenda" terug vernieuw={vernieuw} bezig={bezig && !!g}
-      intro="Koppel een Google-account, dan komen de afspraken vanzelf op het scherm en de fotolijst. Alleen dit gezin ziet ze.">
+      intro="Koppel een Google-account, dan komen de afspraken vanzelf op het scherm. Alleen dit gezin ziet ze.">
       {!g && bezig ? <Card><SkeletRijen aantal={2} /></Card> : null}
       {!g ? <Melding tekst={fout} fout /> : null}
       {g && !g.mogelijk && !g.gekoppeld ? <Melding tekst="Google Agenda koppelen kan nog niet op deze server." /> : null}

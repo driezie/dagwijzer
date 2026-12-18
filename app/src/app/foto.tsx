@@ -20,7 +20,7 @@ export default function FotoScherm() {
   const info = [van ? `Van ${van}` : null, tijd ? geleden(Number(tijd)) : null].filter(Boolean).join(', ');
 
   function weg() {
-    Alert.alert('Foto weghalen?', 'De foto verdwijnt van de fotolijst.', [
+    Alert.alert('Foto weghalen?', 'De foto verdwijnt van het scherm.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Weghalen', style: 'destructive', onPress: async () => {
         setBezig(true); setFout(null);

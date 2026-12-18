@@ -1,4 +1,5 @@
 // Pairing this phone with the hub (docs/API.md §2 and §3): a pairing code, or Google with PKCE.
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,8 +8,14 @@ import { Platform } from 'react-native';
 import { hubOpenbaar, HubFout } from './api';
 import { bewaarSessie, getSessie, STANDAARD_HUB } from './session';
 
-/** `nieuwScherm`: the code was a new screen's, and this phone is now its owner. */
-type KoppelAntwoord = { sleutel: string; apparaat: { id: string; naam: string; eigenaar?: boolean }; nieuwScherm?: boolean };
+/**
+ * `nieuwScherm`: the code was a new screen's, and this phone is now its owner. `scherm`: the frame it paired with
+ * (its model), `voor`: who the household's screen is for (when known).
+ */
+export type KoppelAntwoord = {
+  sleutel: string; apparaat: { id: string; naam: string; eigenaar?: boolean }; nieuwScherm?: boolean;
+  scherm?: { model: string }; voor?: string | null;
+};
 const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 
 /** The key travels with every request, so a release build only talks to a hub over https. */
@@ -19,14 +26,76 @@ export const normaliseerHub = (adres: string) => {
   return a;
 };
 
-async function klaar(hub: string, j: KoppelAntwoord) {
+export async function klaar(hub: string, j: KoppelAntwoord) {
   await bewaarSessie({ hub, sleutel: j.sleutel, id: j.apparaat.id, naam: j.apparaat.naam, ingesteld: false,
     eigenaar: !!j.apparaat.eigenaar, nieuwScherm: !!j.nieuwScherm });
 }
 
+/** Pair with a code, without keeping the session yet (the screen shows its "paired" moment first, then calls klaar). */
+export function koppelCode(hub: string, code: string, naam: string) {
+  return hubOpenbaar<KoppelAntwoord>(hub, '/api/app/koppel', { code, naam, platform });
+}
+
 export async function koppelMetCode(hub: string, code: string, naam: string) {
-  const j = await hubOpenbaar<KoppelAntwoord>(hub, '/api/app/koppel', { code, naam, platform });
-  await klaar(hub, j);
+  await klaar(hub, await koppelCode(hub, code, naam));
+}
+
+/* ---------- Nearby: a screen on the same network that waits to be paired (docs/API.md, "In de buurt") ---------- */
+
+/** lokaal: the screen's address at home ("192.168.1.20:8467"); null for an older frame that does not tell it. */
+export type GevondenScherm = { id: string; model: string; soort: 'nieuw' | 'lijst'; lokaal?: string | null };
+export type Verzoek = { verzoek: string; geheim: string; verloopt: number };
+export type VerzoekStatus = { status: 'wacht' | 'nee' | 'verlopen' | 'onbekend' } | ({ status: 'gekoppeld' } & KoppelAntwoord);
+
+/** Screens that wait on this phone's network: a new frame on its welcome page, or a frame with Telefoon koppelen open. */
+export async function zoekInDeBuurt(hub: string) {
+  return (await hubOpenbaar<{ schermen: GevondenScherm[] }>(hub, '/api/app/zoek', { platform })).schermen;
+}
+// Checking on the wifi needs the iOS text for "Lokaal netwerk" (NSLocalNetworkUsageDescription) and plain http to the
+// home network on Android: both came with app version 1.0.2. An older build skips it and trusts the hub alone.
+const versie = (v: string | undefined) => (v ?? '0').split('.').map((x) => Number(x) || 0);
+const vanaf = (v: string | undefined, min: string) => {
+  const a = versie(v), b = versie(min);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+};
+export const wifiCheck = Platform.OS === 'web' || vanaf(Constants.expoConfig?.version, '1.0.2');
+
+/** Whether this phone sees the screen on the home wifi: the screen answers on its address at home with the id the hub
+ *  gave it. The first try makes iOS ask for "Lokaal netwerk"; until that is allowed the answer is simply no. */
+export async function opWifi(s: GevondenScherm, ms = 1500): Promise<boolean> {
+  if (!s.lokaal || !/^(10|172|192)\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{4,5}$/.test(s.lokaal)) return false;
+  const stop = new AbortController();
+  const klok = setTimeout(() => stop.abort(), ms);
+  try {
+    const r = await fetch(`http://${s.lokaal}/nuenzo`, { signal: stop.signal, cache: 'no-store' });
+    return r.ok && ((await r.json()) as { id?: string }).id === s.id;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(klok);
+  }
+}
+
+/** Ask a screen to pair; the person at the screen answers with a tap. */
+export function vraagKoppelen(hub: string, scherm: GevondenScherm) {
+  return hubOpenbaar<Verzoek>(hub, '/api/app/verzoek', { platform, scherm: scherm.id });
+}
+/** The answer: still waiting, no, expired, or paired (then with the same answer as a code). A 404 means it is gone. */
+export async function verzoekStatus(hub: string, v: Verzoek): Promise<VerzoekStatus> {
+  try {
+    return await hubOpenbaar<VerzoekStatus>(hub, '/api/app/verzoek/status', { platform, verzoek: v.verzoek, geheim: v.geheim });
+  } catch (e) {
+    if (e instanceof HubFout && e.status === 404) return { status: 'onbekend' };
+    throw e;
+  }
+}
+
+/** "denver PFF-1081" → "Denver PFF-1081": how the app names the frame it found. */
+export function modelNaam(model?: string) {
+  const m = (model ?? '').trim();
+  if (!m) return 'Scherm';
+  return m.charAt(0).toUpperCase() + m.slice(1);
 }
 
 const base64url = (b: Uint8Array) => {

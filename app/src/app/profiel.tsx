@@ -64,7 +64,7 @@ export default function ProfielScherm() {
         <View style={st.kop}>
           {klaar ? <Avatar profiel={profiel} size={120} /> : <Skelet><Blok breedte={120} hoogte={120} rond={60} /></Skelet>}
           <T v="title" style={st.midden}>{klaar ? profiel.naam : ' '}</T>
-          <T v="subhead" kleur={C.muted} style={st.midden}>Zo staat ze op de fotolijst en het scherm.</T>
+          <T v="subhead" kleur={C.muted} style={st.midden}>Zo staat ze op het scherm.</T>
         </View>
 
         <Groep titel="Foto">

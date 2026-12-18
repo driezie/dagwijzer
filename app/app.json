@@ -2,7 +2,7 @@
   "expo": {
     "name": "NuenZo",
     "slug": "dagwijzer",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dagwijzer",
@@ -17,7 +17,12 @@
         "CFBundleDevelopmentRegion": "nl",
         "CFBundleLocalizations": [
           "nl"
-        ]
+        ],
+        "NSLocalNetworkUsageDescription": "NuenZo kijkt op je wifi of het scherm in de buurt is, zodat je je telefoon kunt koppelen.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -53,8 +58,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "NuenZo gebruikt je foto's alleen als je zelf foto's kiest voor de fotolijst.",
-          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "photosPermission": "NuenZo gebruikt je foto's alleen als je zelf foto's kiest voor het scherm.",
+          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor het scherm en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false
         }
       ],
@@ -69,11 +74,12 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor de fotolijst en om de koppelcode op het scherm te scannen.",
+          "cameraPermission": "NuenZo gebruikt de camera om foto's te maken voor het scherm en om de koppelcode op het scherm te scannen.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "./plugins/lokaal-netwerk"
     ],
     "experiments": {
       "typedRoutes": true,

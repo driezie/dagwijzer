@@ -12,8 +12,8 @@ import { dagEnDagdeel, uur } from '@/lib/format';
 import { type Bron, type Gekozen, grenzen, huidigVerzoek, vormVan, werkkopie, wordtVaag } from '@/lib/uitsnede';
 
 const WOORDEN = {
-  fotolijst: { titel: 'Zo komt hij op de fotolijst', klaar: 'Versturen', label: 'Voorbeeld van de foto op de fotolijst' },
-  verjaardag: { titel: 'Zo komt hij op de fotolijst', klaar: 'Bewaren', label: 'Voorbeeld van de foto op de fotolijst' },
+  fotolijst: { titel: 'Zo komt hij op het scherm', klaar: 'Versturen', label: 'Voorbeeld van de foto op het scherm' },
+  verjaardag: { titel: 'Zo komt hij op het scherm', klaar: 'Bewaren', label: 'Voorbeeld van de foto op het scherm' },
   profiel: { titel: 'Zo staat ze op de schermen', klaar: 'Bewaren', label: 'Voorbeeld van de ronde foto' },
 } as const;
 

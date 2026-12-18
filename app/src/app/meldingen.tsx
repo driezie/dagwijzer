@@ -12,12 +12,12 @@ import type { Meldingen } from '@/lib/types';
 const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
   { key: 'antwoord', titel: 'Oma antwoordt' },
   { key: 'gelezen', titel: 'Oma heeft gelezen' },
-  { key: 'storing', titel: 'Fotolijst offline' },
+  { key: 'storing', titel: 'Scherm offline' },
   { key: 'foto', titel: 'Nieuwe foto' },
   { key: 'bericht', titel: 'Iemand stuurt een bericht' },
   { key: 'meekijken', titel: 'Iemand kijkt mee' },
   { key: 'agenda', titel: 'Afspraak verstopt' },
-  { key: 'slaap', titel: 'Fotolijst slaapt en is wakker' },
+  { key: 'slaap', titel: 'Scherm slaapt en is wakker' },
 ];
 
 // Push notifications for this phone. The hub keeps the choice per phone (docs/API.md §6).
