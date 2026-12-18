@@ -4,6 +4,9 @@
 // and "nieuw" (every screen set up from the app, any household) in updates/nieuw/.
 // Never give a screen of another household the "lijst" channel: that kiosk.apk is built with oma's hub address and
 // frame key inside, so the screen would become a second copy of oma's frame.
+// A page bundle may carry a signature (X-Handtekening, made by kiosk/updatesleutel.mjs on Jelte's pc). The hub only
+// stores and serves it: it has no private key, so it cannot sign a bundle of its own. Kiosks with a key refuse
+// bundles without a valid signature.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -40,9 +43,11 @@ export async function publishUpdate(req, kind, channel = 'tablet') {
   if (kind === 'www') {
     const version = String(req.headers['x-versie'] || '').replace(/[^A-Za-z0-9._-]/g, '');
     if (!version || data.subarray(0, 2).toString() !== 'PK') throw new Error('versie of zip ontbreekt');
+    const signature = String(req.headers['x-handtekening'] || '').trim().toLowerCase();
+    if (signature && !/^[0-9a-f]{16,512}$/.test(signature)) throw new Error('handtekening ongeldig');
     fs.writeFileSync(path.join(dir, 'www.zip'), data);
-    fs.writeFileSync(path.join(dir, 'www.json'), JSON.stringify({ versie: version, sha256: hash, grootte: data.length, tijd: Date.now() }));
-    log(`Nieuwe Dagwijzer-versie klaargezet (${channel}): ${version}`);
+    fs.writeFileSync(path.join(dir, 'www.json'), JSON.stringify({ versie: version, sha256: hash, grootte: data.length, tijd: Date.now(), ...(signature && { handtekening: signature }) }));
+    log(`Nieuwe Dagwijzer-versie klaargezet (${channel}): ${version}${signature ? ', ondertekend' : ', niet ondertekend'}`);
   } else {
     const versionCode = Number(req.headers['x-versie-code']);
     if (!Number.isInteger(versionCode) || versionCode < 1 || data.subarray(0, 2).toString() !== 'PK') throw new Error('versiecode of apk ontbreekt');

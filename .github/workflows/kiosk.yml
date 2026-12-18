@@ -5,6 +5,9 @@
 #   KIOSK_CONFIG_JSON   de volledige inhoud van kiosk/config.local.json, mét "updateToken" (= UPDATE_TOKEN op de hub)
 #   KIOSK_KEYSTORE_B64  kiosk/sleutel/dagwijzer.keystore als base64 (PowerShell:
 #                       [Convert]::ToBase64String([IO.File]::ReadAllBytes("kiosk\sleutel\dagwijzer.keystore")) | Set-Clipboard)
+#   KIOSK_UPDATE_SLEUTEL de geheime sleutel waarmee elke pagina-update ondertekend wordt: de inhoud van
+#                       ~/.config/dagwijzer/update-sleutel.pem. Nodig zodra kiosk/update-sleutel.pub.pem in git staat;
+#                       zonder dit secret stopt het publiceren (zonder handtekening nemen de schermen de pagina niet aan).
 name: Kiosk publiceren
 
 on:
@@ -77,6 +80,8 @@ jobs:
         run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py
 
       - name: Naar de hub sturen
+        env:
+          DAGWIJZER_UPDATE_SLEUTEL: ${{ secrets.KIOSK_UPDATE_SLEUTEL }}
         run: python3 kiosk/publiceer.py ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
 
       # The Denver photo frame (wit.html): own build with config.frameo.json, channel "lijst" on the hub
@@ -84,6 +89,8 @@ jobs:
         run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py --config config.frameo.json
 
       - name: Fotolijst naar de hub sturen
+        env:
+          DAGWIJZER_UPDATE_SLEUTEL: ${{ secrets.KIOSK_UPDATE_SLEUTEL }}
         run: python3 kiosk/publiceer.py --config config.frameo.json ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
 
       # Screens set up through the app: build without any key (config.nuenzo.json), channel "nieuw" on the hub.
@@ -92,6 +99,8 @@ jobs:
         run: VERSIE_CODE=$(( $(date +%s) / 60 )) python3 kiosk/bouw.py --config config.nuenzo.json
 
       - name: Nieuwe schermen naar de hub sturen
+        env:
+          DAGWIJZER_UPDATE_SLEUTEL: ${{ secrets.KIOSK_UPDATE_SLEUTEL }}
         run: python3 kiosk/publiceer.py --config config.nuenzo.json ${{ steps.app.outputs.app == 'true' && '--app' || '' }}
 
       - uses: actions/upload-artifact@v4

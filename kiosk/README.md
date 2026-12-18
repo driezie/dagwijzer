@@ -49,6 +49,39 @@ python publiceer.py --app    # ook de app zelf; verhoog eerst "versieCode" in co
 
 De tablet haalt de update direct op (de hub stuurt een opdracht mee), en anders uiterlijk binnen 30 minuten.
 
+## Ondertekende pagina-updates
+
+Elke `www.zip` gaat met een handtekening naar de hub. Een app met de publieke sleutel erin neemt alleen een pagina aan
+die met jouw eigen sleutel ondertekend is. Wie de hub overneemt, kan zo geen eigen code op de schermen zetten: de hub
+geeft de handtekening alleen door en kan er zelf geen maken. De app zelf (`kiosk.apk`) was al veilig, omdat Android
+dezelfde ondertekeningssleutel eist.
+
+Eenmalig de sleutel maken (Node nodig):
+
+```powershell
+cd kiosk
+python publiceer.py --maak-sleutel
+```
+
+- De geheime sleutel komt in `~/.config/dagwijzer/update-sleutel.pem`, buiten git. Maak er een back-up van (bijvoorbeeld
+  in je wachtwoordkluis). Kwijt betekent dat elk scherm eerst een nieuwe app nodig heeft voordat het weer een pagina aanneemt.
+- De publieke sleutel komt in `kiosk/update-sleutel.pub.pem`. Die mag en moet in git: `bouw.py` zet hem in elke app.
+- Publiceren gaat daarna zoals altijd (`python publiceer.py ...`); het script ondertekent vanzelf. Heeft de build een
+  sleutel maar vindt het script de geheime sleutel niet, dan stuurt het niets.
+- GitHub Actions publiceert bij elke push naar `main`. Zet daarvoor de inhoud van `update-sleutel.pem` in het secret
+  `KIOSK_UPDATE_SLEUTEL`, of publiceer alleen nog met de hand. Zonder dat secret stopt de workflow bij het publiceren.
+
+Wat het scherm doet:
+
+- Een app zonder sleutel (gebouwd voor deze wijziging) werkt zoals eerst en kijkt niet naar de handtekening.
+- Een app met sleutel slaat een pagina zonder geldige handtekening over, of een ondertekende pagina van een eerdere dag
+  (terugzetten). De huidige pagina blijft dan staan en de reden staat in de log en op de beheerpagina
+  ("Update ... geweigerd: ..."). Bij de volgende ronde kijkt het scherm opnieuw, dus een goede pagina komt daarna gewoon door.
+- De beheerpagina van de hub toont bij "Klaargezet" of de pagina ondertekend is.
+
+Testen: `node kiosk/test/handtekening.mjs` (een geldige, een geknoeide en een niet ondertekende bundel, met een
+wegwerpsleutel) en `node hub/test/huishoudens.mjs`.
+
 ## Eerste installatie (eenmalig, via USB)
 
 1. Wis de tablet (fabrieksreset), voeg **geen** Google-account toe, en zet USB-foutopsporing aan.

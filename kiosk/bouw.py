@@ -87,6 +87,16 @@ def main():
             cfg[k] = lokaal[v[1:]]
     versie = cfg.get('versie', '1.0')
     code = int(os.environ.get('VERSIE_CODE') or cfg.get('versieCode', 1))
+    # Public key for page updates (see updatesleutel.mjs): with it, the app only takes a www.zip signed with
+    # Jelte's own key. Without the file the app works as before.
+    sleutel_pad = os.path.join(HIER, 'update-sleutel.pub.pem')
+    if os.path.exists(sleutel_pad):
+        import base64
+        pem = open(sleutel_pad, encoding='ascii').read()
+        der = base64.b64decode(''.join(l for l in pem.splitlines() if l and not l.startswith('-----')))
+        cfg['updateSleutel'] = der.hex()
+    else:
+        print('Let op: geen update-sleutel.pub.pem, deze app neemt ook niet-ondertekende pagina-updates aan')
     cfg['versieCode'] = code
 
     shutil.rmtree(WERK, ignore_errors=True)
@@ -108,7 +118,7 @@ def main():
     with zipfile.ZipFile(os.path.join(UIT, 'www.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(glob.glob(os.path.join(www, '**', '*'), recursive=True)):
             if os.path.isfile(f): z.write(f, os.path.relpath(f, www).replace(os.sep, '/'))
-    json.dump({'wwwVersie': cfg['wwwVersie'], 'versieCode': code, 'versie': versie},
+    json.dump({'wwwVersie': cfg['wwwVersie'], 'versieCode': code, 'versie': versie, 'updateSleutel': cfg.get('updateSleutel', '')},
               open(os.path.join(UIT, 'versie.json'), 'w', encoding='utf-8'))
 
     exe = lambda naam: os.path.join(BT, naam.replace('.exe', EXE).replace('.bat', BAT))
