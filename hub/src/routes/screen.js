@@ -15,7 +15,7 @@ import { profileView, sendProfilePhoto } from '../features/profile.js';
 import { calendarForScreens, hideAppointment } from '../features/calendar.js';
 import { handleAnswer, handleMessageStatus } from '../features/messages.js';
 import { CHANNELS, sendUpdateFile, updateInfo } from '../features/updates.js';
-import { frameSendsPicture, frameWaitsForLive } from '../realtime/live.js';
+import { frameSendsPicture, frameWaitsForLive, watchTextFor } from '../realtime/live.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -141,7 +141,8 @@ async function frameRoutes(req, res, url, h, screenId, reply) {
     handleMessageStatus(h, info, 'fotolijst');
     const commands = takeFrameCommands(h, screenId);
     h.save();
-    return reply(200, { opdrachten: commands, serverTijd: Date.now() });
+    // meekijken: the text for the bar on the screen while someone watches live, or null (also when the stream is down)
+    return reply(200, { opdrachten: commands, serverTijd: Date.now(), meekijken: watchTextFor(h, screenId) });
   }
   // The frame turns its screen off for the night until 'tot' (its own setting): the app shows that instead of
   // "not reachable", and the hub does not report it offline meanwhile. At most 14 hours ahead.

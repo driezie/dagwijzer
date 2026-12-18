@@ -564,6 +564,7 @@ const DW = (() => {
       });
       if (r.ok) {
         const j = await r.json();
+        if ('meekijken' in j) toonMeekijken(j.meekijken);
         (j.opdrachten || []).forEach((o) => { voerUit(o); window.dispatchEvent(new CustomEvent('dw-opdracht', { detail: o })); });
         if ((j.opdrachten || []).length && naRun) naRun();
         // A new message: tell the hub at once that it arrived (berichtOntvangen), not 10 seconds later
@@ -572,6 +573,39 @@ const DW = (() => {
     } catch (e) { console.error(`Hartslag mislukt: ${e && e.message ? e.message : e}`); }
     if (hartslagBezig === deze) hartslagBezig = null;
     if (nogEens) hartslag();
+  }
+
+  // ── Someone watches this screen live (from the app or the admin page): a calm bar at the top says who ──
+  // The hub sends the text ("Jelte kijkt mee") over the stream at every change and with every heartbeat; null takes
+  // the bar away. Without word from the hub for a minute it goes too: then nobody can watch either.
+  // Taps go through the bar, so it never stands in the way.
+  let meekijkBalk = null, meekijkKlok = null;
+  function toonMeekijken(tekst) {
+    clearTimeout(meekijkKlok);
+    if (!tekst) { if (meekijkBalk) meekijkBalk.hidden = true; return; }
+    if (!meekijkBalk) {
+      const stijl = document.createElement('style');
+      // Top left: on the frame (wit.html) that is the light side with the clock, where the eye goes first
+      stijl.textContent = '.dw-meekijken { position: fixed; top: 0; left: var(--rand, 4vmin); z-index: 900;' +
+        ' display: flex; align-items: center; gap: 1.5vmin; max-width: 60vw; padding: 1.5vmin 3vmin;' +
+        ' border: 1px solid rgba(255,255,255,.4); border-top: 0; border-radius: 0 0 2vmin 2vmin;' +
+        ' background: var(--zwart, #0E3550); color: #FFFFFF; font: 700 2.75vmin/1.25 var(--font, system-ui, sans-serif);' +
+        ' text-wrap: balance; pointer-events: none; }' +
+        ' .dw-meekijken[hidden] { display: none; }' +
+        ' .dw-meekijken svg { width: 3.5vmin; height: 3.5vmin; flex: none; }';
+      document.head.appendChild(stijl);
+      meekijkBalk = document.createElement('div');
+      meekijkBalk.className = 'dw-meekijken';
+      meekijkBalk.setAttribute('role', 'status');
+      meekijkBalk.hidden = true;
+      // An eye: someone looks along
+      meekijkBalk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span></span>';
+      document.body.appendChild(meekijkBalk);
+    }
+    meekijkBalk.lastChild.textContent = String(tekst).slice(0, 120);
+    if (meekijkBalk.hidden) { meekijkBalk.hidden = false; beweeg(meekijkBalk, [{ opacity: 0 }, { opacity: 1 }], 300); }
+    meekijkKlok = setTimeout(() => toonMeekijken(null), 60000);
   }
 
   // ── Changes from the hub straight away: the live stream (WebSocket /stroom), or the long poll at /api/tablet/wacht ──
@@ -619,6 +653,7 @@ const DW = (() => {
         wacht();
         let j = null;
         try { j = JSON.parse(e.data); } catch (x) { return; }
+        if (j && j.type === 'meekijken') { toonMeekijken(j.tekst); return; }
         if (!j || j.type !== 'wijziging') return;
         stroomOpen = true; pauze = 2000;
         const nieuw = nieuweDelen(j.delen);
@@ -904,7 +939,7 @@ const DW = (() => {
     } catch (e) { /* no sound possible */ }
   }, { passive: true });
 
-  return { hubFetch, verversLijst, inUit, zachtNieuw, beweeg, RUSTIG, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start,
+  return { hubFetch, verversLijst, inUit, zachtNieuw, beweeg, RUSTIG, nu, berichten, berichtGelezen, geluid, markeerGelezen, beantwoord, vandaag, logisch, DAGEN, MAANDEN, afvinkStatus, zetAfvink, dagdeel, tijdInWoorden, digitaal, dagNaam, datum, volledigeDatum, cap, DAGDELEN, status, hoeLang, analogeKlok, start, toonMeekijken,
     get BERICHT() { const h = hubBericht(); return h !== undefined ? h : BERICHT; },
     get HUB() { return HUB; },
     get WEER() { return WEER; },
