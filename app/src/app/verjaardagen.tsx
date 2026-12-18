@@ -42,7 +42,7 @@ export default function VerjaardagenScherm() {
 
   return (
     <Pagina titel="Verjaardagen" terug vernieuw={vernieuw} bezig={bezig && !!data}
-      intro="Kies per verjaardag een eigen foto. Op de verjaardag laat de fotolijst die foto zien. De foto hoort bij de naam, dus volgend jaar staat hij er weer.">
+      intro="Kies per verjaardag een eigen foto. Op de verjaardag laat het scherm die foto zien. De foto hoort bij de naam, dus volgend jaar staat hij er weer.">
       <Melding tekst={fout && !data ? fout : null} fout />
       {!data && bezig ? <SkeletGroep rijen={[3]} /> : null}
       {data ? (

@@ -58,10 +58,16 @@ try {
   const kop = await json(await post('/api/app/koppel', { code: code.j.code.toLowerCase(), naam: 'Jelte', platform: 'ios' }));
   check('code van het scherm koppelt de telefoon', kop.status === 200 && /^dwa_/.test(kop.j.sleutel || ''), JSON.stringify(kop));
   check('eerste telefoon is eigenaar van een nieuw scherm', kop.j.nieuwScherm === true && kop.j.apparaat.eigenaar === true, JSON.stringify(kop.j));
+  check('app hoort welk scherm hij vond', kop.j.scherm?.model === 'Denver PFF-1015', JSON.stringify(kop.j));
   const app = bij(kop.j.sleutel);
   const st1 = await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }));
   check('scherm ziet dat het gekoppeld is, en door wie', st1.j.gekoppeld === true && st1.j.naam === 'Jelte', JSON.stringify(st1.j));
+  check('scherm ziet met wat voor telefoon', st1.j.platform === 'ios', JSON.stringify(st1.j));
   check('scherm wacht tot de app klaar is met instellen', st1.j.klaar === false, JSON.stringify(st1.j));
+  check('nog niet gezegd voor wie het scherm is', st1.j.voor === null, JSON.stringify(st1.j));
+  await post('/api/beheer/profiel', { naam: 'Oma Truus' }, app);
+  const stVoor = (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(sleutel) }))).j;
+  check('scherm toont meteen voor wie het is, terwijl de app verder gaat', stVoor.voor === 'Oma Truus' && stVoor.klaar === false, JSON.stringify(stVoor));
   const cd1 = await json(await post('/api/tablet/aanmelden/code', {}, bij(sleutel)));
   check('ook na herladen blijft het scherm wachten', cd1.j.gekoppeld === true && cd1.j.klaar === false, JSON.stringify(cd1.j));
   // Without a name (the app asks it after pairing) the screen shows no stand-in name like "Telefoon"
@@ -89,6 +95,11 @@ try {
   const kc = await json(await post('/api/beheer/koppelcode', { naam: 'Sanne' }, app));
   const fam = await json(await post('/api/app/koppel', { code: kc.j.code, naam: 'Sanne', platform: 'android' }));
   check('familie koppelt met een gewone code, zonder eigenaar te worden', fam.status === 200 && !fam.j.apparaat.eigenaar && !fam.j.nieuwScherm, JSON.stringify(fam.j));
+  check('familie hoort voor wie het scherm is', fam.j.voor === 'Oma Truus', JSON.stringify(fam.j));
+  const lijstCode = await json(await post('/api/tablet/koppelcode', {}, bij(sleutel)));
+  const viaLijst = await json(await post('/api/app/koppel', { code: lijstCode.j.code, naam: '', platform: 'android' }));
+  check('code op dit scherm: app hoort welk scherm en voor wie', viaLijst.j.scherm?.model === 'Denver PFF-1015' && viaLijst.j.voor === 'Oma Truus', JSON.stringify(viaLijst.j));
+  await post('/api/app/uitloggen', {}, bij(viaLijst.j.sleutel));
   const zKop = await json(await post('/api/beheer/scherm/koppelen', { code: codeZ }, app));
   const stZ = (await json(await fetch(BASIS + '/api/tablet/aanmelden/status', { headers: bij(zonder) }))).j;
   check('door de eigenaar toegevoegd: het scherm toont de naam van de eigenaar', zKop.status === 200 && stZ.naam === 'Jelte', JSON.stringify(stZ));

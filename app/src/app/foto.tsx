@@ -11,7 +11,7 @@ import { geleden } from '@/lib/format';
 
 // One photo of the slideshow, big (sheet). Removing happens only here, never with a single tap in the grid.
 export default function FotoScherm() {
-  const { id, van, tijd, tekst } = useLocalSearchParams<{ id: string; van?: string; tijd?: string; tekst?: string }>();
+  const { id, van, tijd, tekst, beschrijving } = useLocalSearchParams<{ id: string; van?: string; tijd?: string; tekst?: string; beschrijving?: string }>();
   const { width, height } = useWindowDimensions();
   const [bezig, setBezig] = useState(false);
   const [verhouding, setVerhouding] = useState(4 / 3); // width / height, known once the photo has loaded
@@ -20,7 +20,7 @@ export default function FotoScherm() {
   const info = [van ? `Van ${van}` : null, tijd ? geleden(Number(tijd)) : null].filter(Boolean).join(', ');
 
   function weg() {
-    Alert.alert('Foto weghalen?', 'De foto verdwijnt van de fotolijst.', [
+    Alert.alert('Foto weghalen?', 'De foto verdwijnt van het scherm.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Weghalen', style: 'destructive', onPress: async () => {
         setBezig(true); setFout(null);
@@ -36,9 +36,10 @@ export default function FotoScherm() {
         contentFit="contain" cachePolicy="disk" recyclingKey={id} transition={200}
         onLoad={(e) => { if (e.source.width && e.source.height) setVerhouding(e.source.width / e.source.height); }}
         accessible accessibilityRole="image" accessibilityLabel={tekst ? `Foto: ${tekst}` : 'Foto'} />
-      {tekst || info ? (
+      {tekst || beschrijving || info ? (
         <View style={st.tekst}>
           {tekst ? <T v="headline">{tekst}</T> : null}
+          {beschrijving ? <T v="body">{beschrijving}</T> : null}
           {info ? <T v="subhead" kleur={C.muted}>{info}</T> : null}
         </View>
       ) : null}

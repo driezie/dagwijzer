@@ -32,6 +32,7 @@ export default function AfspraakScherm() {
   const [tijd, setTijd] = useState('10:00');
   const [duur, setDuur] = useState(60);
   const [locatie, setLocatie] = useState('');
+  const [beschrijving, setBeschrijving] = useState('');
   // Android shows its pickers as a dialog; iOS shows them in place (compact).
   const [open, setOpen] = useState<'dag' | 'tijd' | null>(null);
   const [bezig, setBezig] = useState(false);
@@ -42,7 +43,7 @@ export default function AfspraakScherm() {
     setBezig(true); setFout(null);
     try {
       await hub('/api/beheer/agenda/nieuw', {
-        titel: titel.trim(), datum, locatie: locatie.trim(),
+        titel: titel.trim(), datum, locatie: locatie.trim(), beschrijving: beschrijving.trim(),
         ...(soort === 'tijd' ? { tijd, eindTijd: klok(Math.min(minuten(tijd) + duur, 23 * 60 + 59)) } : {}),
       });
       router.back();
@@ -112,6 +113,8 @@ export default function AfspraakScherm() {
         ) : null}
 
         <Veld label="Plaats (mag leeg)" value={locatie} onChangeText={setLocatie} maxLength={120} placeholder="Bijvoorbeeld Dorpsstraat 12" />
+        <Veld label="Beschrijving (mag leeg)" uitleg="Staat op het scherm onder de afspraak." value={beschrijving} onChangeText={setBeschrijving}
+          maxLength={400} multiline placeholder="Bijvoorbeeld Pasje meenemen, Anna haalt je op" />
 
         <Melding tekst={fout} fout />
         <Knoppen>

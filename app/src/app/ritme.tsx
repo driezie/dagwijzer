@@ -37,7 +37,7 @@ export default function RitmeScherm() {
   }
 
   return (
-    <Pagina titel="Routines" terug intro="Vaste momenten op de fotolijst, naast de agenda."
+    <Pagina titel="Routines" terug intro="Vaste momenten op het scherm, naast de agenda."
       vernieuw={() => void laadRitme()} bezig={bezig && !!r}
       actie={r ? { label: 'Moment toevoegen', onPress: () => router.push({ pathname: '/moment', params: { i: '-1' } }) } : undefined}
       rechts={

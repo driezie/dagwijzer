@@ -57,6 +57,7 @@ public class Hoofd extends Activity {
     @Override
     protected void onCreate(Bundle opgeslagen) {
         super.onCreate(opgeslagen);
+        Buurt.start();  // a phone on the wifi can check that it sees this screen while it waits to be paired
         dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
         beheerder = new ComponentName(this, Beheerder.class);
 

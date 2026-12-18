@@ -24,7 +24,7 @@ const wanneer = (i: AgendaItem) => [
   i.heleDag ? 'Hele dag' : `${i.tijd}${i.eindTijd ? ` tot ${i.eindTijd}` : ''}`,
   i.locatie || null,
   i.verstopt ? 'Verstopt op het scherm' : null,
-].filter(Boolean).join(', ');
+].filter(Boolean).join(', ') + (i.beschrijving ? `\n${i.beschrijving}` : '');
 
 const kop = (iso: string, n: number) => {
   const lang = dagLang(iso);
@@ -73,7 +73,7 @@ export default function Agenda() {
   }
   function kies(i: AgendaItem) {
     if (i.verstopt) {
-      return vraag('Terugzetten op het scherm?', `"${i.titel}" was verstopt op de fotolijst.`, 'Terugzetten',
+      return vraag('Terugzetten op het scherm?', `"${i.titel}" was verstopt op het scherm.`, 'Terugzetten',
         () => void doe(i, '/api/beheer/agenda/terug', `${i.titel} staat weer op het scherm.`));
     }
     vraag('Afspraak weghalen?', `"${i.titel}" verdwijnt uit Google Agenda en van het scherm.${i.herhaalt ? ' Het is een terugkerende afspraak: alleen deze keer gaat weg.' : ''}`,

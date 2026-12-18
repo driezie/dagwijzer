@@ -39,7 +39,7 @@ export default function FotosScherm() {
         try { await stuurFoto(f, van); gelukt++; }
         catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); break; }
       }
-      if (gelukt) setMelding({ tekst: gelukt === 1 ? 'De foto staat erbij. De fotolijst laat hem binnen een paar minuten zien.' : `${gelukt} foto's staan erbij.` });
+      if (gelukt) setMelding({ tekst: gelukt === 1 ? 'De foto staat erbij. Het scherm laat hem binnen een paar minuten zien.' : `${gelukt} foto's staan erbij.` });
     } catch (e) {
       setMelding({ tekst: (e as Error).message, fout: true });
     } finally {
@@ -51,7 +51,7 @@ export default function FotosScherm() {
   async function deelLink() {
     const s = getSessie();
     if (!s || !data) return;
-    await Share.share({ message: `Stuur zelf foto's naar de fotolijst van oma met deze link: ${s.hub}/stuur#${data.familieToken}` });
+    await Share.share({ message: `Stuur zelf foto's naar het scherm van oma met deze link: ${s.hub}/stuur#${data.familieToken}` });
   }
 
   // Chosen in the options menu, which already says that the old link stops working.
@@ -63,7 +63,7 @@ export default function FotosScherm() {
 
   const fotos = data?.fotos ?? [];
   return (
-    <Pagina titel="Foto's" intro={data ? `${fotos.length} van de ${data.max} foto's op de fotolijst` : ' '} vernieuw={vernieuw} bezig={bezig && !!data}
+    <Pagina titel="Foto's" intro={data ? `${fotos.length} van de ${data.max} foto's op het scherm` : ' '} vernieuw={vernieuw} bezig={bezig && !!data}
       actie={{ label: "Foto's kiezen", onPress: () => void voegToe('rol'), bezig: !!voortgang }}
       rechts={
         <KnopGroep>
@@ -86,7 +86,7 @@ export default function FotosScherm() {
           <Lijst>
           {fotos.map((f) => (
             <Beweeg key={f.id}>
-            <Pressable onPress={() => router.push({ pathname: '/foto', params: { id: f.id, van: f.van, tijd: String(f.tijd), tekst: f.tekst } })}
+            <Pressable onPress={() => router.push({ pathname: '/foto', params: { id: f.id, van: f.van, tijd: String(f.tijd), tekst: f.tekst, beschrijving: f.beschrijving ?? '' } })}
               accessibilityRole="button" accessibilityLabel={`Foto${f.van ? ` van ${f.van}` : ''}, ${geleden(f.tijd)}${f.tekst ? `, ${f.tekst}` : ''}`}
               accessibilityHint="Opent de foto" style={({ pressed }) => pressed && { opacity: 0.8 }}>
               <Image source={beeldBron(`/api/beheer/foto/${f.id}.jpg`)} style={{ width: vak, height: vak, borderRadius: Radius.sm, backgroundColor: C.soft }}

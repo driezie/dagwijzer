@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
@@ -63,6 +64,14 @@ public class Brug {
     /** Pattern for the RGB light, see Lampje. Does nothing on devices without it. */
     @JavascriptInterface
     public void lampje(String json) { lampje.zet(json); }
+
+    /** Nearby on the wifi (see Buurt): this frame's address on the home network, or "" without wifi. */
+    @JavascriptInterface
+    public String buurtAdres() { return Buurt.adres(); }
+
+    /** The id the hub gave the screen while it waits to be paired; "" when it stops waiting. */
+    @JavascriptInterface
+    public void buurtId(String id) { Buurt.zetId(id); }
     String startPagina() {
         if (nogAanmelden()) return "welkom.html";
         String p = config.optString("start", "dagritme.html");
@@ -113,6 +122,8 @@ public class Brug {
             c.put("hubUrl", config.optString("hubUrl", ""));
             c.put("token", token());
             c.put("aanmelden", nogAanmelden());
+            // Which device this is (e.g. "denver PFF-1081"): a new screen sends it when it signs up, so the app can say what it found
+            c.put("model", (Build.BRAND + " " + Build.PRODUCT).trim());
             c.put("licht", config.optBoolean("licht", false));   // light mode for slow hardware
             c.put("lampje", Lampje.aanwezig());
             c.put("versie", config.optString("versie", "app") + " · web " + app.prefs().getString("wwwVersie", bundelVersie()));

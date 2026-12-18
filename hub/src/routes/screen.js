@@ -1,13 +1,14 @@
 // /api/tablet/*: the screens (old tablet, photo frames, test frame). The key decides the household;
 // a screen only ever reaches its own household and its own command queue.
 import { config } from '../config.js';
-import { bearer, clientIp, publicAddress, readBody, readJson, sendJson, textField } from '../http.js';
+import { bearer, clientIp, publicAddress, readBody, readJson, sendJson, sha256, textField } from '../http.js';
 import { screensSignedUp, windowOf, pairingCodesMade } from '../limits.js';
 import { screenOf } from '../auth.js';
 import { FILES, MAIN_FRAME_ID } from '../households/household.js';
 import { findScreen } from '../households/registry.js';
-import { findPendingScreen, isCodeShape, makePairingCode, makeScreenCode, normalizeCode, pairingCodeStatus, screenCodeOpen,
-  screenLinkedBy, screenReady, signUpScreen } from '../features/pairing.js';
+import { findPendingScreen, isCodeShape, linkedScreenStatus, makePairingCode, makeScreenCode, normalizeCode, pairingCodeStatus,
+  screenCodeOpen, signUpScreen } from '../features/pairing.js';
+import { answerRequest, screenStopsWaiting, screenWaits } from '../features/nearby.js';
 import { checkPage, frameName, frameSeen, frameSleeps, frameStatus, noteBattery, reportStatus, takeFrameCommands, wireSource } from '../features/screens.js';
 import { photoList, removePhoto, sendPhoto } from '../features/photos.js';
 import { birthdaysForScreens, sendBirthdayPhoto } from '../features/birthdays.js';
@@ -43,14 +44,23 @@ export async function screenRoutes(req, res, url) {
     console.log(new Date().toISOString(), 'Nieuw scherm meldt zich aan');
     return reply(200, { sleutel: signUpScreen(textField(info.model, 60)) });
   }
-  // The new screen: a code with QR to show (POST), and whether a phone used it (GET)
-  if (p === '/api/tablet/aanmelden/code' || p === '/api/tablet/aanmelden/status') {
+  // The new screen: a code with QR to show (POST), whether a phone used it or asks nearby (GET status),
+  // and its answer to a phone nearby, a tap on Ja or Nee (POST antwoord)
+  if (p === '/api/tablet/aanmelden/code' || p === '/api/tablet/aanmelden/status' || p === '/api/tablet/aanmelden/antwoord') {
     const linked = findScreen(bearer(req));
-    if (linked) return reply(200, { gekoppeld: true, klaar: screenReady(linked.screen), naam: screenLinkedBy(linked.household, linked.screen) });
+    if (linked) return reply(200, linkedScreenStatus(linked.household, linked.screen));
     // With sign-up off, a screen nobody set up counts as unknown: it gets no code (the page signs up again and waits)
     const pending = config.newScreensAllowed ? findPendingScreen(bearer(req)) : null;
     if (!pending) return reply(401, { fout: 'onbekend scherm' });
-    if (p.endsWith('/status')) return reply(200, { gekoppeld: false, verlopen: !screenCodeOpen(pending) });
+    if (p.endsWith('/status')) {
+      const near = screenWaits(`nieuw:${pending.id}`, clientIp(req), { kind: 'nieuw', pendingId: pending.id, model: pending.model || '', local: url.searchParams.get('lokaal') });
+      return reply(200, { gekoppeld: false, verlopen: !screenCodeOpen(pending), ...near });
+    }
+    if (p.endsWith('/antwoord')) {
+      if (method !== 'POST') return reply(405, { fout: 'alleen POST' });
+      const a = await readJson(req, 1000);
+      return reply(answerRequest(`nieuw:${pending.id}`, String(a.verzoek || ''), a.ja === true) ? 200 : 404, { ok: true });
+    }
     if (method !== 'POST') return reply(405, { fout: 'alleen POST' });
     const c = makeScreenCode(pending);
     return reply(200, { gekoppeld: false, code: c.code, verloopt: c.verloopt, link: `${publicAddress(req)}/k/${c.bare}` });
@@ -154,14 +164,22 @@ async function frameRoutes(req, res, url, h, screenId, reply) {
   if (p === '/api/tablet/koppelcode' && method === 'POST') {
     if (windowOf(pairingCodesMade, 3600e3).n >= 20) return reply(429, { fout: 'Even genoeg koppelcodes. Probeer het over een uur opnieuw.' });
     pairingCodesMade.n++;
-    const c = makePairingCode(h);
+    const c = makePairingCode(h, screenId);
     h.log('Koppelcode getoond op de fotolijst');
     return reply(200, { ...c, link: `${publicAddress(req)}/k/${normalizeCode(c.code)}` });
   }
+  // Whether the code was used, and (while it is open) whether a phone nearby looks or asks to pair
   if (p === '/api/tablet/koppelcode/status' && method === 'GET') {
     const code = normalizeCode(url.searchParams.get('code'));
     if (!isCodeShape(code)) return reply(400, { fout: 'ongeldige code' });
-    return reply(200, pairingCodeStatus(h, code));
+    const status = pairingCodeStatus(h, code), key = `lijst:${h.id}:${screenId}`;
+    if (status.gebruikt || status.verlopen) { screenStopsWaiting(key); return reply(200, { ...status, telefoon: false, verzoek: null }); }
+    const screen = h.state.screens.find((s) => s.id === screenId);
+    return reply(200, { ...status, ...screenWaits(key, clientIp(req), { kind: 'lijst', h, screenId, codeHash: sha256(code), model: (screen && screen.model) || '', local: url.searchParams.get('lokaal') }) });
+  }
+  if (p === '/api/tablet/koppel/antwoord' && method === 'POST') {
+    const a = await readJson(req, 1000);
+    return reply(answerRequest(`lijst:${h.id}:${screenId}`, String(a.verzoek || ''), a.ja === true) ? 200 : 404, { ok: true });
   }
   if (p === '/api/tablet/live/wacht' && method === 'GET') { frameWaitsForLive(h, screenId, res); return true; }
   // The frame reports what went wrong with live viewing, so it shows in the app and in the log

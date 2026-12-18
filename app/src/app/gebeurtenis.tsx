@@ -50,14 +50,14 @@ export default function GebeurtenisScherm() {
               {g.fotos.length ? g.fotos.map((foto) => (
                 <Pressable key={foto.id} accessibilityRole="button" accessibilityHint="Opent de foto"
                   accessibilityLabel={`Foto${foto.van ? ` van ${foto.van}` : ''}, ${uur(foto.tijd)}${foto.tekst ? `, ${foto.tekst}` : ''}`}
-                  onPress={() => router.push({ pathname: '/foto', params: { id: foto.id, van: foto.van, tijd: String(foto.tijd), tekst: foto.tekst } })}
+                  onPress={() => router.push({ pathname: '/foto', params: { id: foto.id, van: foto.van, tijd: String(foto.tijd), tekst: foto.tekst, beschrijving: foto.beschrijving ?? '' } })}
                   style={({ pressed }) => [st.foto, pressed && { opacity: 0.8 }]}>
                   <Image source={beeldBron(`/api/beheer/foto/${foto.id}.jpg`)} contentFit="cover" cachePolicy="disk" transition={200}
                     style={{ width: breed, height: breed * 0.75, borderRadius: Radius.md, backgroundColor: C.soft }} />
                   {foto.tekst ? <T v="body">{foto.tekst}</T> : null}
                   <T v="footnote" kleur={C.muted}>{foto.van ? `Van ${foto.van}, ` : ''}{datumTijd(foto.tijd)}</T>
                 </Pressable>
-              )) : <T v="body" kleur={C.muted}>{g.regels.length > 1 ? "Deze foto's staan" : 'Deze foto staat'} niet meer op de fotolijst.</T>}
+              )) : <T v="body" kleur={C.muted}>{g.regels.length > 1 ? "Deze foto's staan" : 'Deze foto staat'} niet meer op het scherm.</T>}
             </Section>
           ) : null}
 

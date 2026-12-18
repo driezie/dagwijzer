@@ -1,19 +1,19 @@
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Keuze, Melding, T } from '@/components/ui';
+import { Keuze, Melding, T, Veld } from '@/components/ui';
 import { GroepKnop, KnopGroep, RondeKnop } from '@/components/ui/balk';
 import { Button, ButtonRij, Chip } from '@/components/ui/kit';
-import { type KaderGreep, kaderHoogte, LIJSTRAND, UitsnedeKader, ZOOMSTAP } from '@/components/uitsnede-kader';
+import { type DiaTekst, type KaderGreep, kaderHoogte, LIJSTRAND, UitsnedeKader, ZOOMSTAP } from '@/components/uitsnede-kader';
 import { C, MaxWidth, Radius, Size, Space, stijlen } from '@/constants/theme';
 import { dagEnDagdeel, uur } from '@/lib/format';
 import { type Bron, type Gekozen, grenzen, huidigVerzoek, vormVan, werkkopie, wordtVaag } from '@/lib/uitsnede';
 
 const WOORDEN = {
-  fotolijst: { titel: 'Zo komt hij op de fotolijst', klaar: 'Versturen', label: 'Voorbeeld van de foto op de fotolijst' },
-  verjaardag: { titel: 'Zo komt hij op de fotolijst', klaar: 'Bewaren', label: 'Voorbeeld van de foto op de fotolijst' },
+  fotolijst: { titel: 'Zo komt hij op het scherm', klaar: 'Versturen', label: 'Voorbeeld van de foto op het scherm' },
+  verjaardag: { titel: 'Zo komt hij op het scherm', klaar: 'Bewaren', label: 'Voorbeeld van de foto op het scherm' },
   profiel: { titel: 'Zo staat ze op de schermen', klaar: 'Bewaren', label: 'Voorbeeld van de ronde foto' },
 } as const;
 
@@ -35,6 +35,8 @@ export default function UitsnedeScherm() {
   const [fouten, setFouten] = useState<Record<number, string>>({});
   const [zoomNu, setZoomNu] = useState(0);
   const [klok] = useState(() => ({ tijd: uur(Date.now()), dag: dagEnDagdeel(Date.now()) }));
+  // Title and description per photo, typed here and shown live on the preview (only for the slideshow)
+  const [teksten, setTeksten] = useState<Record<number, { tekst: string; beschrijving: string }>>({});
   const greep = useRef<KaderGreep>(null);
   const gekozen = useRef<Gekozen[]>([]);
   const afgerond = useRef(false);
@@ -74,10 +76,15 @@ export default function UitsnedeScherm() {
     if (router.canGoBack()) router.back();
     verzoek?.klaar(lijst);
   }
+  const tk = teksten[i] ?? { tekst: '', beschrijving: '' };
+  function zetTekst(veld: 'tekst' | 'beschrijving', waarde: string) {
+    setTeksten((t) => ({ ...t, [i]: { ...(t[i] ?? { tekst: '', beschrijving: '' }), [veld]: waarde } }));
+  }
   /** Keep this photo as it shows now; without a working copy (it failed) the whole photo. */
   function neemDeze() {
     const nu = werk?.i === i ? werk.bron : null;
-    gekozen.current.push(nu ? { bron: nu, deel: greep.current?.deel() ?? null } : { bron: fotos[i], deel: null });
+    const tekst = doel === 'fotolijst' ? { tekst: tk.tekst.trim(), beschrijving: tk.beschrijving.trim() } : {};
+    gekozen.current.push(nu ? { bron: nu, deel: greep.current?.deel() ?? null, ...tekst } : { bron: fotos[i], deel: null, ...tekst });
   }
   function verder() {
     if (laatste) klaar(gekozen.current);
@@ -103,6 +110,10 @@ export default function UitsnedeScherm() {
   const dicht = (a: number, b: number) => Math.abs(a - b) <= b * 0.005;
   const stand = g && dicht(zoomNu, g.past) ? 'hele' : g && dicht(zoomNu, g.vult) ? 'vul' : 'anders';
   const vaag = !!bron && wordtVaag(vorm, breed, zoomNu, bron.width, bron.height);
+  // What the frame will show over the photo: the slideshow's text, or the birthday slide
+  const dia: DiaTekst | undefined = doel === 'fotolijst'
+    ? { ...klok, titel: tk.tekst.trim(), beschrijving: tk.beschrijving.trim(), van: verzoek?.van ? `Van ${verzoek.van}, vandaag` : 'Vandaag' }
+    : doel === 'verjaardag' ? { ...klok, jarig: true, titel: verzoek?.naam ? `${verzoek.naam} is vandaag jarig` : 'Vandaag jarig' } : undefined;
 
   if (!verzoek) return null;
   return (
@@ -120,12 +131,12 @@ export default function UitsnedeScherm() {
         </View>
       </View>
 
-      <ScrollView style={st.vul} contentContainerStyle={st.inhoud} bounces={false} alwaysBounceVertical={false}>
+      <KeyboardAvoidingView style={st.vul} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={st.vul} contentContainerStyle={st.inhoud} bounces={false} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
         <View style={st.binnen}>
           <T v="title3">{woorden.titel}</T>
           {bron ? (
-            <UitsnedeKader ref={greep} bron={bron} vorm={vorm} breed={breed} opZoom={setZoomNu} label={woorden.label}
-              klok={doel === 'fotolijst' ? { ...klok, van: verzoek.van } : undefined} />
+            <UitsnedeKader ref={greep} bron={bron} vorm={vorm} breed={breed} opZoom={setZoomNu} label={woorden.label} dia={dia} />
           ) : (
             <View style={[st.laden, { width: vorm === 'rond' ? breed : pagina, height: hoog + (vorm === 'rond' ? 0 : LIJSTRAND * 2) }]}>
               {fout ? null : <ActivityIndicator color={C.muted} accessibilityLabel="Foto laden" />}
@@ -141,6 +152,14 @@ export default function UitsnedeScherm() {
             Knijp om in of uit te zoomen en sleep om de foto te verschuiven. Of tik op wat in het midden moet.
           </T>
           {vaag ? <Chip soort="let" label="Zo wordt de foto wat vaag op het scherm" /> : null}
+          {doel === 'fotolijst' ? (
+            <>
+              <Veld label="Titel" placeholder="Bijvoorbeeld Ontbijt met Lotte" value={tk.tekst} maxLength={80}
+                onChangeText={(t) => zetTekst('tekst', t)} returnKeyType="done" />
+              <Veld label="Beschrijving" uitleg="Op het scherm hoogstens twee regels, onder de titel." placeholder="Wat er op de foto gebeurt"
+                value={tk.beschrijving} maxLength={140} multiline onChangeText={(t) => zetTekst('beschrijving', t)} />
+            </>
+          ) : null}
           <Melding tekst={fout} fout />
         </View>
       </ScrollView>
@@ -155,6 +174,7 @@ export default function UitsnedeScherm() {
           </ButtonRij>
         ) : null}
       </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

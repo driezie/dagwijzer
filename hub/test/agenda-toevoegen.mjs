@@ -153,6 +153,25 @@ try {
   check('staat meteen op het scherm', (await screenItems(jelte.screen)).some((i) => i.titel === 'Kapper'));
   check('niet bij Kees', !(await screenItems(kees.screen)).some((i) => i.titel === 'Kapper'));
   check('niet op de fotolijst van oma', !(await screenItems(FRAME)).some((i) => i.titel === 'Kapper'));
+  check('zonder beschrijving: Google krijgt er geen', sent && !('description' in sent.body) && kapper && kapper.beschrijving === '', JSON.stringify(sent && sent.body));
+
+  console.log('Afspraak met beschrijving');
+  r = await call('/api/beheer/agenda/nieuw', { body: { titel: 'Tandarts', datum: tomorrow, tijd: '11:00',
+    beschrijving: '  Neem je   pasje mee.  \r\n\r\n\r\n\r\n  Jelte rijdt  ' }, key: jelte.phone });
+  check('Google krijgt de beschrijving, met regels en opgeruimd', r.status === 200 && received.at(-1).body.description === 'Neem je pasje mee.\n\nJelte rijdt', JSON.stringify(received.at(-1).body));
+  const tandarts = r.json.items.find((i) => i.id === r.json.id);
+  check('beschrijving staat in de app', tandarts && tandarts.beschrijving === 'Neem je pasje mee.\n\nJelte rijdt', JSON.stringify(tandarts));
+  check('beschrijving staat op het scherm', (await screenItems(jelte.screen)).some((i) => i.titel === 'Tandarts' && i.beschrijving === 'Neem je pasje mee.\n\nJelte rijdt'));
+  // Typed on Google's website: HTML, which becomes plain text with its line breaks
+  calendarsOf('jelte@example.com').primary.push({ id: 'website', status: 'confirmed', summary: 'Bingo', start: { dateTime: `${tomorrow}T15:00:00+01:00` },
+    end: { dateTime: `${tomorrow}T16:00:00+01:00` }, description: '<b>Eerst</b> koffie<br>Daarna&nbsp;de bus &amp; terug<br><br><br>Tot &#39;s avonds' });
+  a = (await call('/api/beheer/agenda/vernieuw', { body: {}, key: jelte.phone })).json;
+  const bingo = a.items.find((i) => i.titel === 'Bingo');
+  check('beschrijving van de website van Google: gewone tekst met regels', bingo && bingo.beschrijving === 'Eerst koffie\nDaarna de bus & terug\n\nTot \'s avonds', JSON.stringify(bingo));
+  const lang = 'Naar de verjaardag van tante Riek in het buurthuis aan de Kerkstraat, met koffie en taart en daarna samen eten bij Anna';
+  r = await call('/api/beheer/agenda/nieuw', { body: { titel: lang, datum: tomorrow, tijd: '17:00' }, key: jelte.phone });
+  check('lange naam blijft heel, in de app en op het scherm', r.status === 200 && r.json.items.some((i) => i.titel === lang)
+    && (await screenItems(jelte.screen)).some((i) => i.titel === lang), String(lang.length));
 
   console.log('Afspraak met eindtijd en hele dag');
   r = await call('/api/beheer/agenda/nieuw', { body: { titel: 'Dagbesteding', datum: tomorrow, tijd: '09:00', eindTijd: '12:15' }, key: jelte.phone });
@@ -172,6 +191,7 @@ try {
   };
   await bad({ titel: '   ', datum: tomorrow }, /naam/, 'zonder naam');
   await bad({ titel: 'x'.repeat(121), datum: tomorrow }, /te lang/, 'te lange naam');
+  await bad({ titel: 'Iets', datum: tomorrow, beschrijving: 'x'.repeat(401) }, /beschrijving is te lang/, 'te lange beschrijving');
   await bad({ titel: 'Iets', datum: '2026-02-30' }, /Kies een dag/, 'datum die niet bestaat');
   await bad({ titel: 'Iets', datum: day(-2) }, /voorbij/, 'dag in het verleden');
   await bad({ titel: 'Iets', datum: day(400) }, /binnen een jaar/, 'meer dan een jaar vooruit');

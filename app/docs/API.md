@@ -36,7 +36,8 @@ Een ongeldige of ingetrokken sleutel geeft `401 { fout: 'niet ingelogd' }`; de a
 → `200 { code: 'K7QM-3XPA', verloopt: <ms epoch> }`
 
 - 8 tekens uit `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (geen 0/O/1/I/L), getoond als `XXXX-XXXX`.
-- 10 minuten geldig, **eenmalig**. Maximaal 5 open codes tegelijk; de oudste vervalt.
+- 10 minuten geldig, **eenmalig**. Maximaal 5 open codes tegelijk; de oudste vervalt. Een code die op de fotolijst
+  staat (`POST /api/tablet/koppelcode`) is een half uur geldig: alleen wie in de kamer is ziet hem.
 - Hub bewaart alleen de hash (in het geheugen mag, verloopt toch snel).
 - Log: `Koppelcode gemaakt voor <naam>`.
 
@@ -44,7 +45,9 @@ Een ongeldige of ingetrokken sleutel geeft `401 { fout: 'niet ingelogd' }`; de a
 `POST /api/app/koppel` body `{ code: string, naam: string, platform: 'ios' | 'android' | 'web' }`
 - `code`: hoofdletterongevoelig, streepje en spaties worden genegeerd.
 - `naam`: naam van de telefoon/persoon, max 40 tekens (de app vraagt "Hoe heet je?").
-→ `200 { sleutel: 'dwa_...', apparaat: { id, naam } }`
+→ `200 { sleutel: 'dwa_...', apparaat: { id, naam }, voor, scherm? }`
+  - `voor`: voor wie de schermen van dit gezin zijn (profielnaam, standaard `'Oma'`).
+  - `scherm: { model }`: alleen als de code op een fotolijst stond (`POST /api/tablet/koppelcode`); `model` mag leeg zijn.
 → `401 { fout: 'Deze code klopt niet of is verlopen.' }` (na 1 s vertraging)
 → `429 { fout: 'Te veel pogingen. Probeer het over 10 minuten opnieuw.' }` (zelfde rem als `/login`: 5 per 10 min per IP)
 
@@ -54,7 +57,7 @@ Log: `Telefoon gekoppeld: <naam> (<platform>)`.
 Alleen als de hub `NIEUWE_SCHERMEN=aan` heeft; anders geeft aanmelden `403` en code en status `401` voor een scherm dat
 nog niemand instelde. Een scherm zonder ingebouwde sleutel (kiosk-config `"aanmelden": true`) meldt zich zelf aan en toont een code met QR
 (`welkom.html`). Diezelfde `POST /api/app/koppel` werkt dan ook met die code:
-→ `200 { sleutel, apparaat: { id, naam, eigenaar: true }, nieuwScherm: true }`: deze telefoon heeft het scherm ingesteld
+→ `200 { sleutel, apparaat: { id, naam, eigenaar: true }, nieuwScherm: true, scherm: { model } }`: deze telefoon heeft het scherm ingesteld
 en is de **eigenaar**. De app vraagt daarna ook voor wie het scherm is (`POST /api/beheer/profiel { naam }`).
 Het scherm blijft de welkomstpagina tonen tot de app na de laatste stap `POST /api/beheer/scherm/klaar` stuurt
 (app-sleutel; geldt voor de schermen die deze telefoon heeft gekoppeld) → `{ ok, schermen }`.
@@ -69,10 +72,40 @@ Routes van het scherm zelf (CORS open, geen cookie):
 |---|---|
 | Aanmelden, eigen sleutel krijgen (max 10 per uur) | `POST /api/tablet/aanmelden` `{ model? }` → `{ sleutel: 'dws_...' }` |
 | Code met QR tonen, 30 minuten | `POST /api/tablet/aanmelden/code` (Bearer `dws_`) → `{ code, verloopt, link }` |
-| Al ingesteld? | `GET /api/tablet/aanmelden/status` (Bearer `dws_`) → `{ gekoppeld, klaar?, naam? }` (`klaar: false`: de app is nog bezig) |
+| Al ingesteld? | `GET /api/tablet/aanmelden/status` (Bearer `dws_`) → `{ gekoppeld, klaar?, naam?, platform?, voor? }` (`klaar: false`: de app is nog bezig; `naam`: de naam die de telefoon nu heeft, `null` zolang de app hem nog niet vroeg; `voor`: zodra de eigenaar zei voor wie het scherm is) |
 
 Zodra het scherm is ingesteld, werkt zijn `dws_`-sleutel overal waar de sleutel van de fotolijst werkt. Een scherm dat
 binnen een dag niemand instelt, vergeet de hub. `apparaten` en `/api/app/ik` hebben een veld `eigenaar`.
+
+### In de buurt (zelfde wifi, zonder code)
+Een scherm dat wacht, is te vinden door een telefoon op hetzelfde netwerk: een nieuw scherm op `welkom.html`, of een
+fotolijst met het blad "Telefoon koppelen" open. "Zelfde netwerk" is hetzelfde publieke adres (thuis), of bij een lokaal
+adres dezelfde /24 (IPv4) of /64 (IPv6). Het scherm moet altijd zelf op Ja tikken: een vreemde op hetzelfde publieke
+adres (gedeelde wifi, CGNAT) kan zo niets koppelen. De lijst bevat geen namen. Code in `hub/src/features/nearby.js`.
+
+Routes van de app (niet ingelogd; `platform` is `'ios' | 'android' | 'web'`):
+
+| Wat | Route |
+|---|---|
+| Zoeken (max 120 per minuut per adres) | `POST /api/app/zoek` `{ platform }` → `{ schermen: [{ id, model, soort: 'nieuw' \| 'lijst', lokaal }] }` (`lokaal`: het adres van het scherm thuis, `null` bij een oudere lijst) |
+| Vragen (max 10 per 10 minuten per adres) | `POST /api/app/verzoek` `{ platform, scherm, naam? }` → `{ verzoek, geheim, verloopt }`; 404 als het scherm niet meer wacht |
+| Antwoord ophalen (elke seconde) | `POST /api/app/verzoek/status` `{ platform, verzoek, geheim }` → `{ status: 'wacht' \| 'nee' \| 'verlopen' }`, of bij Ja meteen gekoppeld: `{ status: 'gekoppeld', ...zelfde antwoord als /api/app/koppel }`; 404 `{ status: 'onbekend' }` |
+
+Een verzoek leeft 90 seconden; een nieuwer verzoek voor hetzelfde scherm vervangt het oude. Het antwoord is eenmalig
+op te halen. Bij `soort: 'nieuw'` wordt de telefoon eigenaar (`nieuwScherm: true`), bij `'lijst'` lid van het huishouden
+van die fotolijst (`voor`, `scherm`), en telt de open code van de fotolijst als gebruikt.
+
+Wat het scherm ziet: `GET /api/tablet/aanmelden/status` en `GET /api/tablet/koppelcode/status` geven ook
+`{ telefoon, verzoek }`: `telefoon: true` als een telefoon de laatste 5 seconden zocht, `verzoek: { id, platform, naam } | null`.
+Het scherm antwoordt met `POST /api/tablet/aanmelden/antwoord` (nieuw scherm) of `POST /api/tablet/koppel/antwoord`
+(fotolijst) `{ verzoek, ja: boolean }`. Een scherm geldt als wachtend zolang het de laatste 15 seconden zijn status vroeg.
+
+Controle op de wifi (vanaf app 1.0.2): het scherm geeft bij zijn status `?lokaal=192.168.1.20:8467` mee (het adres
+van de kiosk thuis, `Buurt.java`; alleen privé-IPv4 met poort komt door) en krijgt `buurt` terug, het `id` van deze
+wacht. De kiosk geeft dat id op `GET http://<lokaal>/nuenzo` → `{ id }`, alleen zolang het scherm wacht (anders 404).
+De app vraagt dat op en toont een scherm met `lokaal` pas als het daar met hetzelfde `id` antwoordt. Op iOS vraagt
+die eerste poging "Lokaal netwerk" (`NSLocalNetworkUsageDescription`); Android staat daarvoor gewoon http toe
+(`plugins/lokaal-netwerk.js`). Een scherm zonder `lokaal` (oudere kiosk) telt op het publieke adres alleen.
 
 ## 3. Koppelen met Google
 
@@ -160,7 +193,7 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Dagritme lezen en bewaren | `GET` / `POST /api/beheer/ritme` |
 | Agenda (verstopte afspraken met `verstopt: true`, elke afspraak met `id`) | `GET /api/beheer/agenda` |
 | Verstopte afspraak weer op de schermen | `POST /api/beheer/agenda/terug` `{ id }` |
-| Afspraak toevoegen in Google Agenda (`toevoegen.kan` in `GET /api/beheer/agenda`) | `POST /api/beheer/agenda/nieuw` `{ titel, datum, tijd?, eindTijd?, locatie? }` → agenda + `{ id }` |
+| Afspraak toevoegen in Google Agenda (`toevoegen.kan` in `GET /api/beheer/agenda`) | `POST /api/beheer/agenda/nieuw` `{ titel, datum, tijd?, eindTijd?, locatie?, beschrijving? }` (beschrijving hoogstens 400 tekens, met regels) → agenda + `{ id }` |
 | Afspraak weghalen uit Google Agenda (alleen met `weghalen: true`; bij `herhaalt` alleen deze keer) | `POST /api/beheer/agenda/weg` `{ id }` → agenda |
 | Screenshot van de tablet | `GET /api/beheer/screenshot` |
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
