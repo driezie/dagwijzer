@@ -1,4 +1,4 @@
-// Grouped list for settings, in the style of the Claude app: a white rounded group with rows split by
+// Grouped list for settings, in the style of the Claude app: a rounded group of milk glass with rows split by
 // hairlines, a plain line icon in front of each row and a chevron behind it. An optional small title
 // above and a note under the group. The icon (or picture) plays a little move when tapped.
 import { Children, Fragment, type ReactNode } from 'react';
@@ -8,6 +8,7 @@ import Animated from 'react-native-reanimated';
 import { T } from '@/components/ui';
 import { C, Radius, Space, stijlen } from '@/constants/theme';
 
+import { useMelkglas } from './glas';
 import { Icon, type IconName } from './icon';
 import { kiesTik, type Speel, useSpeel } from './tik';
 
@@ -15,10 +16,11 @@ const ICOON = 24;
 
 export function Groep({ titel, voet, children, metIcoon = true }: { titel?: string; voet?: string; children: ReactNode; metIcoon?: boolean }) {
   const rijen = Children.toArray(children).filter(Boolean);
+  const melk = useMelkglas();
   return (
     <View style={st.groep}>
       {titel ? <T v="subhead" kleur={C.muted} style={st.titel} accessibilityRole="header">{titel}</T> : null}
-      <View style={st.vak}>
+      <View style={[st.vak, melk]}>
         {rijen.map((r, i) => (
           <Fragment key={i}>
             {/* The line starts under the text, as in iOS Settings. */}
@@ -97,7 +99,7 @@ export function SchakelRij({ titel, sub, waarde, kies, uit }: { titel: string; s
 const st = stijlen(() => ({
   groep: { gap: Space.sm },
   titel: { fontWeight: '600', paddingHorizontal: Space.lg },
-  vak: { backgroundColor: C.surface, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator, overflow: 'hidden' },
+  vak: { borderRadius: Radius.glas, overflow: 'hidden' },
   lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator },
   voet: { paddingHorizontal: Space.lg },
   rij: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingHorizontal: Space.lg, paddingVertical: Space.sm },

@@ -124,7 +124,6 @@ const st = stijlen(() => ({
   paneel: {
     position: 'absolute', backgroundColor: C.surface, borderRadius: 28, padding: Space.sm,
     borderWidth: StyleSheet.hairlineWidth, borderColor: C.separator,
-    shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 12,
   },
   lijn: { height: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginVertical: Space.xs, marginHorizontal: Space.lg },
   rij: { flexDirection: 'row', alignItems: 'center', gap: Space.lg, paddingHorizontal: Space.lg, paddingVertical: Space.sm, borderRadius: Radius.xl },

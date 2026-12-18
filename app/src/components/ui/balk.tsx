@@ -1,7 +1,8 @@
 // Buttons for the top bar and the floating main action, in the style of the Claude app: round 44 pt
 // buttons, several buttons together in one pill, and one wide button that floats above the tab bar.
-// Our own flat white shape with a hairline, the same as the pill in the tab bar, on every platform
-// (no Liquid Glass from iOS), so the top and the bottom of a page look like one set.
+// The round buttons are glass, the same as the tab bar (components/ui/glas.tsx: real Liquid Glass on iOS 26,
+// frosted elsewhere), so the top and the bottom of a page look like one set. The main action stays solid navy:
+// the one thing to do on a page stands out and its white text keeps full contrast.
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -10,12 +11,14 @@ import Animated from 'react-native-reanimated';
 import { T } from '@/components/ui';
 import { C, MaxWidth, Radius, Size, Space, stijlen } from '@/constants/theme';
 
+import { Glas } from './glas';
 import { Icon, type IconName } from './icon';
 import { knopTik, type Speel, useIndruk, useSpeel } from './tik';
 
-/** The round or pill-shaped surface behind header buttons. */
-function Vorm({ children, style }: { children: ReactNode; style: object | (object | false)[] }) {
-  return <View style={[st.plat, style]}>{children}</View>;
+/** The round or pill-shaped surface behind header buttons: glass, or solid warning yellow. */
+function Vorm({ children, style, waarschuw }: { children: ReactNode; style: object; waarschuw?: boolean }) {
+  if (waarschuw) return <View style={[style, st.waarschuw]}>{children}</View>;
+  return <Glas interactief style={style}>{children}</Glas>;
 }
 
 /** An icon that plays its little move when pressed. Shared by every button here. */
@@ -42,7 +45,7 @@ export function RondeKnop({ icon, label, onPress, speel, stip, stipKleur, uit, w
   // The dot sits on top, outside the round clip, so it shows whole in the top right corner.
   return (
     <View style={st.rondVak}>
-      <Vorm style={[st.rond, waarschuw && st.waarschuw]}>
+      <Vorm style={st.rond} waarschuw={waarschuw}>
         <IcoonDruk icon={icon} label={label} onPress={onPress} speel={speel} uit={uit} kleur={waarschuw ? 'warnInk' : 'primary'} style={st.vak} />
       </Vorm>
       {stip ? <View style={[st.stip, st.stipHoek, { backgroundColor: C[stipKleur ?? 'badInk'] }]} pointerEvents="none" /> : null}
@@ -89,8 +92,6 @@ export function ZwevendeActie({ label, icon = 'plus', onPress, bezig, uit, onder
 export const ZWEEF_RUIMTE = Space.xl + Size.button + Space.md;
 
 const st = stijlen(() => ({
-  // The same soft blue as the icon tiles in the cards and the four blocks on Vandaag.
-  plat: { backgroundColor: C.primarySoft },
   rondVak: { width: Size.tap, height: Size.tap },
   rond: { width: Size.tap, height: Size.tap, borderRadius: Size.tap / 2, overflow: 'hidden' },
   waarschuw: { backgroundColor: C.warnBg },
@@ -103,5 +104,7 @@ const st = stijlen(() => ({
   actie: {
     minHeight: Size.button, borderRadius: Radius.pill, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'center', gap: Space.sm, paddingHorizontal: Space.xl,
+    // A light catch along the top edge, like the glass around it; no shadow (flat design).
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22)',
   },
 }));

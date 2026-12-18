@@ -6,7 +6,9 @@
 // Reduce Motion on, the photo simply scrolls along. A fixed bar holds the title on the left and round
 // buttons on the right. Over the photo the bar is clear with a white title; as the faded part of the
 // photo scrolls under it, the bar fades along with the scroll into the same bar the other tabs have (page
-// background, dark title, a soft fade under it). The bar never changes height.
+// background, dark title, a soft fade under it). The bar never changes height. The round buttons on the right
+// are glass (components/ui/balk.tsx), so over the photo they show it through them. The page runs on under the
+// floating tab bar.
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
@@ -21,14 +23,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '@/components/ui';
 import { C, MaxWidth, Size, Space, stijlen } from '@/constants/theme';
 
+import { useTabRuimte } from './tabbalk';
+import { WisselFoto } from './wisselfoto';
+
 const BAR_RIJ = Size.button;
 /** How fast the photo moves up compared with the page: 0 is fixed, 1 scrolls along. */
 const PARALLAX = 0.5;
 
-export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieuw, bezig = false, children }: {
+export function HeroScreen({ titel, foto, fotos, hoogte = 300, overlay, rechts, vernieuw, bezig = false, children }: {
   titel: string;
   /** The picture on top; without one a calm gradient in the app colours. */
   foto?: ImageSource | null;
+  /** Several pictures on top, one after the other with a slow fade (components/ui/wisselfoto.tsx). Wins over `foto`. */
+  fotos?: (ImageSource & { uri: string })[];
   hoogte?: number;
   overlay?: ReactNode;
   rechts?: ReactNode;
@@ -37,6 +44,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const tabRuimte = useTabRuimte();
   const { height: schermHoogte } = useWindowDimensions();
   const boven = insets.top;
   const bar = boven + Space.sm + BAR_RIJ + Space.sm;
@@ -77,7 +85,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
     <View style={s.vul}>
       {/* The photo, behind the page */}
       <Animated.View style={[s.foto, { height: beeld }, fotoStijl]} pointerEvents="none">
-        {foto ? (
+        {fotos?.length ? <WisselFoto bronnen={fotos} /> : foto ? (
           <Image source={foto} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="center" transition={200} cachePolicy="memory-disk" accessible={false} />
         ) : (
           <LinearGradient colors={[C.heldVan, C.heldNaar]} style={StyleSheet.absoluteFill} />
@@ -99,7 +107,7 @@ export function HeroScreen({ titel, foto, hoogte = 300, overlay, rechts, vernieu
           {overlay ? <View style={s.overlay} pointerEvents="box-none"><View style={s.binnen}>{overlay}</View></View> : null}
         </View>
         <View style={s.vlak}>
-          <View style={[s.pagina, { paddingTop: Space.lg, paddingBottom: Space.xxl + Space.lg }]}>{children}</View>
+          <View style={[s.pagina, { paddingTop: Space.lg, paddingBottom: Space.xxl + Space.lg + tabRuimte }]}>{children}</View>
         </View>
       </Animated.ScrollView>
       <LinearGradient colors={[C.backgroundNul, C.background]} style={s.fadeOnder} pointerEvents="none" />
@@ -142,5 +150,5 @@ const s = stijlen(() => ({
   barRij: { flexDirection: 'row', alignItems: 'center', gap: Space.md, height: BAR_RIJ, width: '100%', maxWidth: MaxWidth, alignSelf: 'center' },
   titelDonker: { position: 'absolute', top: 0, left: 0, right: 0 },
   barKnoppen: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  fadeOnder: { position: 'absolute', left: 0, right: 0, bottom: 0, height: Space.lg },
+  fadeOnder: { position: 'absolute', left: 0, right: 0, bottom: 0, height: Space.xxl + Space.lg },
 }));
