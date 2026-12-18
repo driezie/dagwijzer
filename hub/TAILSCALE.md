@@ -104,6 +104,49 @@ Op de hoofdserver horen daar in elk geval de Rust-poorten bij (spel, query, Rust
 publiek moet blijven of voortaan alleen via Tailscale gaat. Op tempelaar is poort 5500 (VNC-relay) in een
 andere sessie al aan het verdwijnen; die nemen we alleen mee als hij op dat moment nog nodig is.
 
+**Uitkomst tempelaar, 18 december 2026** (alleen gelezen, niets veranderd; Hetzner-naam `huchie`,
+Ubuntu 24.04 noble, 3,8 GB RAM waarvan 2,5 GB vrij):
+
+| Poort | Wat | Voorstel |
+|---|---|---|
+| TCP 22 | sshd (root alleen met sleutel; wachtwoord-inloggen staat aan voor andere gebruikers) | Coolify-adressen **en 167.233.152.146** |
+| TCP 80, 443 | Traefik (coolify-proxy) | open voor iedereen |
+| UDP 443 | Traefik, HTTP/3 | open voor iedereen |
+| TCP 5500 | VNC-relay van de hub | dicht (wordt in een andere sessie gesloten) |
+| TCP 8080 | coolify-proxy, Traefik-dashboard; antwoordt nu niet | dicht |
+
+- **Let op**: de hoofdserver (167.233.152.146) logt via SSH in op tempelaar voor de statistieken in Home
+  Assistant (sleutel `ha-stats`, alleen vanaf dat adres, alleen het commando `ha-stats`). Zonder dat adres in
+  de regel voor poort 22 valt die meter weg.
+- Er hangt nog geen Cloud Firewall aan tempelaar of aan de hoofdserver. Er bestaat wel een losse firewall
+  `rust-server-fw` (id 11416517, aan niets gekoppeld) met de Rust-poorten (UDP 28015 en 28017, TCP 28016,
+  28083 en 8099). Die is een goed begin voor de hoofdserver, na de inventaris daar.
+- ufw staat uit, iptables laat alles binnen. DNS loopt via systemd-resolved (127.0.0.53).
+
+**Uitkomst hoofdserver, 18 december 2026** (alleen gelezen, niets veranderd; Hetzner-naam `ubuntu-8gb-nbg1-1`,
+Ubuntu 26.04 resolute, 7,7 GB RAM waarvan 3 GB vrij, 9 dagen op):
+
+| Poort | Wat | Voorstel |
+|---|---|---|
+| TCP 22 | sshd (root alleen met sleutel; wachtwoord-inloggen staat aan voor andere gebruikers) | alleen Coolify-adressen |
+| TCP 80, 443 | Traefik (coolify-proxy) | open voor iedereen |
+| UDP 443 | Traefik, HTTP/3 | open voor iedereen |
+| TCP 8080 | coolify-proxy, Traefik-dashboard; antwoordt nu niet | dicht |
+
+- **Er draait geen Rust-server op deze server**, en ook geen Minecraft: geen proces, geen container, geen
+  open spelpoorten. Alleen Coolify-apps, Supabase, Home Assistant en databases zonder publieke poort. De
+  Rust-poorten uit `rust-server-fw` zijn hier dus niet nodig. Waar de live Rust-server nu draait, staat niet
+  op deze twee Hetzner-servers.
+- SSH-logins in de afgelopen 7 dagen kwamen alleen van Jelte's thuisadres (sessies op de pc en
+  `home-assistant/deploy.sh`) en van Coolify (94.130.40.7 en 94.130.200.236).
+- **Let op**: `home-assistant/deploy.sh` doet SSH naar `root@167.233.152.146`. Na stap 3 moet dat het
+  tailnet-adres van deze server worden, anders werkt deployen van Home Assistant niet meer.
+- De HTTPS-adressen op `*.167.233.152.146.sslip.io` (Supabase van Pootpad, driezie-dash, buroloopbaan)
+  lopen via 443 en blijven werken.
+- Home Assistant draait hier en logt elke minuut via SSH in op tempelaar; dat is uitgaand verkeer en blijft werken.
+- ufw staat uit, iptables laat alles binnen, geen Cloud Firewall gekoppeld. Tailscale heeft pakketten voor
+  Ubuntu 26.04 (`resolute`).
+
 ### Stap 1. Tailscale op de server
 
 Wat ik doe (pakketbron van Tailscale zelf, alleen dit pakket, geen andere updates):
@@ -123,6 +166,10 @@ tailscale up --hostname=tempelaar --accept-dns=false --ssh=false
   kunnen de Docker-containers niet bereiken. Dan werkt DNS in de containers niet meer.
 - `tailscale up` toont een inloglink. Die stuur ik door; Jelte opent hem en keurt de server goed, en zet
   daarna **Disable key expiry** aan voor deze server.
+- Installeren met `NEEDRESTART_SUSPEND=1`. Ubuntu 24.04 herstart anders na `apt-get install` zelf diensten
+  met verouderde bibliotheken, en daar kunnen Docker en containerd bij zitten (dus de hub of Rust).
+- `tailscale up` draait op de achtergrond (`nohup ... > /root/tailscale-up.log`), zodat de inloglink uit dat
+  logbestand te halen is terwijl hij wacht.
 - Hiermee gaat nog niets dicht. Poort 22 blijft gewoon open zoals nu.
 
 Controle:
@@ -132,6 +179,21 @@ Controle:
 - https://api.nuenzo.nl/gezond geeft `{"ok":true}`.
 
 Terug: `tailscale down`, of `apt-get remove tailscale`. Dat raakt Docker niet.
+
+**Tempelaar, 18 december 2026**: Tailscale 1.106.6 geinstalleerd met `NEEDRESTART_SUSPEND=1`. Containers,
+docker en containerd liepen daarna ongewijzigd door (zelfde starttijden), `/etc/resolv.conf` onveranderd,
+api.nuenzo.nl/gezond gaf `ok`. Jelte keurde de server goed; tailnet-adres `100.71.249.32`
+(`fd7a:115c:a1e0::f836:f921`), naam `tempelaar`. Key expiry uitgezet via de API. Getest vanaf de pc
+(`desktop`, 100.74.174.19): `tailscale ping tempelaar` direct via UDP 41641, en `ssh root@100.71.249.32` werkt
+met dezelfde Coolify-sleutel. Containers ongewijzigd. Poort 22 staat nog open voor iedereen (stap 3).
+
+**Hoofdserver, 18 december 2026**: Tailscale 1.106.6 geinstalleerd (pakketbron `resolute`) met
+`NEEDRESTART_SUSPEND=1`, naam `hoofdserver`. Alle 31 containers hadden daarna dezelfde starttijd, docker en
+containerd ongewijzigd, `/etc/resolv.conf` onveranderd; driezie.studio, webwel.nl, huchie.nl en
+ha.driezie.studio gaven 200. Jelte keurde de server goed; tailnet-adres `100.86.122.53`
+(`fd7a:115c:a1e0::9136:7a36`), naam `hoofdserver`. Key expiry uitgezet via de API. Getest vanaf de pc:
+`tailscale ping hoofdserver` direct via UDP 41641, en `ssh root@100.86.122.53` werkt met de Coolify-sleutel.
+Containers ongewijzigd. Poort 22 staat nog open voor iedereen (stap 3).
 
 ### Stap 2. Coolify-check vooraf
 
@@ -144,7 +206,8 @@ Wat ik doe in de Hetzner-console (Firewalls, nieuwe firewall `beheer-tempelaar` 
 
 | Richting | Protocol | Poort | Bron |
 |---|---|---|---|
-| in | TCP | 22 | de vier Coolify-adressen hierboven |
+| in | TCP | 22 | de vier Coolify-adressen hierboven; op tempelaar ook `167.233.152.146/32` (Home Assistant-statistieken) |
+| in | UDP | 443 | iedereen (HTTP/3 van Traefik) |
 | in | TCP | 80 | iedereen |
 | in | TCP | 443 | iedereen |
 | in | UDP | 41641 | iedereen (Tailscale direct verbinden; zonder werkt het ook, via een relay) |
@@ -166,6 +229,32 @@ Controle, in deze volgorde:
 
 Faalt 3, dan de firewall direct loskoppelen en de Coolify-adressen opnieuw nakijken.
 Faalt 4 of 5, dan de firewall loskoppelen en de ontbrekende poort uit stap 0 erbij zetten.
+
+**Tempelaar, 18 december 2026, 18:20:42 UTC**: Hetzner-firewall `beheer-tempelaar` (id `12399619`) gekoppeld
+aan server `huchie` (id 180319300), met precies de regels hierboven (Coolify-lijsten vlak ervoor opnieuw
+opgehaald, ongewijzigd). Gecontroleerd:
+- SSH op 46.225.233.177 loopt vast op een time-out; SSH via Tailscale (100.71.249.32) werkt.
+- Coolify Validate Server: `reachable` en `usable`, met een SSH-login van 94.130.40.7 na de firewall.
+- Home Assistant-statistieken: elke minuut een login van 167.233.152.146, ook na de firewall.
+- api.nuenzo.nl en dagwijzer.driezie.studio `/gezond` 200, tempelaar.driezie.studio antwoordt; oma's lijst
+  online. Poorten 5500 en 8080 geven van buiten geen antwoord meer.
+
+Terugdraaien: Hetzner-console, Firewalls, `beheer-tempelaar`, bij Applied to de server weghalen. Of met de API:
+`POST /v1/firewalls/12399619/actions/remove_from_resources` met `{"remove_from":[{"type":"server","server":{"id":180319300}}]}`.
+
+**Hoofdserver, 18 december 2026, 18:32:07 UTC**: Hetzner-firewall `beheer-hoofdserver` (id `12399719`)
+gekoppeld aan server `ubuntu-8gb-nbg1-1` (id 146942455): TCP 22 alleen voor de vier Coolify-adressen, verder
+80, 443, UDP 443, UDP 41641 en ICMP. Gecontroleerd:
+- SSH op 167.233.152.146 loopt vast op een time-out; SSH via Tailscale (100.86.122.53) werkt.
+- Coolify Validate Server: `reachable` en `usable`, met een SSH-login van 94.130.200.236 na de firewall.
+- Alle 31 containers dezelfde starttijd. driezie.studio, webwel.nl, huchie.nl, ha.driezie.studio,
+  driezie-dash en api.nuenzo.nl geven 200; Supabase van Pootpad antwoordt (401 zonder sleutel, zoals hoort).
+- Home Assistant logt na de firewall nog in op tempelaar voor de statistieken. Poort 8080 antwoordt niet meer.
+- `home-assistant/deploy.sh` gebruikt nu `root@100.86.122.53` (commit 7e8cd41 in die repo, niet gepusht).
+  Deployen van Home Assistant vraagt dus Tailscale aan op de pc.
+
+Terugdraaien: Hetzner-console, Firewalls, `beheer-hoofdserver`, de server weghalen. Of met de API:
+`POST /v1/firewalls/12399719/actions/remove_from_resources` met `{"remove_from":[{"type":"server","server":{"id":146942455}}]}`.
 
 ### Stap 4 (later, los te beslissen)
 
@@ -210,10 +299,19 @@ De hub moet via het tailnet bereikbaar zijn, anders ziet hij nooit een tailnet-a
 3. Eerst kijken of nuenzo.nl HSTS met subdomeinen stuurt; dan dwingt de browser https af en werkt http niet.
    Dan een andere naam kiezen of later een certificaat via Tailscale regelen.
 
+**Gekozen, 18 december 2026**: geen record bij Cloudflare, maar de MagicDNS-naam van tempelaar in het tailnet,
+`http://tempelaar.taila96487.ts.net`. Die naam bestaat alleen binnen het tailnet (MagicDNS staat aan), dus er
+komt geen tailnet-adres in de publieke DNS en Cloudflare blijft onaangeroerd. Gecontroleerd vooraf: nuenzo.nl
+en ts.net sturen geen HSTS en staan niet op de preloadlijst; de naam wijst vanaf de pc naar 100.71.249.32, en
+Traefik antwoordt daar (nu nog 503, want er is nog geen route). Het domein staat sinds 18 december 2026 in
+Coolify bij dagwijzer-nuenzo (naast api.nuenzo.nl en dagwijzer.driezie.studio), met `force_domain_override`
+omdat de gestopte oude app `dagwijzer-hub` dagwijzer.driezie.studio ook nog noemt; dat was al zo en is niet
+veranderd. Het domein werkt pas na de volgende deploy van oma's hub.
+
 Dit vraagt een deploy van oma's hub. Dus pas na Jelte's "deploy", met eerst een backup van `/data` op
 tempelaar, zoals altijd. Deze deploy neemt ook de hubwijziging mee (instelling nog uit).
 
-Controle: op de pc met Tailscale aan `http://beheer.nuenzo.nl/api/inlog-opties` openen. `viaTailscale` moet
+Controle: op de pc met Tailscale aan `http://tempelaar.taila96487.ts.net/api/inlog-opties` openen. `viaTailscale` moet
 `true` zijn. Is het `false` (de hub ziet dan bijvoorbeeld een 172.x-adres van Docker), dan de instelling
 **niet** aanzetten en eerst uitzoeken hoe Traefik het adres doorgeeft.
 
@@ -222,7 +320,7 @@ Controle: op de pc met Tailscale aan `http://beheer.nuenzo.nl/api/inlog-opties` 
 In Coolify `BEHEER_ALLEEN_TAILSCALE=aan` zetten en opnieuw deployen (weer na "deploy").
 
 Controle:
-- Via Tailscale: inloggen op `http://beheer.nuenzo.nl` met het wachtwoord werkt, de beheerpagina werkt,
+- Via Tailscale: inloggen op `http://tempelaar.taila96487.ts.net` met het wachtwoord werkt, de beheerpagina werkt,
   live meekijken werkt.
 - Zonder Tailscale (telefoon op 4G, Tailscale uit): https://dagwijzer.driezie.studio toont de melding,
   inloggen lukt niet.
