@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import ICAL from 'ical.js';
 import { config, googleUrls } from '../config.js';
+import { textField } from '../http.js';
 import { Part } from '../households/household.js';
 import { push, Notification } from '../notify.js';
 
@@ -56,7 +57,7 @@ async function fetchGoogle(h) {
       if (writable) refs.set(itemId, { calendarId: id, eventId: e.id, repeats: !!e.recurringEventId });
       items.push({
         id: itemId,
-        titel: e.summary || '(zonder titel)', locatie: e.location || '', beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
+        titel: textField(e.summary, 200) || '(zonder titel)', locatie: textField(e.location, 200), beschrijving: String(e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 400),
         heleDag: allDay, datum: s.slice(0, 10), tijd: allDay ? null : s.slice(11, 16),
         eindDatum: end.slice(0, 10), eindTijd: allDay ? null : end.slice(11, 16),
         duur: allDay ? 0 : Math.max(5, Math.round((new Date(end) - new Date(s)) / 60e3)),
@@ -149,7 +150,7 @@ async function fetchIcal() {
     const s = localTime(start), e = localTime(end || start);
     items.push({
       id: appointmentId(`i|${item.uid || item.summary}|${s.datum}T${s.tijd || 'dag'}`),
-      titel: item.summary || '(zonder titel)', locatie: item.location || '', beschrijving: String(item.description || '').slice(0, 400),
+      titel: textField(item.summary, 200) || '(zonder titel)', locatie: textField(item.location, 200), beschrijving: String(item.description || '').slice(0, 400),
       heleDag: !!start.isDate, datum: s.datum, tijd: s.tijd, eindDatum: e.datum, eindTijd: e.tijd,
       duur: start.isDate ? 0 : Math.max(5, Math.round((end ? end.toJSDate() - start.toJSDate() : 30 * 60e3) / 60e3)),
     });
