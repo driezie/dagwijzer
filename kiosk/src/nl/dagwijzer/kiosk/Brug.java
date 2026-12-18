@@ -55,6 +55,8 @@ public class Brug {
     String updateUrl() { String u = config.optString("updateUrl", ""); return u.isEmpty() ? hubUrl() : u.replaceAll("/$", ""); }
     String updateToken() { String t = config.optString("updateToken", ""); return t.isEmpty() ? token() : t; }
     int updateMinuten() { return Math.max(1, config.optInt("updateMinuten", 30)); }
+    /** Public key for page updates (hex, baked in by bouw.py); empty in apps built before signing existed. */
+    String updateSleutel() { return config.optString("updateSleutel", ""); }
 
     final Lampje lampje = new Lampje();
 

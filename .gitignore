@@ -6,6 +6,7 @@ kiosk/uit/
 # Geheimen: nooit in git
 kiosk/config.local.json
 kiosk/sleutel/
+kiosk/update-sleutel.pem
 .env
 hub/.env.lokaal
 *.keystore

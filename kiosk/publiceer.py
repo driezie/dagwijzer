@@ -9,11 +9,20 @@ Gebruik:  python publiceer.py           → alleen Dagwijzer (www.zip)
           python publiceer.py --config config.nuenzo.json [--app]
                                         → alle schermen die met de app zijn ingesteld (kanaal "nieuw",
                                           zonder sleutel in de app; uit uit-nuenzo/)
+          python publiceer.py --maak-sleutel
+                                        → eenmalig: de sleutel waarmee elke pagina-update ondertekend wordt
 Het beheerwachtwoord komt uit DAGWIJZER_BEHEER_WACHTWOORD, of wordt gevraagd.
+
+Elke www.zip gaat ondertekend naar de hub (updatesleutel.mjs, Node). Een app met een publieke sleutel erin
+(update-sleutel.pub.pem, zie bouw.py) weigert een pagina zonder geldige handtekening.
 """
-import getpass, http.cookiejar, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import getpass, hashlib, http.cookiejar, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.abspath(__file__))
+ONDERTEKENAAR = os.path.join(HIER, 'updatesleutel.mjs')
+
+if '--maak-sleutel' in sys.argv:
+    sys.exit(subprocess.run(['node', ONDERTEKENAAR, 'maak']).returncode)
 cfg = json.load(open(os.path.join(HIER, 'config.local.json'), encoding='utf-8'))
 UIT, KANAAL = os.path.join(HIER, 'uit'), ''
 if '--config' in sys.argv:
@@ -65,9 +74,29 @@ if KANAAL == '?kanaal=nieuw':
     if gekend != 'nieuw':
         sys.exit(f'De hub kent het kanaal "nieuw" nog niet (antwoord: {gekend}); niets verstuurd')
 
+def handtekening(zip_pad):
+    """Signature (hex) over version + SHA-256 of the bundle, or '' when this build has no key and none is at hand."""
+    sha = hashlib.sha256(open(zip_pad, 'rb').read()).hexdigest()
+    publiek = versie.get('updateSleutel', '')
+    sleutel_er = bool((os.environ.get('DAGWIJZER_UPDATE_SLEUTEL') or '').strip()) or os.path.exists(
+        os.environ.get('DAGWIJZER_UPDATE_SLEUTEL_PAD') or os.path.join(os.path.expanduser('~'), '.config', 'dagwijzer', 'update-sleutel.pem'))
+    if not publiek and not sleutel_er:
+        print('Let op: pagina niet ondertekend (deze build heeft geen update-sleutel)')
+        return ''
+    r = subprocess.run(['node', ONDERTEKENAAR, 'onderteken', versie['wwwVersie'], sha, publiek], capture_output=True, text=True)
+    if r.returncode != 0:
+        # This build only accepts signed pages: sending it unsigned would leave every screen on its old page
+        sys.exit('Niet ondertekend, niets verstuurd. ' + r.stderr.strip())
+    return r.stdout.strip()
+
 # The test frame takes its page from the photo frame's channel: only its own app goes to its channel
 if KANAAL != '?kanaal=testlijst':
-    stuur('/api/beheer/update/www', os.path.join(UIT, 'www.zip'), {'X-Versie': versie['wwwVersie']})
+    zip_pad = os.path.join(UIT, 'www.zip')
+    kop = {'X-Versie': versie['wwwVersie']}
+    teken = handtekening(zip_pad)
+    if teken:
+        kop['X-Handtekening'] = teken
+    stuur('/api/beheer/update/www', zip_pad, kop)
 if '--app' in sys.argv:
     stuur('/api/beheer/update/apk', os.path.join(UIT, 'dagwijzer-kiosk.apk'),
           {'X-Versie-Code': str(versie['versieCode']), 'X-Versie': versie['versie']})

@@ -102,7 +102,7 @@ public class Hoofd extends Activity {
         hand.postDelayed(() -> Afstand.start(getApplicationContext(), brug.hubUrl(), brug.token()), 10000);
 
         // Updates via de hub: kort na het starten en daarna elke updateMinuten (standaard een half uur)
-        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken());
+        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken(), brug.updateSleutel());
         final long wacht = brug.updateMinuten() * 60000L;
         hand.postDelayed(new Runnable() {
             @Override public void run() { bijwerker.zoek(); hand.postDelayed(this, wacht); }
@@ -200,7 +200,7 @@ public class Hoofd extends Activity {
         hand.postDelayed(welkomWeg, 10000);   // the page never said it is ready: show it anyway
         // What uses the screen's key starts again with the new key (remote control did not run without a key)
         hand.postDelayed(() -> Afstand.start(getApplicationContext(), brug.hubUrl(), brug.token()), 10000);
-        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken());
+        bijwerker = new Bijwerker(this, brug.updateUrl(), brug.updateToken(), brug.updateSleutel());
     }
 
     private final Runnable welkomWeg = () -> {

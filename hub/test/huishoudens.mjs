@@ -1,6 +1,7 @@
 // Isolation between households: oma's household (built-in frame key, admin page) next to a new household that
 // started with a new screen. Nothing of one may be read or changed from the other. Run: node hub/test/huishoudens.mjs
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -8,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { message as signedMessage } from '../../kiosk/updatesleutel.mjs';
 
 const HUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
@@ -217,6 +219,27 @@ try {
   check('nieuw scherm krijgt de update als opdracht', (await heartbeat(jelte.screen)).opdrachten.some((o) => o.type === 'update'));
   check('nieuw scherm ziet de kiosk-app voor nieuwe schermen', (await call('/api/tablet/update', { key: jelte.screen })).json.apk?.versieCode === 8);
   check('oma\'s fotolijst houdt haar eigen kiosk-app', (await call('/api/tablet/update', { key: FRAME })).json.apk?.versieCode === 7);
+
+  console.log('Updates: ondertekende pagina (de hub geeft de handtekening door, maakt er zelf geen)');
+  const zip = Buffer.concat([Buffer.from('PK'), Buffer.alloc(200, 9)]);
+  const zipSha = crypto.createHash('sha256').update(zip).digest('hex');
+  const keys = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const signature = crypto.sign('sha256', signedMessage('20261218-abcdef12', zipSha), { key: keys.privateKey, dsaEncoding: 'der' }).toString('hex');
+  const publishWww = (channel, version, sig) => fetch(`${BASE}/api/beheer/update/www?kanaal=${channel}`, { method: 'POST',
+    headers: { Cookie: cookie, 'X-Versie': version, ...(sig !== undefined && { 'X-Handtekening': sig }) }, body: zip });
+  check('ondertekende pagina voor nieuwe schermen klaargezet', (await publishWww('nieuw', '20261218-abcdef12', signature)).status === 200);
+  const signedInfo = (await call('/api/tablet/update', { key: jelte.screen })).json.www;
+  check('nieuw scherm krijgt de handtekening mee', signedInfo?.handtekening === signature, JSON.stringify(signedInfo));
+  check('handtekening klopt bij versie en controlesom van de hub', signedInfo && crypto.verify('sha256', signedMessage(signedInfo.versie, signedInfo.sha256),
+    { key: keys.publicKey, dsaEncoding: 'der' }, Buffer.from(signedInfo.handtekening, 'hex')));
+  check('oma\'s fotolijst ziet de pagina van "nieuw" niet', (await call('/api/tablet/update', { key: FRAME })).json.www?.versie !== '20261218-abcdef12');
+  check('handtekening met vreemde tekens geweigerd', (await publishWww('nieuw', '20261218-abcdef13', 'niet-hex<script>')).status === 400);
+  check('geweigerde pagina vervangt de oude niet', (await call('/api/tablet/update', { key: jelte.screen })).json.www?.versie === '20261218-abcdef12');
+  check('pagina zonder handtekening klaargezet', (await publishWww('nieuw', '20261218-abcdef14')).status === 200);
+  const unsignedInfo = (await call('/api/tablet/update', { key: jelte.screen })).json.www;
+  check('zonder handtekening blijft er geen oude handtekening staan', unsignedInfo?.versie === '20261218-abcdef14' && !('handtekening' in unsignedInfo), JSON.stringify(unsignedInfo));
+  check('ondertekende pagina voor oma\'s fotolijst', (await publishWww('lijst', '20261218-abcdef12', signature.toUpperCase())).status === 200
+    && (await call('/api/tablet/update', { key: FRAME })).json.www?.handtekening === signature);
 
   console.log('Scherm weghalen');
   const screens = (await call('/api/beheer/status', { key: jelte.phone })).json.schermen;

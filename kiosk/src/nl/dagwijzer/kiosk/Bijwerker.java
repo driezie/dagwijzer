@@ -23,17 +23,20 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Updates zonder USB, via de hub:
- *  • Dagwijzer zelf (www.zip): downloaden, controlesom checken, uitpakken in de app, herladen.
+ *  • Dagwijzer zelf (www.zip): handtekening checken (als de app een update-sleutel heeft), downloaden,
+ *    controlesom checken, uitpakken in de app, herladen.
  *  • De app zelf (kiosk.apk): als device owner stil installeren.
  * Lukt iets niet (geen internet, verkeerde controlesom), dan blijft de huidige versie gewoon draaien.
  */
 class Bijwerker {
     private final Hoofd app;
-    private final String hub, token;
+    private final String hub, token, sleutel;
     private volatile boolean bezig = false;
+    private String geweigerd = "";   // last refused page version, so the log says it once
 
-    Bijwerker(Hoofd app, String hub, String token) {
-        this.app = app; this.hub = hub; this.token = token;
+    /** sleutel: public key for page updates (hex, from config.json); empty = take unsigned pages, as before. */
+    Bijwerker(Hoofd app, String hub, String token, String sleutel) {
+        this.app = app; this.hub = hub; this.token = token; this.sleutel = sleutel == null ? "" : sleutel;
     }
 
     /** Pad naar de pagina: een bijgewerkte versie als die er is, anders de versie die in de app zit. */
@@ -51,8 +54,9 @@ class Bijwerker {
             try {
                 JSONObject info = new JSONObject(tekst(hub + "/api/tablet/update"));
                 JSONObject www = info.optJSONObject("www");
-                if (www != null && !www.optString("versie").isEmpty()
-                        && !www.optString("versie").equals(app.prefs().getString("wwwVersie", app.bundelVersie()))) {
+                String huidig = app.prefs().getString("wwwVersie", app.bundelVersie());
+                if (www != null && !www.optString("versie").isEmpty() && !www.optString("versie").equals(huidig)
+                        && magWebBij(www, huidig)) {
                     werkWebBij(www.getString("versie"), www.getString("sha256"));
                 }
                 JSONObject apk = info.optJSONObject("apk");
@@ -66,6 +70,23 @@ class Bijwerker {
                 bezig = false;
             }
         }).start();
+    }
+
+    /**
+     * With a key in the app, only a page signed with that key goes on the screen. Anything else is skipped and the
+     * current page stays; the next round checks again, so a signed page later on still comes through.
+     */
+    private boolean magWebBij(JSONObject www, String huidig) {
+        if (sleutel.isEmpty()) return true;
+        String versie = www.optString("versie");
+        String reden = Handtekening.weigering(sleutel, versie, www.optString("sha256"), www.optString("handtekening"), huidig);
+        if (reden == null) return true;
+        if (!versie.equals(geweigerd)) {
+            geweigerd = versie;
+            Log.w(Hoofd.TAG, "Pagina-update " + versie + " geweigerd: " + reden + "; de huidige pagina (" + huidig + ") blijft");
+            Afstand.paginaFout("Update " + versie + " geweigerd: " + reden);
+        }
+        return false;
     }
 
     private void werkWebBij(String versie, String sha256) throws Exception {

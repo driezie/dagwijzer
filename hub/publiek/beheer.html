@@ -572,7 +572,7 @@
   $('berichtWeg').onclick = () => opdracht('bericht-weg');
   $('onderhoud').onclick = () => opdracht('onderhoud', 10);
   $('update').onclick = () => opdracht('update');
-  api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: NuenZo ${u.www ? u.www.versie : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
+  api('/api/beheer/update').then((u) => { $('updateInfo').textContent = `Klaargezet: NuenZo ${u.www ? u.www.versie + (u.www.handtekening ? ' (ondertekend)' : ' (niet ondertekend)') : '—'} · app ${u.apk ? u.apk.versieCode : '—'}`; });
   $('opheffen').onclick = () => { if (confirm('Weet je het zeker? Het scherm is daarna weer een gewoon apparaat, zonder vergrendeling. Opnieuw vergrendelen kan alleen via de pc.')) opdracht('kiosk-opheffen'); };
   $('volume').oninput = () => { $('volumeWaarde').textContent = $('volume').value + '%'; };
   $('volumeZet').onclick = () => opdracht('volume', Number($('volume').value));
