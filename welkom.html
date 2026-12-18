@@ -196,10 +196,13 @@
       if (!r.ok) throw new Error(j.fout || 'geen code');
     } catch (e) { return begin(); }
     if (j.gekoppeld) return toonGekoppeld(j);
+    // The QR code may only lead to a safe web address (https) or to the hub itself; the code is shown as text
+    var link = typeof j.link === 'string' && j.link.length <= 300 && !/[\s"'<>]/.test(j.link) ? j.link : '';
+    if (typeof j.code !== 'string' || !(/^https:\/\//.test(link) || link.indexOf(HUB + '/') === 0)) return blijfProberen(5000);
     tekst('Stel dit scherm in met de app', 'Open de app NuenZo op je telefoon en scan deze code, of typ hem over. Wie dit scherm instelt, wordt de eigenaar.');
     rechts(true);
     $('code').textContent = j.code;
-    tekenQr(j.link); $('qr').className = 'qr';
+    tekenQr(link); $('qr').className = 'qr';
     verloopt = j.verloopt;
     var aftellen = function () {
       var over = Math.max(0, Math.round((verloopt - Date.now()) / 1000));

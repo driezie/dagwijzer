@@ -14,7 +14,7 @@ import { addPhoto, MAX_PHOTOS, photoList, removePhoto, sendPhoto } from '../feat
 import { birthdaysForApp, removeBirthdayPhoto, sendBirthdayPhoto, setBirthdayPhoto } from '../features/birthdays.js';
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
-import { answerForAdmin, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
+import { answerForAdmin, cleanMessage, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
 import { addAppointment, calendarForApp, canWrite, googleApi, keepChannels, refreshCalendar, removeAppointment, stopChannels, unhideAppointment } from '../features/calendar.js';
 import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
@@ -118,7 +118,10 @@ export async function adminRoutes(req, res, url, access) {
   if (p === '/api/beheer/opdracht' && method === 'POST') {
     const { type, waarde } = await body(20000);
     if (!TABLET_COMMANDS.has(type)) return reply(400, { fout: 'onbekende opdracht' });
-    const time = Date.now(), value = waarde ?? null;
+    const time = Date.now();
+    let value = waarde ?? null;
+    // A message only goes out in its known shape (van, tekst, tot, opties): text of a sane length, nothing else
+    if (type === 'bericht') { try { value = cleanMessage(waarde); } catch (e) { return reply(400, { fout: e.message }); } }
     queueForTablet(h, type, value, time);
     if (type === 'bericht' || type === 'bericht-weg' || type === 'thema') queueForFrames(h, type, value, { time });
     if (type === 'bericht') setMessage(h, value, time);

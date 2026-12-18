@@ -27,6 +27,23 @@ export function answerForAdmin(h) {
 
 export const sendMessageToApps = (h) => h.broadcast(['app'], { type: 'bericht', bericht: messageForApp(h) });
 
+// The shape of a message as the screens get it: { van, tekst, tot, opties }. Strings of a sane length only (the screens
+// show them as text), line breaks in the text stay. Anything else is left out. Throws when there is no text.
+const plain = (v, max, keepLines) => String(v ?? '').replace(keepLines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+export function cleanMessage(input) {
+  const v = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const tekst = typeof v.tekst === 'string' ? plain(v.tekst, 1000, true) : '';
+  if (!tekst) throw new Error('een bericht heeft tekst nodig');
+  const opties = Array.isArray(v.opties)
+    ? v.opties.filter((o) => typeof o === 'string').map((o) => plain(o, 80)).filter(Boolean).slice(0, 4) : [];
+  return {
+    van: typeof v.van === 'string' ? plain(v.van, 40) : '',
+    tekst,
+    tot: typeof v.tot === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.tot) ? v.tot : null,
+    opties,
+  };
+}
+
 export function setMessage(h, content, time) {
   h.state.message = { id: String(time), time, content: content || {}, delivered: {}, read: null };
 }

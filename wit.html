@@ -1520,14 +1520,16 @@
   const diaGenoeg = () => { try { return localStorage.getItem(DIA_HANDMATIG) === '1'; } catch (e) { return false; } };
   const zetDiaGenoeg = () => { try { localStorage.setItem(DIA_HANDMATIG, '1'); } catch (e) { /* no storage */ } };
   const FOTOCACHE = 'dagwijzer-fotos';
+  // Only photos with a plain id (it goes into the address /api/tablet/foto/<id>.jpg); caption and sender are shown as text
+  const geldigeFotos = (lijst) => (Array.isArray(lijst) ? lijst : []).filter((f) => f && typeof f.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(f.id));
   let fotos = [];
-  try { fotos = JSON.parse(localStorage.getItem(FOTOCACHE)) || []; } catch (e) { fotos = []; }
+  try { fotos = geldigeFotos(JSON.parse(localStorage.getItem(FOTOCACHE))); } catch (e) { fotos = []; }
   async function laadFotos() {
     if (!DW.HUB) return;
     try {
       const r = await DW.hubFetch('/api/tablet/fotos');
       if (!r.ok) return;
-      fotos = (await r.json()).fotos || [];
+      fotos = geldigeFotos((await r.json()).fotos);
       localStorage.setItem(FOTOCACHE, JSON.stringify(fotos));
     } catch (e) { /* no internet: keep the last known list */ }
   }
@@ -1546,7 +1548,7 @@
       if (p.versie === profielVersie) return;
       if (p.naam) { toonNaam(String(p.naam)); localStorage.setItem(PROFIELCACHE, JSON.stringify({ naam: p.naam })); }
       if (p.foto) {
-        const b = await DW.hubFetch(`/api/tablet/profiel.jpg?v=${p.versie}`);
+        const b = await DW.hubFetch(`/api/tablet/profiel.jpg?v=${encodeURIComponent(String(p.versie))}`);
         if (!b.ok) return;
         const url = URL.createObjectURL(await b.blob());
         toonFoto(url);
@@ -1575,7 +1577,7 @@
   }
   // Photos come with the hub key, so fetch them as a blob (the WebView keeps them in its cache: they never change)
   async function laadBeeld(f, img) {
-    const r = await DW.hubFetch(`/api/tablet/foto/${f.id}.jpg`);
+    const r = await DW.hubFetch(`/api/tablet/foto/${encodeURIComponent(f.id)}.jpg`);
     if (!r.ok) throw new Error('foto ' + r.status);
     const url = URL.createObjectURL(await r.blob());
     const vorige = img.dataset.url;
@@ -1632,6 +1634,8 @@
   let koppel = null, koppelPeil = null, koppelTel = null;
   function stopKoppel() { clearInterval(koppelPeil); clearInterval(koppelTel); koppelPeil = koppelTel = null; koppel = null; }
   function koppelMelding(t) { $('koppelGeldig').textContent = t; }
+  const veiligeLink = (l) => typeof l === 'string' && l.length <= 300
+    && (/^https:\/\/[^\s"'<>]+$/.test(l) || (!!DW.HUB && l.indexOf(DW.HUB.url + '/') === 0 && !/[\s"'<>]/.test(l)));
   function tekenQr(link) {
     const q = qrcode(0, 'M');  // version picked automatically, error correction M
     q.addData(link); q.make();
@@ -1650,7 +1654,8 @@
     try {
       const r = await DW.hubFetch('/api/tablet/koppelcode', { method: 'POST', body: '{}' });
       j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.code || !j.link) { koppelMelding(j.fout || 'Dat lukte nu niet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
+      // The QR code may only lead to a safe web address (https) or to the hub itself
+      if (!r.ok || typeof j.code !== 'string' || !veiligeLink(j.link)) { koppelMelding(j.fout || 'Dat lukte nu niet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
     } catch (e) { koppelMelding('Geen verbinding met internet. Probeer het zo nog eens.'); $('koppelNieuw').hidden = false; return; }
     koppel = { code: j.code, kaal: j.code.replace(/[^A-Z0-9]/gi, ''), verloopt: j.verloopt };
     $('koppelCode').textContent = j.code;

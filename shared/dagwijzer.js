@@ -163,7 +163,32 @@ const DW = (() => {
   const oudEmoji = (e) => OUDE_EMOJI[e] || OUDE_EMOJI[String(e).replace(/️/g, '')] || e;
 
   // Tekst uit de sheet komt in HTML terecht: tekens als < en & onschadelijk maken
-  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── Shape checks for everything that comes from outside (hub, calendar, sheet, and the copies kept on the device) ──
+  // The pages put titel, icoon, hint and zin into HTML (escaped above, so they never hold < > " or '), and tijd, datum
+  // and id into text and attributes. Whatever does not have the expected shape is dropped, so no text from the hub can
+  // ever become markup or script on the screen (which has the Kiosk bridge).
+  const isDatum = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const isTijd = (s) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+  // A time from the hub: the whole value must be a time (8:00, 08.00 or 08:00:00), not just its start
+  const hubTijd = (v) => (typeof v === 'string' && /^\d{1,2}[:.]\d{2}(:\d{2})?$/.test(v) ? leesTijd(v) : null);
+  const duurVan = (v, standaard) => { const n = Math.round(Number(v)); return n > 0 && n <= 1440 ? n : standaard; };
+  const dagenVan = (d) => {
+    const lijst = Array.isArray(d) ? d.filter((n) => typeof n === 'number' && n % 1 === 0 && n >= 0 && n <= 6) : [];
+    return lijst.length ? lijst : undefined;
+  };
+  const ONVEILIG = /[<>"']/;  // never in an escaped field
+  const veiligVeld = (s) => s == null || (typeof s === 'string' && !ONVEILIG.test(s));
+  // A moment as the pages get it (after leesRitme, zetHubRitme or agendaNaarRitme): used for what comes back from storage
+  function veiligItem(i) {
+    return !!i && typeof i === 'object' && isTijd(i.tijd) && (i.datum == null || isDatum(i.datum))
+      && typeof i.titel === 'string' && veiligVeld(i.titel) && veiligVeld(i.icoon) && veiligVeld(i.hint) && veiligVeld(i.zin)
+      && typeof i.duur === 'number' && isFinite(i.duur) && (i.dagen == null || dagenVan(i.dagen) !== undefined)
+      && (i.id == null || (typeof i.id === 'string' && i.id.length <= 200));
+  }
+  // A message is always shown as text (textContent), never as HTML; this only keeps its shape and length in check
+  const tekstVeld = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').slice(0, max);
 
   function leesRitme(rijen) {
     return rijen.map((r) => {
@@ -202,8 +227,10 @@ const DW = (() => {
     try {
       const c = JSON.parse(localStorage.getItem(CACHE));
       if (!c) return;
-      if (BRON.ritme && c.ritme && c.ritme.length) RITME = c.ritme;
-      if (BRON.bericht && 'bericht' in c) BERICHT = c.bericht;
+      const ritme = Array.isArray(c.ritme) ? c.ritme.filter(veiligItem) : [];
+      if (BRON.ritme && ritme.length) RITME = ritme;
+      if (BRON.bericht && 'bericht' in c) BERICHT = c.bericht && typeof c.bericht === 'object'
+        ? { van: tekstVeld(c.bericht.van, 2000), tekst: tekstVeld(c.bericht.tekst, 5000), id: tekstVeld(c.bericht.id, 8000) } : null;
       laatsteSucces = c.tijd || 0;
     } catch { /* geen of kapotte cache: voorbeeldritme blijft staan */ }
   }
@@ -379,19 +406,28 @@ const DW = (() => {
   const AGENDACACHE = 'dagwijzer-agenda-v2'; // v2: oude test-afspraken niet meer gebruiken
   try { localStorage.removeItem('dagwijzer-agenda'); } catch (e) { /* opruimen */ }
   let AGENDA = [];
-  try { AGENDA = JSON.parse(localStorage.getItem(AGENDACACHE)) || []; } catch (e) { AGENDA = []; }
+  try { const c = JSON.parse(localStorage.getItem(AGENDACACHE)); AGENDA = Array.isArray(c) ? c.filter(veiligItem) : []; } catch (e) { AGENDA = []; }
 
   // Routine from the admin page (comes with the agenda). Kept on the device, so it also starts right without internet.
   const RITMECACHE = 'dagwijzer-ritme-hub';
   function zetHubRitme(r) {
     if (BRON.ritme) return;  // a Google Sheet goes first
     if (r && Array.isArray(r.ritme)) {
-      RITME = r.ritme.map((i) => ({
-        tijd: i.tijd, duur: i.duur || 30, titel: esc(i.titel || ''), icoon: esc(i.icoon || ''), hint: esc(i.hint || ''),
-        dagen: i.dagen && i.dagen.length ? i.dagen : undefined, melding: !!i.melding, zin: '',
-      }));
+      RITME = r.ritme.map((i) => {
+        const tijd = i && hubTijd(i.tijd);
+        if (!tijd) return null;  // no readable time: leave it out rather than show it at a wrong moment
+        return {
+          tijd, duur: duurVan(i.duur, 30), titel: esc(i.titel), icoon: esc(i.icoon), hint: esc(i.hint),
+          dagen: dagenVan(i.dagen), melding: !!i.melding, zin: '',
+        };
+      }).filter(Boolean);
     } else RITME = STANDAARD.ritme;
-    Object.assign(DAGDELEN, r && r.dagdelen ? r.dagdelen : STANDAARD.dagdelen);
+    // Hours only (0 to 24); anything else keeps the hour it had
+    const uren = r && r.dagdelen && typeof r.dagdelen === 'object' ? r.dagdelen : STANDAARD.dagdelen;
+    Object.keys(DAGDELEN).forEach((k) => {
+      const n = uren[k];
+      if (typeof n === 'number' && n % 1 === 0 && n >= 0 && n <= 24) DAGDELEN[k] = n;
+    });
   }
   if (HUB) { try { zetHubRitme(JSON.parse(localStorage.getItem(RITMECACHE))); } catch (e) { /* none yet */ } }
 
@@ -399,18 +435,23 @@ const DW = (() => {
   // Begint de titel met een emoji ("💇 Kapper"), dan wordt dat het icoontje.
   // Staat #melding in de beschrijving, dan komt er een rustig scherm in beeld als de afspraak begint.
   function agendaNaarRitme(items) {
-    return items.map((a) => {
-      let titel = a.titel || '', icoon = '📅';
+    return (Array.isArray(items) ? items : []).map((a) => {
+      if (!a || typeof a !== 'object') return null;
+      // A day (yyyy-mm-dd) and a time (hh:mm) are needed: without them it would show every day or at a wrong moment
+      const tijd = a.heleDag ? '00:00' : hubTijd(a.tijd);
+      if (!tijd || !isDatum(a.datum)) return null;
+      let titel = String(a.titel || ''), icoon = '📅';
       const m = titel.match(/^(\S+)\s+([\s\S]*)$/);
       if (m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1])) { icoon = m[1]; titel = m[2]; }
-      const omschrijving = String(a.beschrijving || '').replace(/#melding/gi, '').trim().split('\n')[0];
+      const beschrijving = String(a.beschrijving || '');
+      const omschrijving = beschrijving.replace(/#melding/gi, '').trim().split('\n')[0];
       return {
-        tijd: a.heleDag ? '00:00' : a.tijd, duur: a.heleDag ? 0 : a.duur || 30,
+        tijd, duur: a.heleDag ? 0 : duurVan(a.duur, 30),
         titel: esc(titel), icoon: esc(oudEmoji(icoon)), hint: esc(a.locatie || omschrijving || ''),
-        id: a.id || null, datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
-        melding: /#melding/i.test(a.beschrijving || ''), zin: '',
+        id: typeof a.id === 'string' && a.id.length <= 200 ? a.id : null, datum: a.datum, heleDag: !!a.heleDag, afspraak: true, agenda: true,
+        melding: /#melding/i.test(beschrijving), zin: '',
       };
-    });
+    }).filter(Boolean);
   }
 
   // Every request to the hub has a time limit. A request that hangs (the connection stays open but nothing comes,
@@ -423,11 +464,14 @@ const DW = (() => {
     const ctrl = opties.ctrl || (window.AbortController ? new AbortController() : null);
     const headers = { Authorization: 'Bearer ' + HUB.token };
     if (opties.body) headers['Content-Type'] = 'application/json';
+    // Only the hub's own address: the key never goes to another server, also not when a full URL is passed
+    const url = /^[a-z][a-z0-9+.-]*:/i.test(pad) ? pad : HUB.url + pad;
+    if (url.indexOf(HUB.url + '/') !== 0) return Promise.reject(new Error('Alleen de eigen hub: ' + url.slice(0, 80)));
     // The timer stays on while the body is read too; aborting a finished request does nothing
     if (ctrl) setTimeout(() => ctrl.abort(), ms || 20000);
     const o = { method: opties.method || 'GET', headers, body: opties.body, signal: ctrl ? ctrl.signal : undefined };
     if (opties.cache) o.cache = opties.cache;  // photos may come from the WebView cache: they never change
-    return fetch(/^https?:/.test(pad) ? pad : HUB.url + pad, o).then((r) => { laatsteHubSucces = Date.now(); return r; });
+    return fetch(url, o).then((r) => { laatsteHubSucces = Date.now(); return r; });
   }
 
   // Safety net: no hub request has worked for 5 minutes, while there is a hub. The network stack of the WebView may be
@@ -465,7 +509,9 @@ const DW = (() => {
       if (!b) return undefined;
       if (b.weg) return null;
       if (b.tot && b.tot < dagSleutel(logisch(nu()))) return undefined;
-      return { van: b.van, tekst: b.tekst, id: b.id, opties: Array.isArray(b.opties) ? b.opties.slice(0, 4) : [] };
+      // Shown as text only; strings of a sane length, so an odd value can never become markup or flood the screen
+      const opties = Array.isArray(b.opties) ? b.opties.slice(0, 4).map((o) => tekstVeld(o, 80)).filter(Boolean) : [];
+      return { van: tekstVeld(b.van, 40), tekst: tekstVeld(b.tekst, 1000), id: tekstVeld(b.id, 40), opties };
     } catch (e) { return undefined; }
   }
 

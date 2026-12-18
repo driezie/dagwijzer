@@ -439,6 +439,8 @@
     }, VANZELF_WEG_MS);
     m('m-tijd').textContent = `${DW.cap(DW.dagNaam(d))}${DW.dagdeel(d).naam} · ${DW.digitaal(d)}`;
     m('m-icoon').textContent = i.icoon;
+    // titel, zin and hint arrive escaped from shared/dagwijzer.js (esc, checked again by veiligItem for stored copies),
+    // and tijd is always hh:mm: so innerHTML here and in the lists below only ever shows text, never markup from the hub
     m('m-zin').innerHTML = i.zin || i.titel;
     m('m-hint').innerHTML = i.hint;
     m('m-knoppen').hidden = false;
