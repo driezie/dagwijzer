@@ -96,7 +96,7 @@ const brug = (hubUrl) => {
   }, { get: (t, k) => (k in t ? t[k] : neem(String(k))) });
 };
 // Bridge calls a page makes by itself (no hub data involved); anything else counts as a takeover
-const NORMAAL = new Set(['opstartKleur', 'lampje', 'helderheid', 'speelTonen']);
+const NORMAAL = new Set(['buurtId', 'buurtAdres', 'opstartKleur', 'lampje', 'helderheid', 'speelTonen']);
 
 const browser = await chromium.launch();
 async function bekijk(pagina, naam, extra) {
@@ -156,11 +156,11 @@ try {
 
   // ── The frame page ──
   tekst = await bekijk('wit.html?tijd=10:30', 'wit', async (page) => {
-    // The pairing sheet: a javascript: link must never become a QR code
+    // The pairing sheet (a disc with the code since the Apple-style pairing): a javascript: link is refused, never put in the page
     await page.evaluate(() => nieuweKoppelcode());
     await page.waitForTimeout(500);
-    const qr = await page.evaluate(() => document.getElementById('koppelQr').innerHTML);
-    check('wit: geen QR-code met een javascript-link', !qr.includes('path'));
+    const html = await page.evaluate(() => document.body.innerHTML);
+    check('wit: javascript-link van de hub komt niet in de pagina', !/javascript:/i.test(html));
     // Only photos with a plain id are kept
     const ids = await page.evaluate(() => fotos.map((f) => f.id));
     check('wit: alleen foto met een gewoon id', ids.length === 1 && ids[0] === 'abc123', JSON.stringify(ids));
@@ -178,8 +178,8 @@ try {
 
   // ── The welcome page (setting up a new screen) ──
   await bekijk('welkom.html', 'welkom', async (page) => {
-    const qr = await page.evaluate(() => document.getElementById('qr').innerHTML);
-    check('welkom: geen QR-code met een javascript-link', !qr.includes('path'));
+    const html = await page.evaluate(() => document.body.innerHTML);
+    check('welkom: javascript-link van de hub komt niet in de pagina', !/javascript:/i.test(html));
   });
 } finally {
   await browser.close();
