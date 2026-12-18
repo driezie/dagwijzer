@@ -22,7 +22,7 @@ Kleine server (Node, draait op Coolify) tussen het scherm bij oma en jou (in de 
 
 ## Instellingen (omgevingsvariabelen in Coolify)
 
-Zie `.env.voorbeeld`. Verplicht: `TABLET_TOKEN` (zelfde als in de kiosk-app) en `BEHEER_WACHTWOORD`.
+Zie `.env.voorbeeld`. Verplicht: `TABLET_TOKEN` (zelfde als in de kiosk-app) en `BEHEER_WACHTWOORD`. Optioneel `BEHEER_ALLEEN_TAILSCALE=aan`: inloggen op de beheerpagina alleen via Tailscale, zie [TAILSCALE.md](TAILSCALE.md).
 Voor de agenda: `AGENDA_ICAL_URL`. Voor e-mail: `RESEND_API_KEY` en `MELDING_AAN`. Met `STORINGSMAILS=uit` komen er geen mails meer over offline en weer online; een antwoord van oma wordt nog wel gemaild.
 
 Voor de app: optioneel `EXPO_ACCESS_TOKEN` (pushmeldingen werken ook zonder). `APP_DEV=aan` staat Google-koppelen vanuit Expo Go toe (terugadres `exp://`); laat dit live uit.
@@ -64,6 +64,7 @@ node hub/test/huishoudens.mjs      # huishoudens kunnen niets van elkaar zien of
 node hub/test/migratie.mjs         # oma's oude gegevens naar huishouden 1, en terug
 node hub/test/scherm-aanmelden.mjs
 node hub/test/agenda-verstoppen.mjs
+node hub/test/tailscale.mjs        # BEHEER_ALLEEN_TAILSCALE=aan: beheer alleen via het tailnet, app en schermen overal
 ```
 
 ## Lokale hub in Docker (nieuwe schermen instellen)
