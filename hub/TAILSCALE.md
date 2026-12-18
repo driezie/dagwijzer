@@ -187,6 +187,11 @@ api.nuenzo.nl/gezond gaf `ok`. Jelte keurde de server goed; tailnet-adres `100.7
 (`desktop`, 100.74.174.19): `tailscale ping tempelaar` direct via UDP 41641, en `ssh root@100.71.249.32` werkt
 met dezelfde Coolify-sleutel. Containers ongewijzigd. Poort 22 staat nog open voor iedereen (stap 3).
 
+**Hoofdserver, 18 december 2026**: Tailscale 1.106.6 geinstalleerd (pakketbron `resolute`) met
+`NEEDRESTART_SUSPEND=1`, naam `hoofdserver`. Alle 31 containers hadden daarna dezelfde starttijd, docker en
+containerd ongewijzigd, `/etc/resolv.conf` onveranderd; driezie.studio, webwel.nl, huchie.nl en
+ha.driezie.studio gaven 200. Wacht op Jelte's goedkeuring via de inloglink.
+
 ### Stap 2. Coolify-check vooraf
 
 Wat ik doe: in Coolify bij de server op **Validate Server** klikken (of Jelte doet het). Zo weten we dat
