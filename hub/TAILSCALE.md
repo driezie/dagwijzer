@@ -158,7 +158,10 @@ Terug: `tailscale down`, of `apt-get remove tailscale`. Dat raakt Docker niet.
 
 **Tempelaar, 18 december 2026**: Tailscale 1.106.6 geinstalleerd met `NEEDRESTART_SUSPEND=1`. Containers,
 docker en containerd liepen daarna ongewijzigd door (zelfde starttijden), `/etc/resolv.conf` onveranderd,
-api.nuenzo.nl/gezond gaf `ok`. Wacht op Jelte's goedkeuring via de inloglink.
+api.nuenzo.nl/gezond gaf `ok`. Jelte keurde de server goed; tailnet-adres `100.71.249.32`
+(`fd7a:115c:a1e0::f836:f921`), naam `tempelaar`. Key expiry uitgezet via de API. Getest vanaf de pc
+(`desktop`, 100.74.174.19): `tailscale ping tempelaar` direct via UDP 41641, en `ssh root@100.71.249.32` werkt
+met dezelfde Coolify-sleutel. Containers ongewijzigd. Poort 22 staat nog open voor iedereen (stap 3).
 
 ### Stap 2. Coolify-check vooraf
 
