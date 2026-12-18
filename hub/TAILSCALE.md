@@ -123,6 +123,30 @@ Ubuntu 24.04 noble, 3,8 GB RAM waarvan 2,5 GB vrij):
   28083 en 8099). Die is een goed begin voor de hoofdserver, na de inventaris daar.
 - ufw staat uit, iptables laat alles binnen. DNS loopt via systemd-resolved (127.0.0.53).
 
+**Uitkomst hoofdserver, 18 december 2026** (alleen gelezen, niets veranderd; Hetzner-naam `ubuntu-8gb-nbg1-1`,
+Ubuntu 26.04 resolute, 7,7 GB RAM waarvan 3 GB vrij, 9 dagen op):
+
+| Poort | Wat | Voorstel |
+|---|---|---|
+| TCP 22 | sshd (root alleen met sleutel; wachtwoord-inloggen staat aan voor andere gebruikers) | alleen Coolify-adressen |
+| TCP 80, 443 | Traefik (coolify-proxy) | open voor iedereen |
+| UDP 443 | Traefik, HTTP/3 | open voor iedereen |
+| TCP 8080 | coolify-proxy, Traefik-dashboard; antwoordt nu niet | dicht |
+
+- **Er draait geen Rust-server op deze server**, en ook geen Minecraft: geen proces, geen container, geen
+  open spelpoorten. Alleen Coolify-apps, Supabase, Home Assistant en databases zonder publieke poort. De
+  Rust-poorten uit `rust-server-fw` zijn hier dus niet nodig. Waar de live Rust-server nu draait, staat niet
+  op deze twee Hetzner-servers.
+- SSH-logins in de afgelopen 7 dagen kwamen alleen van Jelte's thuisadres (sessies op de pc en
+  `home-assistant/deploy.sh`) en van Coolify (94.130.40.7 en 94.130.200.236).
+- **Let op**: `home-assistant/deploy.sh` doet SSH naar `root@167.233.152.146`. Na stap 3 moet dat het
+  tailnet-adres van deze server worden, anders werkt deployen van Home Assistant niet meer.
+- De HTTPS-adressen op `*.167.233.152.146.sslip.io` (Supabase van Pootpad, driezie-dash, buroloopbaan)
+  lopen via 443 en blijven werken.
+- Home Assistant draait hier en logt elke minuut via SSH in op tempelaar; dat is uitgaand verkeer en blijft werken.
+- ufw staat uit, iptables laat alles binnen, geen Cloud Firewall gekoppeld. Tailscale heeft pakketten voor
+  Ubuntu 26.04 (`resolute`).
+
 ### Stap 1. Tailscale op de server
 
 Wat ik doe (pakketbron van Tailscale zelf, alleen dit pakket, geen andere updates):
