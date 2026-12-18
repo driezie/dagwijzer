@@ -104,6 +104,25 @@ Op de hoofdserver horen daar in elk geval de Rust-poorten bij (spel, query, Rust
 publiek moet blijven of voortaan alleen via Tailscale gaat. Op tempelaar is poort 5500 (VNC-relay) in een
 andere sessie al aan het verdwijnen; die nemen we alleen mee als hij op dat moment nog nodig is.
 
+**Uitkomst tempelaar, 18 december 2026** (alleen gelezen, niets veranderd; Hetzner-naam `huchie`,
+Ubuntu 24.04 noble, 3,8 GB RAM waarvan 2,5 GB vrij):
+
+| Poort | Wat | Voorstel |
+|---|---|---|
+| TCP 22 | sshd (root alleen met sleutel; wachtwoord-inloggen staat aan voor andere gebruikers) | Coolify-adressen **en 167.233.152.146** |
+| TCP 80, 443 | Traefik (coolify-proxy) | open voor iedereen |
+| UDP 443 | Traefik, HTTP/3 | open voor iedereen |
+| TCP 5500 | VNC-relay van de hub | dicht (wordt in een andere sessie gesloten) |
+| TCP 8080 | coolify-proxy, Traefik-dashboard; antwoordt nu niet | dicht |
+
+- **Let op**: de hoofdserver (167.233.152.146) logt via SSH in op tempelaar voor de statistieken in Home
+  Assistant (sleutel `ha-stats`, alleen vanaf dat adres, alleen het commando `ha-stats`). Zonder dat adres in
+  de regel voor poort 22 valt die meter weg.
+- Er hangt nog geen Cloud Firewall aan tempelaar of aan de hoofdserver. Er bestaat wel een losse firewall
+  `rust-server-fw` (id 11416517, aan niets gekoppeld) met de Rust-poorten (UDP 28015 en 28017, TCP 28016,
+  28083 en 8099). Die is een goed begin voor de hoofdserver, na de inventaris daar.
+- ufw staat uit, iptables laat alles binnen. DNS loopt via systemd-resolved (127.0.0.53).
+
 ### Stap 1. Tailscale op de server
 
 Wat ik doe (pakketbron van Tailscale zelf, alleen dit pakket, geen andere updates):
@@ -144,7 +163,8 @@ Wat ik doe in de Hetzner-console (Firewalls, nieuwe firewall `beheer-tempelaar` 
 
 | Richting | Protocol | Poort | Bron |
 |---|---|---|---|
-| in | TCP | 22 | de vier Coolify-adressen hierboven |
+| in | TCP | 22 | de vier Coolify-adressen hierboven; op tempelaar ook `167.233.152.146/32` (Home Assistant-statistieken) |
+| in | UDP | 443 | iedereen (HTTP/3 van Traefik) |
 | in | TCP | 80 | iedereen |
 | in | TCP | 443 | iedereen |
 | in | UDP | 41641 | iedereen (Tailscale direct verbinden; zonder werkt het ook, via een relay) |
