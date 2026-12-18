@@ -98,7 +98,7 @@ export default function Live() {
       </View>
 
       <Vlak {...vlak} style={st.vak} />
-      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? 'Tik op het beeld om op de fotolijst te tikken.' : ' '}</T>
+      <T v="footnote" kleur="#D9D4CA" style={{ textAlign: 'center', marginVertical: Space.sm }}>{beeld ? 'Op het scherm staat dat je meekijkt. Tik op het beeld om erop te tikken.' : ' '}</T>
 
       <View style={st.knoppen}>
         <LiveKnop label="Terug" uit={!beeld} onPress={() => toets(4)} />

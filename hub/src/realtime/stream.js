@@ -2,12 +2,14 @@
 // The key comes in the first message, {"type":"hallo","sleutel":"..."}: a browser cannot set headers on a WebSocket,
 // and a key in the address would end up in proxy logs. A header (Authorization: Bearer ...) works too.
 // Screens get {"type":"wijziging",...} (as /api/tablet/wacht) at every change; phones get status, bericht and gewijzigd.
+// Frames also get {"type":"meekijken","tekst":...}: who watches them live, or null (see live.js).
 // Every 25 seconds a ping, under the Traefik timeout; a connection that misses a ping is closed.
 import { WebSocketServer } from 'ws';
 import { identify } from '../auth.js';
 import { allHouseholds } from '../households/registry.js';
 import { frameSeen, reportStatus, statusForApp } from '../features/screens.js';
 import { messageForApp } from '../features/messages.js';
+import { announceWatching } from './live.js';
 
 export const streamServer = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 const MAX_PER_ROLE = { tablet: 4, frame: 8, testFrame: 2, app: 100 };  // per household
@@ -24,6 +26,7 @@ function welcome(ws, who) {
   h.stream.add(ws);
   if (ws.role === 'app') ws.send(JSON.stringify({ type: 'hallo', versie: h.changes.version, status: statusForApp(h), bericht: messageForApp(h) }));
   else ws.send(JSON.stringify({ type: 'wijziging', ...h.changeSnapshot() }));
+  if (ws.role === 'frame') announceWatching(h, ws);  // a page that comes back mid-watch shows the bar again
   if (ws.role === 'frame') frameSeen(h, ws.screenId);
   reportStatus(h);
 }
