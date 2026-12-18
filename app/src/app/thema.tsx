@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Melding, T } from '@/components/ui';
+import { Groep, SchakelRij } from '@/components/ui/groep';
 import { Pagina } from '@/components/ui/pagina';
 import { C, Radius, Space, stijlen } from '@/constants/theme';
-import { opdracht, useHub } from '@/lib/api';
+import { hub, opdracht, useHub } from '@/lib/api';
 import type { Status } from '@/lib/types';
 
-// The photo frame's own colours (wit.html, KLEUREN): light side and dark side of the screen.
+// The screen's own colours (wit.html, KLEUREN): light side and dark side of the screen.
 const KLEUREN = [
   { id: 'zee', naam: 'Zee', links: '#F3FBFC', rechts: '#0E3550' },
   { id: 'zand', naam: 'Zand', links: '#FBF5EA', rechts: '#3A2414' },
@@ -27,19 +28,32 @@ export default function Thema() {
   const gekozen = eigen ?? s?.thema ?? null;
   const [bezig, setBezig] = useState<string | null>(null);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
+  // Glass look on the screen (a test): shown as chosen at once, back if the hub says no
+  const [glasEigen, setGlasEigen] = useState<boolean | null>(null);
+  const glas = glasEigen ?? s?.glas ?? false;
+  const [glasBezig, setGlasBezig] = useState(false);
+
+  async function zetGlas(aan: boolean) {
+    setGlasBezig(true); setGlasEigen(aan); setMelding(null);
+    try {
+      await hub('/api/beheer/lijst/opdracht', { type: 'glas', waarde: aan ? 'aan' : 'uit' });
+      setMelding({ tekst: aan ? 'Glas staat binnen een minuut op het scherm.' : 'Het scherm is binnen een minuut weer zoals eerst.' });
+    } catch (e) { setGlasEigen(null); setMelding({ tekst: (e as Error).message, fout: true }); }
+    finally { setGlasBezig(false); }
+  }
 
   async function kies(id: string, naam: string) {
     setBezig(id); setMelding(null);
     try {
       await opdracht('thema', id);
       setEigen(id);
-      setMelding({ tekst: `${naam} staat binnen een minuut op de fotolijst.` });
+      setMelding({ tekst: `${naam} staat binnen een minuut op het scherm.` });
     } catch (e) { setMelding({ tekst: (e as Error).message, fout: true }); }
     finally { setBezig(null); }
   }
 
   return (
-    <Pagina titel="Thema" terug intro="Het thema van het scherm van de fotolijst. De app zelf blijft zoals hij is.">
+    <Pagina titel="Thema" terug intro="De kleuren van het scherm. De app zelf blijft zoals hij is.">
       <View style={st.raster}>
         {KLEUREN.map((k) => {
           const actief = gekozen === k.id;
@@ -57,6 +71,9 @@ export default function Thema() {
           );
         })}
       </View>
+      <Groep titel="Uitstraling" voet="Een proef. Zet glas uit als het scherm er trager van wordt.">
+        <SchakelRij titel="Glas" sub="Vlakken als matglas, zoals in deze app" waarde={glas} uit={glasBezig || !s} kies={(v) => void zetGlas(v)} />
+      </Groep>
       <Melding tekst={melding?.tekst} fout={melding?.fout} />
     </Pagina>
   );

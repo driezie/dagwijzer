@@ -24,7 +24,7 @@ import { Notification, push } from '../notify.js';
 
 // Commands for the old tablet; messages and the theme also go to the frames
 const TABLET_COMMANDS = new Set(['herladen', 'bericht', 'bericht-weg', 'volume', 'testtijd', 'thema', 'geluid', 'instellingen', 'screenshot', 'helderheid', 'scherm-delen', 'onderhoud', 'kiosk-opheffen', 'update']);
-const FRAME_COMMANDS = new Set(['herladen', 'update', 'instellingen', 'nacht']);
+const FRAME_COMMANDS = new Set(['herladen', 'update', 'instellingen', 'nacht', 'glas']);
 
 // access: { household, phone (or null), session (admin page), publisher (UPDATE_TOKEN) }
 export async function adminRoutes(req, res, url, access) {
@@ -147,6 +147,15 @@ export async function adminRoutes(req, res, url, access) {
     // Screen off at night (0:00 until the morning) on or off: the frame's own setting, from a distance
     if (type === 'nacht' && !['aan', 'uit'].includes(waarde)) return reply(400, { fout: 'nacht is aan of uit' });
     if (scherm && !frameIds(h).includes(scherm)) return reply(404, { fout: 'onbekend scherm' });
+    // Glass look on or off: a setting of the household, so it goes to every screen and the hub remembers it for the app
+    if (type === 'glas') {
+      if (!['aan', 'uit'].includes(waarde)) return reply(400, { fout: 'glas is aan of uit' });
+      h.state.glass = waarde === 'aan';
+      queueForFrames(h, 'glas', waarde);
+      h.save(); h.changed(Part.COMMANDS, Part.THEME);
+      h.log(`Glas op het scherm ${waarde}`);
+      return reply(200, { ok: true, glas: h.state.glass });
+    }
     const withValue = type === 'instellingen' || type === 'nacht';
     queueForFrames(h, type, withValue ? waarde : null, { screenId: scherm || null });
     h.save(); h.changed(Part.COMMANDS);
@@ -284,6 +293,7 @@ function statusView(h) {
     email: h.isMain && !!(config.resendKey && config.mailTo),
     profiel: { naam: profileView(h).naam, versie: profileView(h).versie },
     thema: h.state.theme || null,
+    glas: !!h.state.glass,
     laatsteBericht: messageForAdmin(h),
     antwoord: answerForAdmin(h),
     // The 30 newest lines for the bell on Vandaag: taps on the screen are left out, or they would push the news away

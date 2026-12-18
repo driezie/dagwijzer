@@ -59,6 +59,16 @@ try {
   check('nacht met rare waarde weigert', (await opdracht({ type: 'nacht', waarde: 'misschien' })).status === 400);
   const hs = await (await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) })).json();
   check('fotolijst krijgt de opdracht', hs.opdrachten.some((o) => o.type === 'nacht' && o.waarde === 'aan'), JSON.stringify(hs.opdrachten));
+  // Glass look: off by default, remembered by the hub for the app, and sent to the screen as a command
+  const glasStatus = async () => (await (await fetch(BASE + '/api/beheer/status', { headers: { Cookie } })).json()).glas;
+  check('glas staat standaard uit', (await glasStatus()) === false);
+  check('glas met rare waarde weigert', (await opdracht({ type: 'glas', waarde: 'half' })).status === 400);
+  check('glas aan klaarzetten', (await opdracht({ type: 'glas', waarde: 'aan' })).status === 200);
+  check('app ziet glas aan', (await glasStatus()) === true);
+  const hsGlas = await (await fetch(BASE + '/api/tablet/hartslag', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ pagina: 'wit.html' }) })).json();
+  check('fotolijst krijgt glas aan', hsGlas.opdrachten.some((o) => o.type === 'glas' && o.waarde === 'aan'), JSON.stringify(hsGlas.opdrachten));
+  check('glas uit klaarzetten', (await opdracht({ type: 'glas', waarde: 'uit' })).status === 200);
+  check('app ziet glas uit', (await glasStatus()) === false);
   // One 'sleeps' line per night: sleeping again with the same wake time (after a tap) is no news
   const regels = async () => (await (await fetch(BASE + '/api/beheer/logboek?aantal=50', { headers: { Cookie } })).json()).log.map((r) => r.tekst);
   const nacht = Date.now() + 5 * 3600e3;

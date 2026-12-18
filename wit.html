@@ -11,6 +11,10 @@
     const i = JSON.parse(localStorage.getItem('dagwijzer-lijst-instellingen')) || {};
     if (/^[a-z]+$/.test(i.kleur || '')) document.documentElement.dataset.kleur = i.kleur;
     if (i.tekst === 'groot') document.documentElement.classList.add('groot');
+    // Glass look (a test): from the app, or ?glas=aan|uit|blur in the address to look at it
+    const g = new URLSearchParams(location.search).get('glas');
+    if ((g ? g !== 'uit' : i.glas) && i.kleur !== 'contrast') document.documentElement.classList.add('glas');
+    if (g === 'blur') document.documentElement.classList.add('glas-vol');
   } catch (e) { /* no storage */ } })();
 </script>
 <style>
@@ -442,6 +446,29 @@
   .verstop .weg .knop.hoofd { background: var(--ink); border-color: var(--ink); color: var(--wit); }
   .dia .weg .knop.rood { background: #A3231A; border-color: #A3231A; color: #fff; }
   html.groot .lijst, html.groot .vel .items, html.groot .vel .dagitems { zoom: 1.18; }
+
+  /* ── Glass look (a test, chosen in the app; html.glas, never with the Contrast colours) ──
+     The feel of the app's glass: a still sky behind the left side, and on the dark side surfaces that let the
+     background through with a fine light edge and a light catch along the top. Neutral white only, no warm tint.
+     Light by default: static see-through backgrounds, painted once, so they cost nothing while the screen runs.
+     A real blur (backdrop-filter) only where something moves behind it (the weather sky, the slideshow photos)
+     and never on slow hardware (html.dw-rustig, the frame): there it would be redone every frame of the rain
+     or a photo crossfade. ?glas=blur forces the blur, for measuring.
+     Contrast: the surface and the glow together stay under 12% white, so grey text (--grijs) keeps 4.6:1 or more. */
+  html.glas { --glas-vlak: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.035));
+              --glas-rand: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.12); }
+  html.glas .links { background-image: linear-gradient(180deg, var(--wolk) 0, var(--ijs) 60%); }
+  html.glas .rechts, html.glas .vel { background-image: radial-gradient(90% 70% at 100% 0, rgba(255,255,255,.05), rgba(255,255,255,0) 70%); }
+  html.glas .dagen { background: rgba(255,255,255,.06); box-shadow: inset 1px 0 0 rgba(255,255,255,.10), inset -1px 0 0 rgba(255,255,255,.10); }
+  html.glas .tabs, html.glas .profielknop, html.glas .pil:not(.nieuw), html.glas .vastkaart, html.glas .week .dagrij:not(.vandaag),
+  html.glas .vel .item:not(.nieuw), html.glas .instelling, html.glas .vel .dagitems .rij, html.glas .knop.zacht, html.glas .koppelknop {
+    background: var(--glas-vlak); box-shadow: var(--glas-rand); }
+  /* Solid white stays solid white (the app's milk glass): what matters most keeps the strongest contrast */
+  html.glas .rij.nu, html.glas .week .dagrij.vandaag, html.glas .vel .item.nieuw { box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+  html.glas #weer { background: rgba(255,255,255,.62); color: var(--ink); box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(0,0,0,.08); }
+  html.glas .dia .vak { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.12); }
+  html.glas:not(.dw-rustig) #weer, html.glas.glas-vol #weer { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  html.glas:not(.dw-rustig) .dia .vak, html.glas.glas-vol .dia .vak { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 
 </style>
 </head>
@@ -1360,12 +1387,18 @@
     const o = e.detail || {};
     // Screen off at night, switched on or off from a distance (the family settings are hidden on oma's frame)
     if (o.type === 'nacht' && (o.waarde === 'aan' || o.waarde === 'uit')) { inst.nachtUit = o.waarde === 'aan'; bewaar(); pasToe(); return; }
+    // Glass look on or off from the app: switches at once, no reload
+    if (o.type === 'glas' && (o.waarde === 'aan' || o.waarde === 'uit')) { inst.glas = o.waarde === 'aan'; bewaar(); pasToe(); return; }
     if (o.type !== 'thema') return;
     const k = KLEUREN.some((x) => x.id === o.waarde) ? o.waarde : APP_THEMA[o.waarde];
     if (!k || k === (inst.kleur || 'zee')) return;
     inst.kleur = k; bewaar(); pasToe(); lampjeNu = null; render(DW.nu());
   });
+  const GLAS_URL = new URLSearchParams(location.search).get('glas');  // aan, uit or blur: to look at it without the app
   function pasToe() {
+    // Glass look: never with the Contrast colours, which are there for the clearest possible screen
+    const glas = GLAS_URL ? GLAS_URL !== 'uit' : !!inst.glas;
+    document.documentElement.classList.toggle('glas', glas && inst.kleur !== 'contrast');
     if (KLEUREN.some((k) => k.id === inst.kleur) && inst.kleur !== 'zee') document.documentElement.dataset.kleur = inst.kleur;
     else delete document.documentElement.dataset.kleur;
     // The app's start screen (the clock while it loads) takes the theme's background from the next start on;
@@ -1405,7 +1438,7 @@
 
   // ── Notice bottom right when a change from the admin page arrives ──
   const MELDINGEN = { thema: 'Kleuren aangepast', herladen: 'Scherm wordt vernieuwd', update: 'Zoeken naar een nieuwe versie', ritme: 'Dagritme bijgewerkt',
-    bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
+    glas: 'Weergave aangepast', bericht: 'Nieuw bericht ontvangen', 'bericht-weg': 'Bericht weggehaald', fotos: "Foto's bijgewerkt", profiel: 'Profiel bijgewerkt' };
   let meldingKlok = null;
   function toonMelding(tekst) {
     $('meldingTekst').textContent = tekst;

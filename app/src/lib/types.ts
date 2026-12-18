@@ -19,6 +19,8 @@ export type Status = {
   log: { tijd: number; tekst: string }[];
   /** Last colour theme chosen for the photo frame; missing on hubs from before this field. */
   thema?: string | null;
+  /** Glass look on the screens (a test); missing on hubs from before this field. */
+  glas?: boolean;
 };
 
 export type Foto = { id: string; tekst: string; van: string; tijd: number };
