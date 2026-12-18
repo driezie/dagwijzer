@@ -43,7 +43,9 @@ export const config = {
   // The page on a frame sends a heartbeat every 10 s; only the tests change this
   pageSilentMs: Number(env.PAGINA_STIL_SEC || 180) * 1000,
 
-  // Remote control of the old tablet (droidVNC-NG in repeater mode)
+  // Remote control of the old tablet (droidVNC-NG in repeater mode). Off unless VNC_DOORGEEFLUIK=aan:
+  // then the hub listens on VNC_POORT, a tcp port open to the internet that only checks VNC_ID.
+  vncRelay: isOn(env.VNC_DOORGEEFLUIK),
   vncId: env.VNC_ID || 'dagwijzer',
   vncPassword: env.VNC_WACHTWOORD || '',
 

@@ -47,7 +47,7 @@ die schermen, app en Coolify al gebruiken bleven zoals ze waren.
 ## Poorten
 
 - `3000`: http (via Coolify/Traefik als https op je domein)
-- `5500`: tcp, VNC-doorgeefluik (in Coolify als poort doorzetten, bv. `5500:5500`)
+- `5500`: tcp, VNC-doorgeefluik voor de oude tablet. Staat standaard uit. Alleen met `VNC_DOORGEEFLUIK=aan` luistert de hub hier, en dan moet de poort in Coolify doorgezet worden (bv. `5500:5500`). Deze poort staat open voor heel internet en controleert alleen `VNC_ID`, dus laat hem uit als de tablet niet gebruikt wordt.
 
 ## Lokaal testen
 

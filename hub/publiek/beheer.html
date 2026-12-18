@@ -607,7 +607,9 @@
   const liveMelding = (t) => { $('liveMelding').textContent = t; $('liveMelding').style.display = t ? 'block' : 'none'; };
   $('live').onclick = async () => {
     // Wachtwoord komt van de hub (VNC_WACHTWOORD); anders één keer vragen en onthouden in deze browser
-    let wachtwoord = (await api('/api/beheer/vnc')).wachtwoord || localStorage.getItem('dw-vnc');
+    const vnc = await api('/api/beheer/vnc');
+    if (!vnc.aan) { liveMelding('Bediening op afstand van de oude tablet staat uit op de hub (VNC_DOORGEEFLUIK).'); return; }
+    let wachtwoord = vnc.wachtwoord || localStorage.getItem('dw-vnc');
     if (!wachtwoord) {
       wachtwoord = prompt('VNC-wachtwoord van het scherm (wordt onthouden in deze browser):');
       if (!wachtwoord) return;

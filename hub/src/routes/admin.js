@@ -257,7 +257,7 @@ export async function adminRoutes(req, res, url, access) {
   }
 
   // ── Admin page only (session) ──
-  if (p === '/api/beheer/vnc' && session) return reply(200, { wachtwoord: config.vncPassword });
+  if (p === '/api/beheer/vnc' && session) return reply(200, { aan: config.vncRelay, wachtwoord: config.vncRelay ? config.vncPassword : '' });
   if (p === '/api/beheer/huishoudens' && method === 'GET' && session) return reply(200, { huishoudens: householdList() });
   if (p === '/api/beheer/update' && method === 'GET') return reply(200, updateInfo(channelOf(url)));
   if ((p === '/api/beheer/update/www' || p === '/api/beheer/update/apk') && method === 'POST') {

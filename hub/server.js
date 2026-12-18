@@ -101,6 +101,7 @@ server.on('upgrade', (req, sock, head) => {
   const phone = !session && p === '/live' ? phoneOf(req) : null;
   if (p === '/live' && !session && !phone) mainHousehold().log('Fotolijst live: verbinding geweigerd (niet ingelogd)');
   if (!(session || phone) || (p !== '/vnc' && p !== '/live')) { sock.destroy(); return; }
+  if (p === '/vnc' && !config.vncRelay) { sock.destroy(); return; }
   if (p === '/vnc') return vncServer.handleUpgrade(req, sock, head, (ws) => vncServer.emit('connection', ws, req));
   liveServer.handleUpgrade(req, sock, head, (ws) => {
     ws.household = phone ? phone.household : mainHousehold();
@@ -118,7 +119,7 @@ setInterval(() => { for (const h of allHouseholds()) if (calendarDue(h)) refresh
 setInterval(() => { for (const h of allHouseholds()) keepChannels(h); }, 3600e3);
 for (const h of allHouseholds()) { refreshCalendar(h); keepChannels(h); }
 
-startVncRelay();
+if (config.vncRelay) startVncRelay();
 server.listen(config.port, () => console.log(`NuenZo hub op poort ${config.port} (${allHouseholds().length} huishouden${allHouseholds().length === 1 ? '' : 's'})`));
 
 // Write every household to disk before stopping (Coolify sends SIGTERM on a redeploy)
