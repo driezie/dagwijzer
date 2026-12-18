@@ -20,6 +20,18 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["--yes", "serve@14", ".", "-l", "5621", "--no-clipboard"],
       "port": 5621
+    },
+    {
+      "name": "dagwijzer-hub-lokaal",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["app/scripts/dev-hub.mjs", "hub"],
+      "port": 5262
+    },
+    {
+      "name": "dagwijzer-scherm-lokaal",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["app/scripts/scherm-lokaal.mjs"],
+      "port": 5622
     }
   ]
 }
