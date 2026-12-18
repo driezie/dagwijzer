@@ -24,11 +24,15 @@ export function outageMail(household, subject, text) {
   return mail(household, subject, text);
 }
 
-// Notification kinds a phone can switch off. The values are wire names; a kind missing on an older phone counts as on.
+// Notification kinds a phone can switch on or off. The values are wire names.
 // ('batterij' still exists in phones' settings for older app versions, but nothing sends it: screens have no battery.)
 export const NOTIFICATION_KINDS = ['antwoord', 'gelezen', 'storing', 'batterij', 'foto', 'agenda', 'slaap', 'bericht', 'meekijken'];
 export const Notification = { ANSWER: 'antwoord', READ: 'gelezen', OUTAGE: 'storing', PHOTO: 'foto', CALENDAR: 'agenda', SLEEP: 'slaap', MESSAGE: 'bericht', WATCHING: 'meekijken' };
-export const notificationSettings = (phone) => Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, !phone.notifications || phone.notifications[k] !== false]));
+// On for a new phone and for a kind a phone never chose; the rest is off for now (Jelte, 18 December 2026)
+export const NOTIFICATIONS_ON = new Set(['antwoord', 'gelezen', 'foto', 'bericht']);
+export const defaultNotifications = () => Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, NOTIFICATIONS_ON.has(k)]));
+export const notificationSettings = (phone) => Object.fromEntries(NOTIFICATION_KINDS.map((k) =>
+  [k, phone.notifications && typeof phone.notifications[k] === 'boolean' ? phone.notifications[k] : NOTIFICATIONS_ON.has(k)]));
 
 // Push to the phones of this household that want this kind; `except`: the phone that did it (it needs no news of itself)
 export async function push(household, kind, title, body, url = '/', { except = null } = {}) {

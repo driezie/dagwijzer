@@ -119,7 +119,8 @@ try {
   check('Google-koppeling omgezet', JSON.parse(fs.readFileSync(path.join(h1, 'google.json'), 'utf8')).calendarIds.join() === 'primary,feestdagen');
 
   const me = await get('/api/app/ik', PHONE_KEY);
-  check('Sanne\'s telefoon werkt zonder opnieuw koppelen', me.status === 200 && me.json.apparaat.naam === 'Sanne' && me.json.apparaat.meldingen.gelezen === false, JSON.stringify(me.json));
+  check('Sanne\'s telefoon werkt zonder opnieuw koppelen', me.status === 200 && me.json.apparaat.naam === 'Sanne' && me.json.apparaat.meldingen.gelezen === true
+    && me.json.apparaat.meldingen.storing === false, JSON.stringify(me.json));  // notifications reset to the defaults once (18 December 2026)
   check('oma\'s fotolijst ziet haar profiel', (await get('/api/tablet/profiel', FRAME)).json.naam === 'Oma Truus');
   const pf = await get('/api/tablet/profiel.jpg', FRAME);
   check('profielfoto is er nog', pf.status === 200 && pf.r.headers.get('content-type') === 'image/jpeg');

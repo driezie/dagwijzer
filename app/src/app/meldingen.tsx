@@ -10,11 +10,12 @@ import { pushToestand, type PushToestand, zetPushAan, zetPushUit } from '@/lib/p
 import type { Meldingen } from '@/lib/types';
 
 const SOORTEN: { key: keyof Meldingen; titel: string }[] = [
+  // The four that are on by default first (the hub's NOTIFICATIONS_ON), then the ones that are off for now
   { key: 'antwoord', titel: 'Oma antwoordt' },
   { key: 'gelezen', titel: 'Oma heeft gelezen' },
-  { key: 'storing', titel: 'Scherm offline' },
   { key: 'foto', titel: 'Nieuwe foto' },
   { key: 'bericht', titel: 'Iemand stuurt een bericht' },
+  { key: 'storing', titel: 'Scherm offline' },
   { key: 'meekijken', titel: 'Iemand kijkt mee' },
   { key: 'agenda', titel: 'Afspraak verstopt' },
   { key: 'slaap', titel: 'Scherm slaapt en is wakker' },

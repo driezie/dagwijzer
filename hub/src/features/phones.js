@@ -1,14 +1,14 @@
 // Phones with the family app. Each phone has its own key ("dwa_..."); the hub keeps only its sha256,
 // in the household the phone belongs to. A phone belongs to exactly one household.
 import { randomId, randomKey, sha256 } from '../http.js';
-import { notificationSettings } from '../notify.js';
+import { defaultNotifications, notificationSettings } from '../notify.js';
 
 export const PLATFORMS = new Set(['ios', 'android', 'web']);
 
 export function createPhone(h, { name, platform, pairedBy, owner = false }) {
   const key = 'dwa_' + randomKey(32);
   const phone = { id: randomId(8), name, platform, hash: sha256(key), created: Date.now(), lastSeen: Date.now(), pairedBy, push: null,
-    notifications: { antwoord: true, gelezen: true, storing: true, batterij: true, foto: true }, owner };
+    notifications: defaultNotifications(), owner };
   h.state.phones.push(phone);
   h.save();
   h.log(`Telefoon gekoppeld: ${name} (${platform})`);

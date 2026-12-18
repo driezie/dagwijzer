@@ -8,7 +8,7 @@ import { Button, IconTile } from '@/components/ui/kit';
 import type { IconName } from '@/components/ui/icon';
 import { C, Radius, Space, stijlen } from '@/constants/theme';
 import { hub } from '@/lib/api';
-import { zetPushAan } from '@/lib/push';
+import { STANDAARD_MELDINGEN, zetPushAan } from '@/lib/push';
 import { getSessie, werkSessieBij } from '@/lib/session';
 
 // Short setup right after pairing: one question per page. Name, notifications, done.
@@ -55,7 +55,7 @@ export default function Setup() {
   async function meldingenAan() {
     setBezig(true); setFout(null);
     try {
-      await zetPushAan({ antwoord: true, gelezen: true, storing: true, batterij: false, foto: true });
+      await zetPushAan(STANDAARD_MELDINGEN);
       verder();
     } catch (e) {
       setFout((e as Error).message);
@@ -107,7 +107,7 @@ export default function Setup() {
             </>
           ) : stap === 'meldingen' ? (
             <Kop icon="bell" titel="Meldingen aanzetten?"
-              tekst={`Je krijgt een melding als ${wie} je bericht gelezen heeft of erop antwoordt, en als het scherm niet bereikbaar is.`} />
+              tekst={`Je krijgt een melding als ${wie} je bericht gelezen heeft of erop antwoordt, en bij een nieuwe foto of een bericht van iemand anders.`} />
           ) : (
             <>
               <Kop icon="heart" kleur="okInk" bg="okBg" titel={`Alles staat klaar${ikNaam && ikNaam !== 'Telefoon' ? `, ${ikNaam}` : ''}`}

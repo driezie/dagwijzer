@@ -47,7 +47,7 @@ export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | n
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean;
   /** Set up the screen: the owner. */
   eigenaar?: boolean };
-/** `gelezen` is missing on hubs from before that kind existed; missing counts as on. */
+/** A kind can be missing on older hubs; the hub then uses its default (on: antwoord, gelezen, foto, bericht). */
 export type Meldingen = { antwoord: boolean; gelezen?: boolean; storing: boolean; batterij: boolean; foto: boolean; agenda?: boolean;
   /** The frame goes into sleep mode at night and wakes up (missing on older hubs; missing counts as on). */
   slaap?: boolean;

@@ -527,7 +527,8 @@ try {
 
   // What one phone does, the other phones hear (feedback 17 December 2026): photos, a message, watching along
   console.log('Meldingen naar de andere telefoons');
-  await vraag('/api/app/push', { body: { token: 'ExponentPushToken[twee]' }, sleutel: tweede.json.sleutel });
+  // meekijken is off by default since 18 December 2026; this phone switches it on
+  await vraag('/api/app/push', { body: { token: 'ExponentPushToken[twee]', meldingen: { meekijken: true } }, sleutel: tweede.json.sleutel });
   const naar = (lijst, token) => lijst.filter((b) => b.to === token);
   voor = pushes.length;
   for (let i = 0; i < 3; i++) await vraag('/api/beheer/fotos', { body: { data: 'data:image/jpeg;base64,' + jpg.toString('base64'), van: 'Sanne' }, sleutel });

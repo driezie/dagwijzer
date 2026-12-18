@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomKey, writeJsonAtomic, readJsonFile } from '../http.js';
+import { defaultNotifications } from '../notify.js';
 
 export const MAIN_HOUSEHOLD_ID = '1';
 // The photo frame with the built-in LIJST_TOKEN key has no stored screen record; this is its id
@@ -43,11 +44,15 @@ export function emptyState() {
     message: null,           // { id, time, content, delivered, read }
     answer: null,             // { id, text, time, by }
     hiddenAppointments: [],   // [{ id, title, date, time, allDay, at, by }]
+    notificationReset: 1,     // see NOTIFICATION_RESET below
   };
 }
 
 // How many log lines a household keeps (newest first). Room for weeks of taps on the screens as well.
 export const LOG_MAX = 5000;
+
+// Raise to put every phone's notifications back to the defaults once more (notify.js NOTIFICATIONS_ON)
+const NOTIFICATION_RESET = 1;
 
 export class Household {
   constructor(id, dir, state) {
@@ -55,6 +60,15 @@ export class Household {
     this.dir = dir;
     this.state = { ...emptyState(), ...state };
     if (!this.state.familyToken) this.state.familyToken = randomKey(24);
+    // Once (18 December 2026): every phone goes back to the default notifications, the rest off for now.
+    // A household saved before this has no notificationReset; a new one starts with it.
+    // (Read from the saved state itself: emptyState() already carries the marker for new households.)
+    const reset = ((state && state.notificationReset) || 0) < NOTIFICATION_RESET;
+    this.resetNotifications = reset && this.state.phones.length > 0;
+    if (reset) {
+      for (const p of this.state.phones) p.notifications = defaultNotifications();
+      this.state.notificationReset = NOTIFICATION_RESET;
+    }
     this.saveTimer = null;
 
     // Changes for the screens: one rising version, plus per part the version of its last change.
@@ -79,7 +93,10 @@ export class Household {
 
   static load(id, dir) {
     fs.mkdirSync(dir, { recursive: true });
-    return new Household(id, dir, readJsonFile(path.join(dir, FILES.state), {}));
+    const h = new Household(id, dir, readJsonFile(path.join(dir, FILES.state), {}));
+    if (h.resetNotifications) h.log('Meldingen op alle telefoons naar de standaard: antwoord, gelezen, nieuwe foto en bericht');
+    delete h.resetNotifications;
+    return h;
   }
 
   get isMain() { return this.id === MAIN_HOUSEHOLD_ID; }

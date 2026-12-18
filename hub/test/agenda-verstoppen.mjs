@@ -60,7 +60,7 @@ try {
   const kc = await json(await fetch(BASIS + '/api/beheer/koppelcode', { method: 'POST', headers: { ...BEHEER, 'Content-Type': 'application/json' }, body: JSON.stringify({ naam: 'Test' }) }));
   const k = await json(await fetch(BASIS + '/api/app/koppel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: kc.j.code, naam: 'iPhone', platform: 'ios' }) }));
   const APP = { Authorization: `Bearer ${k.j.sleutel}` };
-  await fetch(BASIS + '/api/app/push', { method: 'POST', headers: { ...APP, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'ExponentPushToken[test]' }) });
+  await fetch(BASIS + '/api/app/push', { method: 'POST', headers: { ...APP, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'ExponentPushToken[test]', meldingen: { agenda: true } }) });  // agenda is off by default
 
   console.log('Agenda met ids');
   let a = (await json(await fetch(BASIS + '/api/tablet/agenda', { headers: LIJST }))).j;

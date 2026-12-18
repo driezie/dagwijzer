@@ -67,6 +67,12 @@ export async function pushToestand(): Promise<PushToestand> {
 }
 
 /** Asks permission (once), gets the Expo push token and gives it to the hub with the chosen kinds. */
+/** What a new account starts with, the same as the hub's default: the rest is off for now (Jelte, 18 December 2026). */
+export const STANDAARD_MELDINGEN: Meldingen = {
+  antwoord: true, gelezen: true, foto: true, bericht: true,
+  storing: false, batterij: false, agenda: false, slaap: false, meekijken: false,
+};
+
 export async function zetPushAan(meldingen: Meldingen) {
   const n = await laad();
   if (!n || !Device.isDevice) throw new Error('Meldingen werken alleen op een echte telefoon.');
