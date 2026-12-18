@@ -39,7 +39,8 @@ export function emptyState() {
     rhythm: null,             // null = the routine built into the screen
     dayParts: null,
     theme: null,
-    message: null,            // { id, time, content, delivered, read }
+    glass: false,             // glass look on the screens (test, off unless chosen in the app)
+    message: null,           // { id, time, content, delivered, read }
     answer: null,             // { id, text, time, by }
     hiddenAppointments: [],   // [{ id, title, date, time, allDay, at, by }]
   };

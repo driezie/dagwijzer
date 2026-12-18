@@ -5,6 +5,7 @@ import { escapeHtml, randomId, randomKey, safeEqual, sha256 } from '../http.js';
 import { dropExpired } from '../limits.js';
 import { allHouseholds, findPendingScreen, pendingScreens, setPendingScreens } from '../households/registry.js';
 import { Part } from '../households/household.js';
+import { queueForFrames } from './screens.js';
 
 // Codes: 8 characters without look-alikes (0/O, 1/I/L). Kept in memory as a hash only.
 export const CODE_CHARACTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -92,6 +93,8 @@ export function linkScreen(h, pending, linkedBy, phoneId, ready) {
   const now = Date.now();
   h.state.screens.push({ id: pending.id, hash: pending.hash, created: pending.created, linkedAt: now, linkedBy: linkedBy || null,
     phoneId, readyAt: ready ? now : 0, model: pending.model || '' });
+  // A screen that joins a household with the glass look on gets it too (the other screens got it as a command)
+  if (h.state.glass) queueForFrames(h, 'glas', 'aan', { screenId: pending.id });
   h.save(); h.changed(Part.COMMANDS);
   h.log(`Nieuw scherm ${ready ? 'ingesteld' : 'gekoppeld'}${linkedBy ? ` door ${linkedBy}` : ''}`);
 }
