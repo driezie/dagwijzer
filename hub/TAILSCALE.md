@@ -299,10 +299,19 @@ De hub moet via het tailnet bereikbaar zijn, anders ziet hij nooit een tailnet-a
 3. Eerst kijken of nuenzo.nl HSTS met subdomeinen stuurt; dan dwingt de browser https af en werkt http niet.
    Dan een andere naam kiezen of later een certificaat via Tailscale regelen.
 
+**Gekozen, 18 december 2026**: geen record bij Cloudflare, maar de MagicDNS-naam van tempelaar in het tailnet,
+`http://tempelaar.taila96487.ts.net`. Die naam bestaat alleen binnen het tailnet (MagicDNS staat aan), dus er
+komt geen tailnet-adres in de publieke DNS en Cloudflare blijft onaangeroerd. Gecontroleerd vooraf: nuenzo.nl
+en ts.net sturen geen HSTS en staan niet op de preloadlijst; de naam wijst vanaf de pc naar 100.71.249.32, en
+Traefik antwoordt daar (nu nog 503, want er is nog geen route). Het domein staat sinds 18 december 2026 in
+Coolify bij dagwijzer-nuenzo (naast api.nuenzo.nl en dagwijzer.driezie.studio), met `force_domain_override`
+omdat de gestopte oude app `dagwijzer-hub` dagwijzer.driezie.studio ook nog noemt; dat was al zo en is niet
+veranderd. Het domein werkt pas na de volgende deploy van oma's hub.
+
 Dit vraagt een deploy van oma's hub. Dus pas na Jelte's "deploy", met eerst een backup van `/data` op
 tempelaar, zoals altijd. Deze deploy neemt ook de hubwijziging mee (instelling nog uit).
 
-Controle: op de pc met Tailscale aan `http://beheer.nuenzo.nl/api/inlog-opties` openen. `viaTailscale` moet
+Controle: op de pc met Tailscale aan `http://tempelaar.taila96487.ts.net/api/inlog-opties` openen. `viaTailscale` moet
 `true` zijn. Is het `false` (de hub ziet dan bijvoorbeeld een 172.x-adres van Docker), dan de instelling
 **niet** aanzetten en eerst uitzoeken hoe Traefik het adres doorgeeft.
 
@@ -311,7 +320,7 @@ Controle: op de pc met Tailscale aan `http://beheer.nuenzo.nl/api/inlog-opties` 
 In Coolify `BEHEER_ALLEEN_TAILSCALE=aan` zetten en opnieuw deployen (weer na "deploy").
 
 Controle:
-- Via Tailscale: inloggen op `http://beheer.nuenzo.nl` met het wachtwoord werkt, de beheerpagina werkt,
+- Via Tailscale: inloggen op `http://tempelaar.taila96487.ts.net` met het wachtwoord werkt, de beheerpagina werkt,
   live meekijken werkt.
 - Zonder Tailscale (telefoon op 4G, Tailscale uit): https://dagwijzer.driezie.studio toont de melding,
   inloggen lukt niet.
