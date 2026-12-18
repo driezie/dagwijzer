@@ -142,6 +142,10 @@ tailscale up --hostname=tempelaar --accept-dns=false --ssh=false
   kunnen de Docker-containers niet bereiken. Dan werkt DNS in de containers niet meer.
 - `tailscale up` toont een inloglink. Die stuur ik door; Jelte opent hem en keurt de server goed, en zet
   daarna **Disable key expiry** aan voor deze server.
+- Installeren met `NEEDRESTART_SUSPEND=1`. Ubuntu 24.04 herstart anders na `apt-get install` zelf diensten
+  met verouderde bibliotheken, en daar kunnen Docker en containerd bij zitten (dus de hub of Rust).
+- `tailscale up` draait op de achtergrond (`nohup ... > /root/tailscale-up.log`), zodat de inloglink uit dat
+  logbestand te halen is terwijl hij wacht.
 - Hiermee gaat nog niets dicht. Poort 22 blijft gewoon open zoals nu.
 
 Controle:
@@ -151,6 +155,10 @@ Controle:
 - https://api.nuenzo.nl/gezond geeft `{"ok":true}`.
 
 Terug: `tailscale down`, of `apt-get remove tailscale`. Dat raakt Docker niet.
+
+**Tempelaar, 18 december 2026**: Tailscale 1.106.6 geinstalleerd met `NEEDRESTART_SUSPEND=1`. Containers,
+docker en containerd liepen daarna ongewijzigd door (zelfde starttijden), `/etc/resolv.conf` onveranderd,
+api.nuenzo.nl/gezond gaf `ok`. Wacht op Jelte's goedkeuring via de inloglink.
 
 ### Stap 2. Coolify-check vooraf
 
