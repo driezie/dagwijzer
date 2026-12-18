@@ -190,7 +190,10 @@ met dezelfde Coolify-sleutel. Containers ongewijzigd. Poort 22 staat nog open vo
 **Hoofdserver, 18 december 2026**: Tailscale 1.106.6 geinstalleerd (pakketbron `resolute`) met
 `NEEDRESTART_SUSPEND=1`, naam `hoofdserver`. Alle 31 containers hadden daarna dezelfde starttijd, docker en
 containerd ongewijzigd, `/etc/resolv.conf` onveranderd; driezie.studio, webwel.nl, huchie.nl en
-ha.driezie.studio gaven 200. Wacht op Jelte's goedkeuring via de inloglink.
+ha.driezie.studio gaven 200. Jelte keurde de server goed; tailnet-adres `100.86.122.53`
+(`fd7a:115c:a1e0::9136:7a36`), naam `hoofdserver`. Key expiry uitgezet via de API. Getest vanaf de pc:
+`tailscale ping hoofdserver` direct via UDP 41641, en `ssh root@100.86.122.53` werkt met de Coolify-sleutel.
+Containers ongewijzigd. Poort 22 staat nog open voor iedereen (stap 3).
 
 ### Stap 2. Coolify-check vooraf
 
