@@ -79,6 +79,11 @@ public class Brug {
     }
     String bundelVersie() { return config.optString("wwwVersie", "ingebouwd"); }
 
+    /** Build number of the installed app (versionCode), or 0 when Android cannot say. */
+    int appCode() {
+        try { return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
+
     /** The page's colour theme (background and logo, e.g. "#16361F"): the start screen uses it from now on. */
     @JavascriptInterface
     public void opstartKleur(String achter, String logo) {
@@ -126,7 +131,9 @@ public class Brug {
             c.put("model", (Build.BRAND + " " + Build.PRODUCT).trim());
             c.put("licht", config.optBoolean("licht", false));   // light mode for slow hardware
             c.put("lampje", Lampje.aanwezig());
-            c.put("versie", config.optString("versie", "app") + " · web " + app.prefs().getString("wwwVersie", bundelVersie()));
+            // Version name plus the installed build number, so the hub status shows whether an app update landed
+            c.put("versie", config.optString("versie", "app") + " (" + appCode() + (updateSleutel().isEmpty() ? "" : ", sleutel")
+                    + ") · web " + app.prefs().getString("wwwVersie", bundelVersie()));
         } catch (Exception ignored) { }
         return c.toString();
     }
