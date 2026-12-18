@@ -28,6 +28,11 @@ dan pas de volgende.
    keurt de server goed. Daarna in de Tailscale-console bij die server **Disable key expiry** aanzetten.
    Anders valt de server na 180 dagen uit het tailnet en kom je er via Tailscale niet meer in.
 
+De API-sleutel van Tailscale (`tskey-api-...`) staat sinds 18 december 2026 in `~/.config/tailscale/api.env`
+(lezen met `grep -m1 '^TAILSCALE_API_KEY=' ~/.config/tailscale/api.env | cut -d= -f2-`, nooit `source`, nooit
+afdrukken). Daarmee kan ik alleen lezen wat er in het tailnet zit en per server key expiry uitzetten. Een
+API-sleutel verloopt na hoogstens 90 dagen; daarna maak je een nieuwe in de Tailscale-console.
+
 De standaard toegangsregels van Tailscale (alles in je tailnet mag bij elkaar) zijn prima zolang alleen
 jouw eigen apparaten erin zitten. Deel het tailnet met niemand.
 
