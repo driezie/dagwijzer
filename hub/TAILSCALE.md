@@ -242,6 +242,20 @@ opgehaald, ongewijzigd). Gecontroleerd:
 Terugdraaien: Hetzner-console, Firewalls, `beheer-tempelaar`, bij Applied to de server weghalen. Of met de API:
 `POST /v1/firewalls/12399619/actions/remove_from_resources` met `{"remove_from":[{"type":"server","server":{"id":180319300}}]}`.
 
+**Hoofdserver, 18 december 2026, 18:32:07 UTC**: Hetzner-firewall `beheer-hoofdserver` (id `12399719`)
+gekoppeld aan server `ubuntu-8gb-nbg1-1` (id 146942455): TCP 22 alleen voor de vier Coolify-adressen, verder
+80, 443, UDP 443, UDP 41641 en ICMP. Gecontroleerd:
+- SSH op 167.233.152.146 loopt vast op een time-out; SSH via Tailscale (100.86.122.53) werkt.
+- Coolify Validate Server: `reachable` en `usable`, met een SSH-login van 94.130.200.236 na de firewall.
+- Alle 31 containers dezelfde starttijd. driezie.studio, webwel.nl, huchie.nl, ha.driezie.studio,
+  driezie-dash en api.nuenzo.nl geven 200; Supabase van Pootpad antwoordt (401 zonder sleutel, zoals hoort).
+- Home Assistant logt na de firewall nog in op tempelaar voor de statistieken. Poort 8080 antwoordt niet meer.
+- `home-assistant/deploy.sh` gebruikt nu `root@100.86.122.53` (commit 7e8cd41 in die repo, niet gepusht).
+  Deployen van Home Assistant vraagt dus Tailscale aan op de pc.
+
+Terugdraaien: Hetzner-console, Firewalls, `beheer-hoofdserver`, de server weghalen. Of met de API:
+`POST /v1/firewalls/12399719/actions/remove_from_resources` met `{"remove_from":[{"type":"server","server":{"id":146942455}}]}`.
+
 ### Stap 4 (later, los te beslissen)
 
 Als stap 3 een week goed gaat: in sshd wachtwoord-inloggen uitzetten als dat nog aan staat
