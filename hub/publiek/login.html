@@ -40,9 +40,16 @@
   </form>
   <script>
     const q = new URLSearchParams(location.search), f = q.get('fout'), el = (id) => document.getElementById(id);
-    const tekst = { 'geen-toegang': 'Dit Google-account heeft geen toegang tot NuenZo.', google: 'Inloggen met Google is niet gelukt. Probeer het opnieuw.' }[f] || (f ? 'Wachtwoord klopt niet. Probeer het opnieuw.' : '');
+    const tekst = { 'geen-toegang': 'Dit Google-account heeft geen toegang tot NuenZo.', google: 'Inloggen met Google is niet gelukt. Probeer het opnieuw.', tailscale: 'Beheer werkt alleen via Tailscale. Zet Tailscale aan en open het beheeradres.' }[f] || (f ? 'Wachtwoord klopt niet. Probeer het opnieuw.' : '');
     if (tekst) { el('fout').textContent = tekst; el('fout').style.display = 'block'; }
     fetch('/api/inlog-opties').then((r) => r.json()).then((o) => {
+      // Only via Tailscale: Google comes back on the public address, so there only the password works
+      if (o.alleenTailscale) o.google = false;
+      if (o.alleenTailscale && !o.viaTailscale) {
+        el('fout').textContent = 'Beheer werkt alleen via Tailscale. Zet Tailscale aan en open het beheeradres.';
+        el('fout').style.display = 'block';
+        o.wachtwoord = false;
+      }
       el('google').hidden = !o.google;
       el('ww').hidden = !o.wachtwoord;
       el('of').hidden = !(o.google && o.wachtwoord);

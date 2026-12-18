@@ -1,0 +1,252 @@
+# Beheer achter Tailscale
+
+Stand 18 december 2026. Dit is een plan; er is nog niets op een server veranderd.
+
+Doel: alleen Jelte komt bij het beheer van de servers en van de hub, en dat gaat via Tailscale.
+Wat **niet** verandert: de schermen (Android 6-lijst, tablet) en de telefoons met de app praten zoals nu
+met api.nuenzo.nl en dagwijzer.driezie.studio, van overal. Die krijgen geen Tailscale.
+
+Drie onderdelen:
+
+1. SSH op beide Hetzner-servers alleen via Tailscale (plus Coolify Cloud, dat moet blijven werken).
+2. De beheerpagina van de hub alleen via Tailscale (`BEHEER_ALLEEN_TAILSCALE=aan`, staat standaard uit).
+3. Terugdraaien als het misgaat.
+
+Elke stap op een server doe ik pas na een los "ja" van Jelte voor die stap. Na elke stap eerst controleren,
+dan pas de volgende.
+
+---
+
+## Wat Jelte zelf doet
+
+1. **Account** op https://login.tailscale.com (Personal, gratis). Inloggen met een account dat
+   tweestapsverificatie heeft (Google, Apple of GitHub). Ik maak geen account en tik geen sleutels in.
+2. **Pc**: Tailscale voor Windows installeren (https://tailscale.com/download), inloggen.
+3. **iPhone**: Tailscale uit de App Store, inloggen met hetzelfde account. Handig om in nood vanaf de
+   telefoon bij de beheerpagina te kunnen.
+4. Bij het aanmelden van elke server (stap 1 hieronder) toont de server een inloglink. Die open jij en je
+   keurt de server goed. Daarna in de Tailscale-console bij die server **Disable key expiry** aanzetten.
+   Anders valt de server na 180 dagen uit het tailnet en kom je er via Tailscale niet meer in.
+
+De standaard toegangsregels van Tailscale (alles in je tailnet mag bij elkaar) zijn prima zolang alleen
+jouw eigen apparaten erin zitten. Deel het tailnet met niemand.
+
+---
+
+## De valkuil: Coolify Cloud gebruikt SSH
+
+Coolify Cloud (app.coolify.io) beheert beide servers via SSH vanaf zijn eigen adressen. Als poort 22 voor
+iedereen dichtgaat, kan Coolify niet meer deployen, bouwen of de webterminal openen. Poort 22 moet dus open
+blijven voor Coolify en dicht voor de rest.
+
+Coolify publiceert die adressen (stand 18 december 2026):
+
+| | Adres |
+|---|---|
+| IPv4 | `94.130.40.7`, `94.130.200.236` |
+| IPv6 | `2a01:4f8:13b:234f::/64`, `2a01:4f8:13b:276d::/64` |
+
+Bron: https://coolify.io/ipv4.txt en https://coolify.io/ipv6.txt, gelinkt vanuit
+https://coolify.io/docs/knowledge-base/server/firewall. Vlak voor stap 3 haal ik beide lijsten opnieuw op;
+ze kunnen veranderen. Verandert Coolify ze later, dan kan Coolify de servers niet meer bereiken
+(deploys mislukken, de sites zelf blijven draaien). Dan de nieuwe adressen in de firewall zetten.
+
+Voor een server die door Coolify Cloud wordt beheerd, hoeven volgens die pagina alleen 22 (voor Coolify),
+80 en 443 open. De poorten 6001 en 6002 gelden alleen voor zelf-gehoste Coolify.
+
+### Waarom een Hetzner Cloud Firewall en geen ufw
+
+- Een Hetzner Cloud Firewall zit buiten de server. Als SSH wegvalt, koppel je hem in de Hetzner-console met
+  één klik los, zonder op de server in te loggen en zonder herstart. Dat is de veiligste terugweg.
+- ufw op de server raakt de Docker-poorten niet (Docker zet zijn eigen iptables-regels en gaat langs ufw),
+  maar ufw met "alles dicht" kan wel de Rust-server of iets anders op de host afsluiten, en terugdraaien
+  vraagt dan een login die je net kwijt bent.
+- Let op: een Hetzner Cloud Firewall laat **alleen** door wat erin staat. Daarom eerst een lijst van alle
+  poorten die nu open zijn (stap 0). Verkeer via Tailscale komt binnen als versleuteld UDP en valt dus niet
+  onder de regels voor poort 22.
+
+SSH via Tailscale gaat met de gewone OpenSSH en dezelfde sleutel als nu, maar naar het tailnet-adres van de
+server (`ssh root@tempelaar` of `ssh root@100.x.y.z`). Tailscale SSH zelf zetten we niet aan: dan blijft
+alles aan de sleutelkant zoals het is.
+
+---
+
+## Stappen per server
+
+Volgorde voorstel: eerst **tempelaar** (CX23, 46.225.233.177: de hub en tempelaar.driezie.studio), want daar
+draait geen Rust. Daarna de **hoofdserver** (CX33, 167.233.152.146). Jelte kiest.
+
+Op de hoofdserver geldt bij elke stap: de Rust-server wordt nooit herstart, niets op die server wordt
+herstart, en ik draai geen `apt upgrade`. Voor en na elke stap noteer ik het proces-id van de Rust-server;
+dat moet gelijk blijven.
+
+### Stap 0. Inventaris (alleen lezen)
+
+Wat ik doe, via de Coolify-webterminal of SSH zoals nu:
+
+```sh
+ss -tulpn                                   # welke poorten luisteren, op welk adres
+docker ps --format '{{.Names}}\t{{.Ports}}' # welke containerpoorten publiek zijn
+grep -Ei '^(Port|PasswordAuthentication|PermitRootLogin)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* 2>/dev/null
+free -m                                     # ruimte voor tailscaled (ongeveer 30 tot 50 MB)
+. /etc/os-release; echo "$PRETTY_NAME"
+```
+
+En in de Hetzner-console: hangt er al een Cloud Firewall aan de server?
+
+Controle: Jelte ziet de lijst met poorten en zegt per poort of hij publiek open moet blijven.
+Op de hoofdserver horen daar in elk geval de Rust-poorten bij (spel, query, Rust+), en de vraag of RCON
+publiek moet blijven of voortaan alleen via Tailscale gaat. Op tempelaar is poort 5500 (VNC-relay) in een
+andere sessie al aan het verdwijnen; die nemen we alleen mee als hij op dat moment nog nodig is.
+
+### Stap 1. Tailscale op de server
+
+Wat ik doe (pakketbron van Tailscale zelf, alleen dit pakket, geen andere updates):
+
+```sh
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/$(. /etc/os-release; echo $VERSION_CODENAME).noarmor.gpg \
+  -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/$(. /etc/os-release; echo $VERSION_CODENAME).tailscale-keyring.list \
+  -o /etc/apt/sources.list.d/tailscale.list
+apt-get update && apt-get install -y tailscale
+tailscale up --hostname=tempelaar --accept-dns=false --ssh=false
+```
+
+(Op Debian `ubuntu` vervangen door `debian`; dat blijkt uit stap 0.)
+
+- `--accept-dns=false` is belangrijk: anders zet Tailscale zijn eigen DNS-server in `/etc/resolv.conf`, en die
+  kunnen de Docker-containers niet bereiken. Dan werkt DNS in de containers niet meer.
+- `tailscale up` toont een inloglink. Die stuur ik door; Jelte opent hem en keurt de server goed, en zet
+  daarna **Disable key expiry** aan voor deze server.
+- Hiermee gaat nog niets dicht. Poort 22 blijft gewoon open zoals nu.
+
+Controle:
+- Op de pc: `tailscale status` toont de server.
+- Op de pc: `ssh root@tempelaar` (of het 100.x-adres) werkt.
+- Op de server: `docker ps` toont dezelfde containers als voor de stap; op de hoofdserver hetzelfde Rust-proces-id.
+- https://api.nuenzo.nl/gezond geeft `{"ok":true}`.
+
+Terug: `tailscale down`, of `apt-get remove tailscale`. Dat raakt Docker niet.
+
+### Stap 2. Coolify-check vooraf
+
+Wat ik doe: in Coolify bij de server op **Validate Server** klikken (of Jelte doet het). Zo weten we dat
+Coolify nu werkt, en kunnen we na stap 3 vergelijken.
+
+### Stap 3. Hetzner Cloud Firewall: poort 22 alleen voor Coolify
+
+Wat ik doe in de Hetzner-console (Firewalls, nieuwe firewall `beheer-tempelaar` of `beheer-hoofd`):
+
+| Richting | Protocol | Poort | Bron |
+|---|---|---|---|
+| in | TCP | 22 | de vier Coolify-adressen hierboven |
+| in | TCP | 80 | iedereen |
+| in | TCP | 443 | iedereen |
+| in | UDP | 41641 | iedereen (Tailscale direct verbinden; zonder werkt het ook, via een relay) |
+| in | ICMP | | iedereen |
+| in | ... | ... | elke andere poort uit stap 0 die publiek moet blijven (Rust) |
+
+Uitgaand: niets invullen (alles mag naar buiten). Dan de firewall aan de server koppelen.
+
+Tijdens deze stap blijft er een SSH-sessie via Tailscale open, en een tab met de Hetzner-console.
+
+Controle, in deze volgorde:
+1. `ssh root@tempelaar` via Tailscale werkt nog (nieuwe sessie, niet de open sessie).
+2. `ssh root@46.225.233.177` (publiek adres) loopt vast op een time-out.
+3. Coolify: **Validate Server** is groen, en de webterminal opent.
+4. https://api.nuenzo.nl/gezond en https://tempelaar.driezie.studio werken. Oma's lijst blijft online
+   (`GET /api/beheer/status`, `lijst.online`).
+5. Hoofdserver: driezie.studio, webwel.nl, huchie.nl werken; de Rust-server is te vinden in de serverlijst en
+   RCON werkt zoals Jelte het gebruikt; de site-monitor in Home Assistant blijft groen.
+
+Faalt 3, dan de firewall direct loskoppelen en de Coolify-adressen opnieuw nakijken.
+Faalt 4 of 5, dan de firewall loskoppelen en de ontbrekende poort uit stap 0 erbij zetten.
+
+### Stap 4 (later, los te beslissen)
+
+Als stap 3 een week goed gaat: in sshd wachtwoord-inloggen uitzetten als dat nog aan staat
+(`PasswordAuthentication no`). Dat is een eigen stap met een eigen "ja".
+
+---
+
+## De beheerpagina van de hub
+
+### Hoe het in de hub werkt (branch `claude/tailscale-91ed64`)
+
+Nieuwe instelling `BEHEER_ALLEEN_TAILSCALE`. Staat standaard uit; zolang hij uit staat, verandert er niets.
+Met `BEHEER_ALLEEN_TAILSCALE=aan`:
+
+- Inloggen op de beheerpagina (`POST /login`, en Google met `/auth/google`) lukt alleen vanaf een
+  tailnet-adres (`100.64.0.0/10` of `fd7a:115c:a1e0::/48`). Van buiten volgt `/?fout=tailscale` en de
+  inlogpagina zegt dat beheer alleen via Tailscale werkt.
+- De sessiecookie (30 dagen) telt alleen vanaf het tailnet. Een gestolen cookie werkt dus nergens anders.
+  Dat geldt ook voor `/live` en `/vnc` en voor Google Agenda koppelen vanaf de beheerpagina.
+- **Niet geraakt**: telefoons met hun `dwa_`-sleutel (`/api/app/*`, `/api/beheer/*`, `/live`), Google voor de
+  app (`doel=app`) en Agenda koppelen vanuit de app (met kaartje), de schermen (`/api/tablet/*`, `/stroom`),
+  `kiosk/publiceer.py` met `UPDATE_TOKEN`, `/k/...`, `/gezond`, `/privacy`, de familielink.
+- `GET /api/inlog-opties` geeft er `alleenTailscale` en `viaTailscale` bij. Met `viaTailscale` kun je
+  controleren of de hub je tailnet-adres echt ziet, voordat je de instelling aanzet.
+- Google-inlog voor de beheerpagina vervalt zolang de instelling aan staat: Google stuurt je altijd terug naar
+  het publieke adres, en dat is niet het tailnet. Inloggen gaat dan met `BEHEER_WACHTWOORD`. Staat dat
+  wachtwoord niet in Coolify, dan meldt de hub dat bij het starten (hij stopt niet).
+
+Het adres komt uit de laatste waarde van `X-Forwarded-For`, die Traefik zelf toevoegt. Dat is alleen
+betrouwbaar zolang de hub uitsluitend via Traefik bereikbaar is, zoals nu (de hubpoort 3000 staat niet
+publiek open). Test: `node hub/test/tailscale.mjs`.
+
+### Stap 5. Een beheeradres in het tailnet
+
+De hub moet via het tailnet bereikbaar zijn, anders ziet hij nooit een tailnet-adres. Voorstel:
+
+1. In Cloudflare bij nuenzo.nl een A-record `beheer` naar het tailnet-adres van tempelaar (100.x.y.z),
+   **DNS only** (grijze wolk). Dat adres is van buiten onbereikbaar; alleen apparaten in het tailnet komen er.
+2. In Coolify bij dagwijzer-nuenzo het domein `http://beheer.nuenzo.nl` toevoegen (http, want Let's Encrypt
+   kan een tailnet-adres niet controleren; het verkeer is via Tailscale toch versleuteld).
+3. Eerst kijken of nuenzo.nl HSTS met subdomeinen stuurt; dan dwingt de browser https af en werkt http niet.
+   Dan een andere naam kiezen of later een certificaat via Tailscale regelen.
+
+Dit vraagt een deploy van oma's hub. Dus pas na Jelte's "deploy", met eerst een backup van `/data` op
+tempelaar, zoals altijd. Deze deploy neemt ook de hubwijziging mee (instelling nog uit).
+
+Controle: op de pc met Tailscale aan `http://beheer.nuenzo.nl/api/inlog-opties` openen. `viaTailscale` moet
+`true` zijn. Is het `false` (de hub ziet dan bijvoorbeeld een 172.x-adres van Docker), dan de instelling
+**niet** aanzetten en eerst uitzoeken hoe Traefik het adres doorgeeft.
+
+### Stap 6. De instelling aanzetten
+
+In Coolify `BEHEER_ALLEEN_TAILSCALE=aan` zetten en opnieuw deployen (weer na "deploy").
+
+Controle:
+- Via Tailscale: inloggen op `http://beheer.nuenzo.nl` met het wachtwoord werkt, de beheerpagina werkt,
+  live meekijken werkt.
+- Zonder Tailscale (telefoon op 4G, Tailscale uit): https://dagwijzer.driezie.studio toont de melding,
+  inloggen lukt niet.
+- De app op de telefoon (4G, zonder Tailscale) werkt gewoon: status, foto's, berichten, live meekijken.
+- Oma's lijst blijft online; `kiosk/publiceer.py` kan de status lezen.
+
+---
+
+## Terugdraaien
+
+**SSH kwijt na stap 3**
+1. Hetzner-console, Firewalls, de firewall loskoppelen van de server. Werkt direct, zonder login, zonder
+   herstart. Daarna werkt SSH op het publieke adres weer zoals voorheen.
+2. Werkt dat niet: de webconsole van Hetzner (Console-knop bij de server) geeft een scherm op de server zelf.
+   Daar is het root-wachtwoord voor nodig. Kent niemand dat, dan kan Hetzner het resetten, maar dat kan een
+   herstart vragen. Op de hoofdserver niet doen zonder overleg, want dan gaat de Rust-server ook uit.
+3. Coolify zelf (app.coolify.io) zit niet achter Tailscale. De webterminal van Coolify blijft werken zolang
+   de Coolify-adressen in de firewall staan, en is dus ook een terugweg.
+
+**Tailscale weg of kapot**: de servers blijven gewoon werken; alleen SSH via Tailscale valt weg. Terug via
+stap 1 hierboven (firewall loskoppelen) en daarna `tailscale up` opnieuw.
+
+**Beheerpagina onbereikbaar na stap 6**: in Coolify `BEHEER_ALLEEN_TAILSCALE` weghalen en opnieuw deployen.
+Coolify zit niet achter Tailscale, dus dat kan altijd. Schermen en app merken hier niets van.
+
+---
+
+## Beslissen voor we beginnen
+
+- Heeft Jelte het Tailscale-account en de pc en iPhone erin?
+- Met welke server beginnen we (voorstel: tempelaar)?
+- Moet RCON van de Rust-server publiek blijven, of voortaan alleen via Tailscale?
