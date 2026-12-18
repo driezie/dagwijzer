@@ -166,6 +166,22 @@ Bericht naar Expo: `{ to, title, body, data: { url, soort }, sound: 'default', p
 | Batterijgeschiedenis | `GET /api/beheer/batterij` |
 | Live meekijken fotolijst | WebSocket `/live`: binaire berichten = JPEG-beelden; zelf sturen: JSON `{ soort: 'tik', x, y }`, `{ soort: 'veeg', x, y, x2, y2, ms }`, `{ soort: 'toets', code }` met x/y als fractie 0..1 |
 
+## 7b. Eigen foto per verjaardag (`hub/src/features/birthdays.js`)
+
+Verjaardagen komen uit de agenda: een titel met "verjaardag" of "jarig", of een naam met een leeftijd of geboortejaar
+tussen haakjes ("Sanne (73)", "Sam (2013)"), net zoals het scherm ze leest. Eén foto per persoon. De foto hoort bij de
+naam (`sleutel`: de naam in kleine letters met enkele spaties), dus hij komt elk jaar terug tot iemand hem vervangt.
+
+| Doel | Route |
+|---|---|
+| Lijst: verjaardagen uit de agenda vanaf vandaag (één per persoon), daarna iedereen met een foto zonder datum | `GET /api/beheer/verjaardagen` → `{ verjaardagen: [{ sleutel, naam, datum, leeftijd, foto: { id, tijd, door } \| null }], dagen, max }` |
+| Foto kiezen of vervangen (JPEG ≤ 1600 px als data-URL) | `POST /api/beheer/verjaardagen/foto` `{ naam, data }` → lijst |
+| Foto weghalen | `POST /api/beheer/verjaardagen/weg` `{ sleutel }` → lijst |
+| Foto bekijken | `GET /api/beheer/verjaardag/<id>.jpg` |
+| Voor de schermen: wie een foto heeft | `GET /api/tablet/verjaardagen` → `{ fotos: [{ sleutel, naam, id }] }` en `GET /api/tablet/verjaardag/<id>.jpg` |
+
+Een wijziging geeft op de stroom `{ type: 'gewijzigd', deel: 'verjaardagen' }`. Test: `node hub/test/verjaardagen.mjs`.
+
 ## 8. Testen
 
 `hub/test/app-api.mjs` start de hub lokaal met testwaarden in een tijdelijke `DATA_MAP` en controleert:

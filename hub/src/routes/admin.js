@@ -11,6 +11,7 @@ import { linkScreen, makePairingCode, pendingScreenByCode } from '../features/pa
 import { phoneForList, removePhone } from '../features/phones.js';
 import { frameIds, frameStatusForAdmin, queueForFrames, queueForTablet, reportStatus, statusForApp } from '../features/screens.js';
 import { addPhoto, MAX_PHOTOS, photoList, removePhoto, sendPhoto } from '../features/photos.js';
+import { birthdaysForApp, removeBirthdayPhoto, sendBirthdayPhoto, setBirthdayPhoto } from '../features/birthdays.js';
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
 import { answerForAdmin, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
@@ -169,6 +170,18 @@ export async function adminRoutes(req, res, url, access) {
     h.save(); h.log('Nieuwe familielink gemaakt (de oude werkt niet meer)');
     return reply(200, { familieToken: h.state.familyToken });
   }
+
+  // ── An own photo per birthday (one per person, kept by name) ──
+  if (p === '/api/beheer/verjaardagen' && method === 'GET') return reply(200, birthdaysForApp(h));
+  if (p === '/api/beheer/verjaardagen/foto' && method === 'POST') {
+    try { setBirthdayPhoto(h, await readBody(req, 4 * 1024 * 1024), phone ? phone.name : ''); return reply(200, birthdaysForApp(h)); }
+    catch (e) { return reply(400, { fout: e.message === 'te groot' ? 'De foto is te groot.' : e.message }); }
+  }
+  if (p === '/api/beheer/verjaardagen/weg' && method === 'POST') {
+    const { sleutel } = await body();
+    return removeBirthdayPhoto(h, String(sleutel || ''), phone ? phone.name : '') ? reply(200, birthdaysForApp(h)) : reply(404, { fout: 'Deze foto is al weg.' });
+  }
+  if (p.startsWith('/api/beheer/verjaardag/') && method === 'GET') { sendBirthdayPhoto(h, res, path.basename(p, '.jpg')); return true; }
 
   // ── Daily routine ──
   if (p === '/api/beheer/ritme' && method === 'GET') {

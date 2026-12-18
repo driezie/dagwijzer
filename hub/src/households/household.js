@@ -12,14 +12,14 @@ export const MAIN_FRAME_ID = 'main-frame';
 // Parts a screen can wait for. The values are the wire names the screens and the app already use.
 export const Part = {
   MESSAGE: 'bericht', PHOTOS: 'fotos', PROFILE: 'profiel', RHYTHM: 'ritme',
-  CALENDAR: 'agenda', THEME: 'thema', COMMANDS: 'opdrachten',
+  CALENDAR: 'agenda', THEME: 'thema', COMMANDS: 'opdrachten', BIRTHDAYS: 'verjaardagen',
 };
 const ALL_PARTS = Object.values(Part);
-const APP_PARTS = [Part.PHOTOS, Part.PROFILE, Part.RHYTHM, Part.CALENDAR, Part.THEME];  // 'opdrachten' is for screens only
+const APP_PARTS = [Part.PHOTOS, Part.PROFILE, Part.RHYTHM, Part.CALENDAR, Part.THEME, Part.BIRTHDAYS];  // 'opdrachten' is for screens only
 
 export const FILES = {
   state: 'state.json', google: 'google.json', battery: 'battery.json',
-  screenshot: 'screenshot.png', profilePhoto: 'profile.img', photos: 'photos',
+  screenshot: 'screenshot.png', profilePhoto: 'profile.img', photos: 'photos', birthdayPhotos: 'birthdays',
 };
 
 export function emptyState() {
@@ -34,6 +34,7 @@ export function emptyState() {
     tablet: { lastHeartbeat: 0, info: {}, offlineReported: false, queue: [], screenshotTime: 0 },  // the old tablet
     profile: null,            // { name, photoType, version }
     photos: [],               // [{ id, caption, sender, time, source }], newest first
+    birthdayPhotos: [],       // [{ key, name, id, time, by }], one photo per person; see birthdays.js
     familyToken: null,
     rhythm: null,             // null = the routine built into the screen
     dayParts: null,

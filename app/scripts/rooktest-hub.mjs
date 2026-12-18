@@ -88,6 +88,13 @@ try {
   const pf = await fetch(BASIS + `/api/beheer/profiel.jpg?v=${p2.j?.versie}`, { headers: H });
   check('profiel foto', p2.j?.foto === true && pf.status === 200 && (pf.headers.get('content-type') || '').startsWith('image/'));
   const p3 = await api('/api/beheer/profiel', { foto: null }); check('profiel standaardfoto', p3.j?.foto === false);
+  // An own photo per birthday (app/verjaardagen.tsx, app/verjaardag.tsx)
+  const v0 = await api('/api/beheer/verjaardagen'); check('verjaardagen lezen', v0.s === 200 && Array.isArray(v0.j.verjaardagen) && v0.j.dagen > 0);
+  const v1 = await api('/api/beheer/verjaardagen/foto', { naam: 'Sanne', data: `data:image/jpeg;base64,${jpg}` });
+  const vf = v1.j?.verjaardagen?.find((x) => x.sleutel === 'sanne')?.foto;
+  const vb = vf ? await fetch(BASIS + `/api/beheer/verjaardag/${vf.id}.jpg`, { headers: H }) : null;
+  check('verjaardagsfoto kiezen en ophalen', v1.s === 200 && vb?.status === 200);
+  check('verjaardagsfoto weg', (await api('/api/beheer/verjaardagen/weg', { sleutel: 'sanne' })).j?.verjaardagen?.length === 0);
   check('uitloggen', (await api('/api/app/uitloggen', {})).s === 200);
   check('daarna 401', (await api('/api/beheer/status')).s === 401);
 } catch (e) { mis++; console.log('MIS', e); }

@@ -73,6 +73,8 @@ export default function RootLayout() {
           <Stack.Screen name="onderhoud" options={detail} />
           <Stack.Screen name="telefoons" options={detail} />
           <Stack.Screen name="meldingen" options={detail} />
+          <Stack.Screen name="verjaardagen" options={detail} />
+          <Stack.Screen name="verjaardag" options={blad} />
         </Stack.Protected>
       </Stack>
       {gekoppeld ? <ServerWeg /> : null}
