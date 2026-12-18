@@ -28,8 +28,6 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: env.GOOGLE_CLIENT_SECRET || '',
   allowedEmails: (env.TOEGESTANE_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-  // BEHEER_ALLEEN_TAILSCALE=aan: admin login and admin session only from the tailnet (src/tailnet.js, TAILSCALE.md)
-  adminTailnetOnly: isOn(env.BEHEER_ALLEEN_TAILSCALE),
 
   // Calendar: the iCal link is the main household's fallback when Google is not linked
   icalUrl: env.AGENDA_ICAL_URL || '',

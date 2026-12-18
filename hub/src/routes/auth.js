@@ -5,7 +5,6 @@ import { config, googleEnabled, googleUrls } from '../config.js';
 import { clientIp, readBody, sendJson, sha256, safeEqual, sleep } from '../http.js';
 import { dropExpired, loginAttempts, tooManyAttempts } from '../limits.js';
 import { hasSession, sessionCookie } from '../auth.js';
-import { adminReachable, viaTailnet } from '../tailnet.js';
 import { findByGoogleChannel, householdById, mainHousehold } from '../households/registry.js';
 import { googleToken, keepChannels, refreshCalendar } from '../features/calendar.js';
 
@@ -38,8 +37,6 @@ export async function authRoutes(req, res, url) {
   const p = url.pathname, method = req.method;
   const redirect = (location, cookies) => { res.writeHead(303, { Location: location, ...(cookies ? { 'Set-Cookie': cookies } : {}) }); res.end(); return true; };
 
-  // BEHEER_ALLEEN_TAILSCALE=aan: signing in to the admin page only from the tailnet (password and Google)
-  if (p === '/login' && method === 'POST' && !adminReachable(req)) return redirect('/?fout=tailscale');
   if (p === '/login' && method === 'POST') {
     const ip = clientIp(req);
     const form = new URLSearchParams((await readBody(req, 10000)).toString());
@@ -51,15 +48,11 @@ export async function authRoutes(req, res, url) {
     return redirect('/', sessionCookie(req, (req.headers['x-forwarded-proto'] || '').includes('https')));
   }
   if (p === '/uitloggen') return redirect('/', 'dw_sessie=; Path=/; Max-Age=0');
-  if (p === '/api/inlog-opties') {
-    sendJson(res, 200, { google: googleEnabled, wachtwoord: !!config.adminPassword, app: true, alleenTailscale: config.adminTailnetOnly, viaTailscale: viaTailnet(req) });
-    return true;
-  }
+  if (p === '/api/inlog-opties') { sendJson(res, 200, { google: googleEnabled, wachtwoord: !!config.adminPassword, app: true }); return true; }
 
   // Sign in with Google, link Google Agenda, or pair a phone (doel=app): first to Google...
   if (p === '/auth/google' && googleEnabled) {
     const goal = ['agenda', 'app'].includes(url.searchParams.get('doel')) ? url.searchParams.get('doel') : 'login';
-    if (goal === 'login' && !adminReachable(req)) return redirect('/?fout=tailscale');
     const state = crypto.randomBytes(18).toString('base64url');
     if (goal === 'agenda') {
       // With a ticket from the app: that household. Without: the admin page, for the main household.
@@ -127,7 +120,6 @@ export async function authRoutes(req, res, url) {
         return toApp({ code });
       }
       if (goal === 'login') {
-        if (!adminReachable(req)) return redirect('/?fout=tailscale', clearState);
         if (!allowed) { h.log(`Google-inlog geweigerd voor ${email || 'onbekend'}`); return redirect('/?fout=geen-toegang', clearState); }
         h.log(`Ingelogd met Google: ${email}`);
         return redirect('/', [clearState, sessionCookie(req, config.publicUrl.startsWith('https'))]);

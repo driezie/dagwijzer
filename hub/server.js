@@ -28,10 +28,6 @@ import { startVncRelay, vncServer } from './src/realtime/vnc.js';
 
 const problem = checkConfig();
 if (problem) { console.error(problem); process.exit(1); }
-// A warning, never a stop: the hub keeps serving the screens and phones either way
-if (config.adminTailnetOnly) {
-  console.log('Beheer alleen via Tailscale (BEHEER_ALLEEN_TAILSCALE=aan)' + (config.adminPassword ? '' : '; let op: zonder BEHEER_WACHTWOORD kan niemand inloggen'));
-}
 
 loadHouseholds();
 prepareUpdateFolders();
