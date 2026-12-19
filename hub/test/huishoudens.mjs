@@ -37,7 +37,7 @@ const start = () => {
   return h;
 };
 let hub = start();
-const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) return; } catch { /* not up yet */ } await wait(100); } };
+const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* not up yet */ } await wait(100); } };
 
 let failed = 0, passed = 0;
 function check(name, ok, extra = '') {

@@ -105,7 +105,7 @@ const start = () => {
   h.stdout.on('data', (d) => { output += d; }); h.stderr.on('data', (d) => { output += d; });
   return h;
 };
-const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) return; } catch { /* not up yet */ } await wait(100); } };
+const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* not up yet */ } await wait(100); } };
 const get = async (p, key) => { const r = await fetch(BASE + p, { headers: key ? { Authorization: `Bearer ${key}` } : {} }); return { status: r.status, json: await r.json().catch(() => null), r }; };
 let hub = start();
 try {

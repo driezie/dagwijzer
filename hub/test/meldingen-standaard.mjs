@@ -44,7 +44,7 @@ const hub = spawn(process.execPath, ['server.js'], { cwd: HUB, stdio: 'ignore', 
 const ik = async (key) => (await (await fetch(BASE + '/api/app/ik', { headers: { Authorization: `Bearer ${key}` } })).json()).apparaat.meldingen;
 
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
 
   console.log('Bestaande telefoons');
   check('telefoon met alles aan gaat naar de standaard', same(await ik('dwa_oud-sleutel-1234567890'), ON), JSON.stringify(await ik('dwa_oud-sleutel-1234567890')));
@@ -65,7 +65,7 @@ try {
     DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890', BEHEER_WACHTWOORD: 'testwachtwoord', RESEND_API_KEY: '', AGENDA_ICAL_URL: '',
     PUBLIEKE_URL: BASE, APP_DEV: '' } });
   try {
-    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
     check('omzetting gebeurt maar één keer', (await ik('dwa_oud-sleutel-1234567890')).storing === true);
   } finally { again.kill(); }
 

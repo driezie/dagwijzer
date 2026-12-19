@@ -41,7 +41,7 @@ try {
   check('een kale tekenreeks is geen bericht', geenObject);
 
   // Through the hub: what the frame gets
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
   const login = await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const Cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   const send = (waarde) => fetch(BASE + '/api/beheer/opdracht', { method: 'POST', headers: { Cookie, 'Content-Type': 'application/json' },

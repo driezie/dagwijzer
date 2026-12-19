@@ -39,7 +39,7 @@ async function withHub(extraEnv, run) {
     DATA_MAP: data, TABLET_TOKEN: 'test-tablet-token-1234567890', BEHEER_WACHTWOORD: 'testwachtwoord', VNC_WACHTWOORD: 'geheim-vnc',
     VNC_DOORGEEFLUIK: '', RESEND_API_KEY: '', AGENDA_ICAL_URL: '', PUBLIEKE_URL: BASE, APP_DEV: '', ...extraEnv } });
   try {
-    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
     await wait(200);  // the relay starts listening right after the http server
     const login = await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
     const Cookie = (login.headers.get('set-cookie') || '').split(';')[0];

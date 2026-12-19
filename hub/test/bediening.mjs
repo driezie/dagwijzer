@@ -21,7 +21,7 @@ let output = ''; hub.stdout.on('data', (d) => { output += d; }); hub.stderr.on('
 let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(`  ${ok ? 'ok  ' : 'FOUT'}  ${name} ${ok ? '' : extra}`); };
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
   const login = await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const Cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   const tap = (tekst) => fetch(BASE + '/api/tablet/bediening', { method: 'POST', headers: { Authorization: `Bearer ${FRAME}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tekst }) }).then((r) => r.json());
