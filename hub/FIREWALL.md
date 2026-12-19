@@ -45,3 +45,5 @@ en zonder herstart. Of met de API:
 
 - Wachtwoord-inloggen over SSH staat op beide servers nog aan voor andere gebruikers dan root (root kan alleen
   met een sleutel). Uitzetten met `PasswordAuthentication no` is een eigen stap.
+- TCP 80 en 443 staan nog open voor iedereen, dus Traefik is ook zonder Cloudflare bereikbaar. Plan om dat
+  dicht te zetten met een Cloudflare Tunnel: `TUNNEL.md`.
