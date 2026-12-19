@@ -51,7 +51,7 @@ const TABLET = { Authorization: 'Bearer test-tablet-token-1234567890' };
 const json = async (r) => ({ status: r.status, j: await r.json().catch(() => null) });
 
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) break; } catch { /* not up yet */ } await wacht(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) break; } catch { /* not up yet */ } await wacht(100); }
   const login = await fetch(BASIS + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   const BEHEER = { Cookie: cookie };
@@ -103,7 +103,7 @@ try {
     TABLET_TOKEN: 'test-tablet-token-1234567890', BEHEER_WACHTWOORD: 'testwachtwoord', LIJST_TOKEN: 'test-lijst-token-1234567890', RESEND_API_KEY: '',
     AGENDA_ICAL_URL: `http://127.0.0.1:${icalPoort}/agenda.ics`, PUBLIEKE_URL: BASIS, GOOGLE_CLIENT_ID: '', EXPO_PUSH_URL: `http://127.0.0.1:${expoPoort}/push`, APP_DEV: '' } });
   try {
-    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) break; } catch { /* not up yet */ } await wacht(100); }
+    for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) break; } catch { /* not up yet */ } await wacht(100); }
     let n = null;
     for (let i = 0; i < 30; i++) { n = (await json(await fetch(BASIS + '/api/tablet/agenda', { headers: LIJST }))).j; if (n.items.length) break; await wacht(200); }
     check('blijft verstopt na een herstart', n.items.length === 2 && !n.items.some((i) => i.titel === 'Kapper'), JSON.stringify(n.items.map((i) => i.titel)));

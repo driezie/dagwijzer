@@ -79,7 +79,7 @@ const binnen = (belofte, ms) => Promise.race([belofte, new Promise((ok) => setTi
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) break; } catch { /* not up yet */ } await wacht(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) break; } catch { /* not up yet */ } await wacht(100); }
 
   console.log('Inloggen en koppelcode');
   const login = await fetch(BASIS + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });

@@ -88,7 +88,7 @@ const env = { ...process.env, PORT: String(port), VNC_POORT: String(vncPort), DA
 let output = '';
 const hub = spawn(process.execPath, ['server.js'], { cwd: HUB, env, stdio: ['ignore', 'pipe', 'pipe'] });
 hub.stdout.on('data', (d) => { output += d; }); hub.stderr.on('data', (d) => { output += d; });
-const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) return; } catch { /* not up yet */ } await wait(100); } };
+const up = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* not up yet */ } await wait(100); } };
 
 let failed = 0, passed = 0;
 function check(name, ok, extra = '') {

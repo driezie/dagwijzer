@@ -26,7 +26,7 @@ async function start() {
     RESEND_API_KEY: '', AGENDA_ICAL_URL: '', PUBLIEKE_URL: BASE, APP_DEV: '' } });
   proc.stdout.on('data', (d) => { out += d; });
   proc.stderr.on('data', (d) => { out += d; });
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
   const login = await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const Cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   const glass = async (waarde) => (await fetch(BASE + '/api/beheer/lijst/opdracht', { method: 'POST', headers: { Cookie, 'Content-Type': 'application/json' },

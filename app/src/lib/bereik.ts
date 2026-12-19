@@ -36,7 +36,7 @@ export async function peilServer(): Promise<boolean> {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 8000);
   try {
-    const r = await fetch(`${s.hub}/gezond?_=${Date.now()}`, { signal: c.signal });
+    const r = await fetch(`${s.hub}/health?_=${Date.now()}`, { signal: c.signal });
     zetBereik(r.ok ? 'ok' : 'herstart');
     return r.ok;
   } catch {

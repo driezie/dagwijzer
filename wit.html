@@ -140,8 +140,24 @@
   #dag { font-size: 8.4vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-top: var(--s6); }
   #datum { font-size: 5.6vmin; font-weight: 600; letter-spacing: -0.02em; color: var(--zacht); margin-top: var(--s3); }  /* day and month only, larger (feedback 16 December 2026) */
   #tijd { font-size: 15vmin; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-top: var(--s5); font-variant-numeric: tabular-nums; }
-  #weer { margin-top: var(--s5); padding: var(--s2) var(--s5); border-radius: 3vmin; background: var(--aqua); color: var(--zacht); font-size: 2.6vmin; }
-  #weer:empty { display: none; }
+  /* Weather card: a picture of the weather, the outside temperature big, and in words what it is like.
+     Navy on aqua (at least 8:1 in every colour theme), so it reads from across the room. */
+  .weather { display: flex; align-items: center; margin-top: var(--s5); padding: var(--s3) var(--s6) var(--s3) var(--s4);
+             border-radius: 99px; background: var(--aqua); color: var(--navy); text-align: left; isolation: isolate; }
+  .weather[hidden] { display: none; }
+  .weather-icon { width: 8vmin; height: 8vmin; flex: none; margin-right: var(--s4); }
+  .weather-temp { display: block; font-size: 6vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .weather-text { display: block; font-size: 2.8vmin; font-weight: 600; line-height: 1.2; margin-top: var(--s1); }
+  /* Weather icon parts: flat, in the palette of the page */
+  .wx-sun { fill: var(--geel); }
+  .wx-ray { stroke: var(--geel); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+  .wx-moon { fill: var(--geel); stroke: var(--navy); stroke-width: 2; stroke-linejoin: round; }
+  .wx-cloud { fill: var(--wit); stroke: var(--navy); stroke-width: 2.5; stroke-linejoin: round; }
+  .wx-cloud-dark { fill: var(--grijs); }
+  .wx-drop { stroke: var(--blauw); stroke-width: 3; stroke-linecap: round; fill: none; }
+  .wx-flake { fill: var(--blauw); }
+  .wx-fog { stroke: var(--navy); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+  .wx-bolt { fill: var(--geel); stroke: var(--navy); stroke-width: 1.8; stroke-linejoin: round; }
 
   /* ── Middle: a narrow column with the days of the week (concept, feedback 16 December 2026) ── */
   .dagen { display: flex; flex-direction: column; width: 13vmin; padding: 0; gap: 0; background: var(--rij); min-height: 0;
@@ -228,6 +244,10 @@
   .rij.nu .t { color: var(--ink); font-size: 4vmin; font-weight: 700; }
   .rij.nu .ico { width: 11vmin; height: 11vmin; font-size: 7vmin; }
   .rij.nu .titel { font-size: 4.6vmin; font-weight: 700; letter-spacing: -0.02em; }
+  /* The activity of now also says when it ends: the start time, a short line under it, and the end time */
+  .rij.nu .time-range { display: flex; flex-direction: column; align-items: center; justify-self: start; line-height: 1; }
+  .time-range .time-divider { display: block; width: 4.4vmin; height: .6vmin; margin: var(--s2) 0; border-radius: 99px; background: currentColor; opacity: .25; }
+  .time-range .time-end { font-size: 3.2vmin; font-weight: 700; color: var(--zacht); }
 
   /* The family's current message: a fixed card above the list in Vandaag and Week, and in one day. It never scrolls away. */
   .vastbericht { flex: none; margin-top: var(--s5); }
@@ -492,9 +512,14 @@
     background: var(--glas-vlak); box-shadow: var(--glas-rand); }
   /* Solid white stays solid white (the app's milk glass): what matters most keeps the strongest contrast */
   html.glas .rij.nu, html.glas .week .dagrij.vandaag, html.glas .vel .item.nieuw { box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
-  html.glas #weer { background: rgba(255,255,255,.62); color: var(--ink); box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(0,0,0,.08); }
+  /* The weather card stays aqua in glass, but see-through: the colour sits on a layer behind the content
+     (so it works with every colour theme's --aqua), with a light catch along the top and a fine light edge.
+     The text stays navy on a light surface, so the contrast stays above 7:1. */
+  html.glas .weather { position: relative; background: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.5), 0 1vmin 3vmin rgba(14,53,80,.12); }
+  html.glas .weather::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; border-radius: inherit;
+                               background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%), var(--aqua); opacity: .72; }
   html.glas .dia .vak { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.12); }
-  html.glas:not(.dw-rustig) #weer, html.glas.glas-vol #weer { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  html.glas:not(.dw-rustig) .weather, html.glas.glas-vol .weather { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   html.glas:not(.dw-rustig) .dia .vak, html.glas.glas-vol .dia .vak { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 
 </style>
@@ -516,7 +541,10 @@
     <h1 id="dag"></h1>
     <p id="datum"></p>
     <p id="tijd"></p>
-    <p id="weer"></p>
+    <div class="weather" id="weather" hidden>
+      <svg class="weather-icon" id="weatherIcon" viewBox="0 0 48 48" aria-hidden="true"></svg>
+      <p><span class="weather-temp" id="weatherTemp"></span><span class="weather-text" id="weatherText"></span></p>
+    </div>
   </section>
 
   <!-- Concept: the days of this week between left and right, filling the full height (one week in view, scroll down for the next weeks) -->
@@ -948,8 +976,64 @@
     $('dag').textContent = DW.cap(DW.dagNaam(d));
     $('datum').textContent = `${d.getDate()} ${DW.MAANDEN[d.getMonth()]}`;  // no year: not needed here
     $('tijd').textContent = DW.digitaal(d);
-    const w = DW.WEER;
-    $('weer').textContent = w ? `Buiten ${w.temp}° · ${w.label}` : '';
+    drawWeather(DW.WEER, !!dd && dd.key === 'nacht');
+  }
+
+  // ── Weather card ──
+  // Small flat pictures in a 48×48 box. Only these fixed strings go into innerHTML, never data from outside.
+  const WX_CLOUD_PATH = 'M15 36H35A8 8 0 0 0 35.5 20A11 11 0 0 0 14.6 18.4A9 9 0 0 0 15 36Z';
+  const WX_MOON = '<path class="wx-moon" d="M31 10A15 15 0 1 0 38 33A12 12 0 0 1 31 10Z"/>';
+  const wxCloud = (transform, dark) => `<path class="wx-cloud${dark ? ' wx-cloud-dark' : ''}" d="${WX_CLOUD_PATH}" transform="${transform}"/>`;
+  function wxSun(cx, cy, r) {
+    let rays = '';
+    for (let angle = 0; angle < 360; angle += 45) {
+      const x = Math.cos(angle * Math.PI / 180), y = Math.sin(angle * Math.PI / 180);
+      rays += `M${(cx + x * (r + 3.5)).toFixed(1)} ${(cy + y * (r + 3.5)).toFixed(1)}L${(cx + x * (r + 7.5)).toFixed(1)} ${(cy + y * (r + 7.5)).toFixed(1)}`;
+    }
+    return `<path class="wx-ray" d="${rays}"/><circle class="wx-sun" cx="${cx}" cy="${cy}" r="${r}"/>`;
+  }
+  // type is one of the weather types of shared/dagwijzer.js (zon, halfbewolkt, bewolkt, mist, regen, sneeuw, onweer)
+  function weatherIcon(type, night) {
+    switch (type) {
+      case 'zon': return night ? WX_MOON : wxSun(24, 24, 9);
+      case 'halfbewolkt': return (night ? `<g transform="translate(1 1) scale(.62)">${WX_MOON}</g>` : wxSun(16, 16, 6)) + wxCloud('translate(6 7) scale(.85)');
+      case 'mist': return '<path class="wx-fog" d="M8 17H34M14 25H40M8 33H32"/>';
+      case 'regen': return wxCloud('translate(0 -6)') + '<path class="wx-drop" d="M18 35l-2 6M25.5 35l-2 6M33 35l-2 6"/>';
+      case 'sneeuw': return wxCloud('translate(0 -6)')
+        + '<circle class="wx-flake" cx="17" cy="38" r="2.4"/><circle class="wx-flake" cx="25" cy="43" r="2.4"/><circle class="wx-flake" cx="33" cy="38" r="2.4"/>';
+      case 'onweer': return wxCloud('translate(0 -6)', true) + '<path class="wx-bolt" d="M26 30L19 40H25L22 47L31 36H25L28 30Z"/>';
+      default: return wxCloud('translate(0 2)');
+    }
+  }
+  let weatherKey = '';
+  function drawWeather(weather, night) {
+    $('weather').hidden = !weather;
+    if (!weather) { weatherKey = ''; return; }
+    const key = [weather.type, weather.temp, weather.label, night].join('|');
+    if (key === weatherKey) return;  // redrawn only when something changed
+    weatherKey = key;
+    $('weatherIcon').innerHTML = weatherIcon(weather.type, night);
+    $('weatherTemp').textContent = `${weather.temp}°`;
+    $('weatherText').textContent = `Buiten · ${weather.label}`;
+  }
+
+  // ── Time column of a row ──
+  // item.eind is the end in minutes after midnight; past midnight it wraps to the next day (23:30 + 1 hour is 00:30)
+  const clockTime = (minutes) => {
+    const m = ((minutes % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  };
+  // The activity of now also shows when it ends: start time, a short line, and the end time under it
+  function timeRange(item) {
+    const end = clockTime(item.eind);
+    const range = el('span', 't time-range');
+    range.setAttribute('aria-label', `${item.tijd} tot ${end}`);
+    range.append(el('span', null, item.tijd), el('i', 'time-divider'), el('span', 'time-end', end));
+    return range;
+  }
+  function timeCell(item) {
+    if (item.heleDag) return el('span', 't heledag', 'hele dag');
+    return item.fase === 'nu' && item.eind > 0 ? timeRange(item) : el('span', 't', item.tijd);
   }
 
   // ── Right: today ──
@@ -968,7 +1052,7 @@
       // The appointment of now: its place and whole description (details); a routine: its sentence or hint
       const meer = i.details || i.zin || i.hint;
       if (i.fase === 'nu' && meer) tekst.append(el('p', 'hint', plat(meer)));
-      r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
+      r.append(timeCell(i), icoon(i, titel), tekst);
       lijst.push(r);
     }
     if (!s.items.length) lijst.push(el('p', 'kop', 'Er staat vandaag niets op de planning.'));
@@ -1171,7 +1255,7 @@
       tekst.append(el('p', 'titel', titel));
       const meer = i.details || i.hint;  // an appointment: place and whole description
       if (meer) tekst.append(el('p', 'hint', plat(meer)));
-      r.append(el('span', i.heleDag ? 't heledag' : 't', i.heleDag ? 'hele dag' : i.tijd), icoon(i, titel), tekst);
+      r.append(timeCell(i), icoon(i, titel), tekst);
       return r;
     }) : [el('p', 'leeg', 'Er staat niets op de planning.')];
   }
@@ -1866,7 +1950,7 @@
       try { $('ohVersie').textContent = (window.Kiosk && Kiosk.wwwVersie && Kiosk.wwwVersie()) || '-'; } catch (e) { /* old app */ }
       $('ohNet').textContent = 'Even kijken…';
       let ok = false;
-      try { const r = await DW.hubFetch('/gezond', { cache: 'no-store' }, 6000); ok = !!(r && r.ok); } catch (e) { ok = false; }
+      try { const r = await DW.hubFetch('/health', { cache: 'no-store' }, 6000); ok = !!(r && r.ok); } catch (e) { ok = false; }
       $('ohNet').textContent = ok ? 'Verbonden met de server van NuenZo' : (navigator.onLine ? 'Wifi aan, maar de server is niet bereikbaar' : 'Geen verbinding. Tik op Wifi instellen.');
     }
     $('knopWifi').addEventListener('click', () => { if (kiosk()) Kiosk.instellingen('wifi'); });

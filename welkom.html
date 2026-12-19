@@ -169,7 +169,7 @@
     var ok = false;
     try {  // a simple request without headers, so no preflight is needed
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 6000);
-      ok = (await fetch(HUB + '/gezond', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
+      ok = (await fetch(HUB + '/health', { cache: 'no-store', signal: ac.signal })).ok; clearTimeout(t);
     } catch (e) { ok = false; }
     if (!ok && navigator.onLine !== false) return blijfProberen(5000);
     if (!ok) {  // no wifi: that step first

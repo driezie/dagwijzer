@@ -39,8 +39,9 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
-    // Open to every page (a new screen checks here whether it reaches the hub); it says nothing else
-    if (p === '/gezond') { res.setHeader('Access-Control-Allow-Origin', '*'); return sendJson(res, 200, { ok: true }); }
+    // Open to every page (a new screen checks here whether it reaches the hub); it says nothing else.
+    // /gezond is the old name: app builds and screen pages from before December 2026 still call it.
+    if (p === '/health' || p === '/gezond') { res.setHeader('Access-Control-Allow-Origin', '*'); return sendJson(res, 200, { ok: true }); }
     // The QR code on a screen leads here (public, never indexed)
     if (p.startsWith('/k/') && req.method === 'GET') {
       const code = p.slice(3);

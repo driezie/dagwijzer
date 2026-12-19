@@ -33,7 +33,7 @@ function check(naam, ok, extra = '') {
 const json = async (r) => ({ status: r.status, j: await r.json().catch(() => null) });
 const post = (pad, body, headers = {}) => fetch(BASIS + pad, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body || {}) });
 const bij = (sleutel) => ({ Authorization: `Bearer ${sleutel}` });
-const omhoog = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
+const omhoog = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
 
 try {
   await omhoog();

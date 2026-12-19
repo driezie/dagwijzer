@@ -17,7 +17,7 @@ let ok = 0, mis = 0;
 const check = (naam, v) => { v ? ok++ : mis++; console.log(`${v ? 'ok ' : 'MIS'} ${naam}`); };
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) break; } catch {} await wacht(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) break; } catch {} await wacht(100); }
   const login = await fetch(BASIS + '/login', { method: 'POST', redirect: 'manual', body: 'wachtwoord=rooktest-wachtwoord', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const kc = await (await fetch(BASIS + '/api/beheer/koppelcode', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ naam: 'Sanne' }) })).json();

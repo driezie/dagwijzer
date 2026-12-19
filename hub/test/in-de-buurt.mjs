@@ -34,7 +34,7 @@ const get = (pad, headers = {}) => fetch(BASIS + pad, { headers });
 const bij = (sleutel) => ({ Authorization: `Bearer ${sleutel}` });
 // Another network: the hub takes the last X-Forwarded-For address as the client (behind its proxy)
 const elders = { 'X-Forwarded-For': '203.0.113.7' };
-const omhoog = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
+const omhoog = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
 
 try {
   console.log('Zelfde netwerk');

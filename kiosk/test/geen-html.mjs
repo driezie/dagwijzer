@@ -67,7 +67,7 @@ const server = http.createServer((req, res) => {
   verzoeken.push(url.pathname);
   const json = (j, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
   const p = url.pathname;
-  if (p === '/gezond') return json({ ok: true });
+  if (p === '/health') return json({ ok: true });
   if (p === '/api/tablet/agenda') return json(AGENDA);
   if (p === '/api/tablet/hartslag') return json({ opdrachten: [BERICHT], meekijken: `Jelte ${KWAAD}` });
   if (p === '/api/tablet/wacht') return json({}, 404);

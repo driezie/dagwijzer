@@ -58,10 +58,10 @@ const LIJST = { Authorization: 'Bearer test-lijst-token-1234567890' };
 const json = async (r) => ({ status: r.status, j: await r.json().catch(() => null) });
 const omaJpg = fs.readFileSync(path.join(HUB, '..', 'img', 'profiel', 'oma.jpg'));
 const foto = `data:image/jpeg;base64,${omaJpg.toString('base64')}`;
-const gezond = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/gezond')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
+const waitUntilHealthy = async () => { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASIS + '/health')).ok) return; } catch { /* not up yet */ } await wacht(100); } };
 
 try {
-  await gezond();
+  await waitUntilHealthy();
   const login = await fetch(BASIS + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const BEHEER = { Cookie: (login.headers.get('set-cookie') || '').split(';')[0] };
   const kc = await json(await fetch(BASIS + '/api/beheer/koppelcode', { method: 'POST', headers: { ...BEHEER, 'Content-Type': 'application/json' }, body: JSON.stringify({ naam: 'Test' }) }));
@@ -117,7 +117,7 @@ try {
   await wacht(500);  // the state is written 300 ms after a change
   hub.kill(); await wacht(300);
   hub = spawn(process.execPath, ['server.js'], { cwd: HUB, env, stdio: 'ignore' });
-  await gezond();
+  await waitUntilHealthy();
   let n = await lijst();
   for (let i = 0; i < 30 && !n.verjaardagen.length; i++) { await wacht(200); n = await lijst(); }
   check('de foto van Sanne staat er nog', n.verjaardagen.find((x) => x.sleutel === 'sanne')?.foto?.id === nieuw, JSON.stringify(n.verjaardagen));

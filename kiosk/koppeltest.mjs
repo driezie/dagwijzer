@@ -137,7 +137,7 @@ async function stopHub() {
 }
 async function hubUp() {
   for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(`http://127.0.0.1:${HUB_PORT}/gezond`)).ok) return true; } catch { /* not yet */ }
+    try { if ((await fetch(`http://127.0.0.1:${HUB_PORT}/health`)).ok) return true; } catch { /* not yet */ }
     await new Promise((ok) => setTimeout(ok, 100));
   }
   return false;

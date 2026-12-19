@@ -59,7 +59,7 @@ try {
   check('naam en de beheerpagina', watchText(['Jelte'], 1) === 'Jelte en iemand anders kijken mee');
   check('niemand', watchText([], 0) === null);
 
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/gezond')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* not up yet */ } await wait(100); }
   const login = await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'wachtwoord=testwachtwoord' });
   const Cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   const pair = async (naam) => {
