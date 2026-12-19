@@ -5,7 +5,13 @@ const ActivityLog = (() => {
     try { DW.hubFetch('/api/tablet/bediening', { method: 'POST', body: JSON.stringify({ tekst: text }) }).catch(() => {}); } catch (e) { /* no hub */ }
   }
   const buttonName = (b) => (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
+  // This is what the app shows as "Zojuist actief op het scherm": only someone really working on the screen counts,
+  // never what comes in from outside (a photo, a message, a command) or a click the page makes itself (Jelte, 19 December 2026)
   document.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    // Connecting a phone is not using the screen: those taps would make the app say it was active right after pairing.
+    // Only going to pages counts.
+    if (e.target.closest('#pairingSheet, #pairButton')) return;
     const b = e.target.closest('button, [role="button"]');
     if (!b) { if (e.target.closest('#slideshow')) log('Fotoshow gesloten'); return; }
     if (b.classList.contains('day-button')) return log(`${buttonName(b)} bekeken`);
