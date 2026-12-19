@@ -81,12 +81,21 @@ try {
   check('weg op de testlijst', !(await json(await fetch(BASIS + '/api/tablet/agenda', { headers: TEST }))).j.items.some((i) => i.id === kapper.id));
   const app = (await json(await fetch(BASIS + '/api/beheer/agenda', { headers: APP }))).j;
   check('app ziet hem nog, gemarkeerd als verstopt', app.items.length === 3 && app.items.find((i) => i.id === kapper.id).verstopt === true);
+  check('app weet dat hij zelf kan verstoppen', app.verstoppen === true);
   await wacht(300);
-  const p = pushes.find((x) => x.data && x.data.soort === 'agenda');
-  check('app krijgt een melding', !!p && p.title === 'Afspraak verstopt' && p.body.includes('Kapper') && p.data.url === '/agenda', JSON.stringify(pushes));
-  check('precies één melding', pushes.filter((x) => x.data && x.data.soort === 'agenda').length === 1);
+  check('geen pushmelding bij verstoppen, ook niet als die soort aanstaat', !pushes.some((x) => x.data && x.data.soort === 'agenda'), JSON.stringify(pushes));
   const st = (await json(await fetch(BASIS + '/api/beheer/status', { headers: BEHEER }))).j;
   check('in het logboek', st.log.some((r) => r.tekst === 'Afspraak verstopt op de fotolijst: Kapper'));
+
+  console.log('Verstoppen vanuit de app');
+  const bakker = a.items.find((i) => i.id !== kapper.id);
+  check('fotolijst mag niet via beheer verstoppen', (await fetch(BASIS + '/api/beheer/agenda/verstop', { method: 'POST', headers: LIJST, body: JSON.stringify({ id: bakker.id }) })).status === 401);
+  check('app: onbekende afspraak 404', (await fetch(BASIS + '/api/beheer/agenda/verstop', { method: 'POST', headers: APP, body: JSON.stringify({ id: '0000000000000000' }) })).status === 404);
+  const vApp = await json(await fetch(BASIS + '/api/beheer/agenda/verstop', { method: 'POST', headers: APP, body: JSON.stringify({ id: bakker.id }) }));
+  check('app verstopt een afspraak', vApp.status === 200 && vApp.j.items.find((i) => i.id === bakker.id).verstopt === true);
+  check('weg op de fotolijst na verstoppen in de app', !(await json(await fetch(BASIS + '/api/tablet/agenda', { headers: LIJST }))).j.items.some((i) => i.id === bakker.id));
+  check('iCal-afspraken zijn niet via de app', !vApp.j.items.some((i) => i.viaApp));
+  await fetch(BASIS + '/api/beheer/agenda/terug', { method: 'POST', headers: APP, body: JSON.stringify({ id: bakker.id }) });
 
   console.log('Terugzetten');
   check('onbekend terugzetten: 404', (await fetch(BASIS + '/api/beheer/agenda/terug', { method: 'POST', headers: APP, body: JSON.stringify({ id: '0000000000000000' }) })).status === 404);

@@ -5,7 +5,6 @@ import ICAL from 'ical.js';
 import { config, googleUrls } from '../config.js';
 import { textField } from '../http.js';
 import { Part } from '../households/household.js';
-import { push, Notification } from '../notify.js';
 
 // ── Google (OAuth) ──
 export async function googleToken(form) {
@@ -75,7 +74,9 @@ async function fetchGoogle(h) {
       // With timeZone=Europe/Amsterdam, dateTime comes back in Dutch time, e.g. 2026-12-03T10:00:00+01:00
       const s = allDay ? e.start.date : e.start.dateTime, end = allDay ? e.end.date : e.end.dateTime;
       const itemId = appointmentId(`g|${id}|${e.id}`);
-      if (writable) refs.set(itemId, { calendarId: id, eventId: e.id, repeats: !!e.recurringEventId });
+      // fromApp: made in the app (addAppointment marks it), so the app can tell it apart from the calendar's own
+      const fromApp = !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.nuenzo === 'app');
+      if (writable || fromApp) refs.set(itemId, { calendarId: id, eventId: e.id, repeats: !!e.recurringEventId, writable, fromApp });
       items.push({
         id: itemId,
         titel: textField(e.summary, 200) || '(zonder titel)', locatie: textField(e.location, 200), beschrijving: plainDescription(e.description),
@@ -242,16 +243,19 @@ export function calendarForScreens(h) {
   const hidden = hiddenIds(h);
   return { ...wireCalendar(h), items: h.calendar.items.filter((i) => !hidden.has(i.id)), ritme: h.state.rhythm || null, dagdelen: h.state.dayParts || null };
 }
-// For the app: every appointment, the hidden ones marked, so they can be put back, and the ones the app may remove.
-// `toevoegen` says whether the app can add appointments, and if not, why ('geen-google' or 'opnieuw-koppelen').
+// For the app: every appointment, the hidden ones marked, so they can be put back, the ones the app may remove,
+// and the ones made in the app (viaApp). `toevoegen` says whether the app can add appointments, and if not, why
+// ('geen-google' or 'opnieuw-koppelen'). `verstoppen`: the app can hide an appointment itself (/api/beheer/agenda/verstop).
 export function calendarForApp(h) {
   const hidden = hiddenIds(h), write = canWrite(h), refs = h.calendarRefs || new Map();
   const items = h.calendar.items.map((i) => {
-    const ref = write ? refs.get(i.id) : null;
-    return { ...i, ...(hidden.has(i.id) ? { verstopt: true } : {}), ...(ref ? { weghalen: true, herhaalt: ref.repeats } : {}) };
+    const ref = refs.get(i.id), remove = write && ref && ref.writable;
+    return { ...i, ...(hidden.has(i.id) ? { verstopt: true } : {}), ...(remove ? { weghalen: true, herhaalt: ref.repeats } : {}),
+      ...(ref && ref.fromApp ? { viaApp: true } : {}) };
   });
   const linked = !!(h.google && h.google.refreshToken);
-  return { ...wireCalendar(h), items, toevoegen: write ? { kan: true } : { kan: false, reden: linked ? 'opnieuw-koppelen' : 'geen-google' } };
+  return { ...wireCalendar(h), items, verstoppen: true,
+    toevoegen: write ? { kan: true } : { kan: false, reden: linked ? 'opnieuw-koppelen' : 'geen-google' } };
 }
 const wireCalendar = (h) => ({ items: h.calendar.items, bijgewerkt: h.calendar.updatedAt, fout: h.calendar.error, ...(h.calendar.source ? { bron: h.calendar.source } : {}) });
 
@@ -261,8 +265,8 @@ export function hideAppointment(h, id, by) {
   if (!h.state.hiddenAppointments.some((v) => v.id === id)) {
     h.state.hiddenAppointments.push({ id, title: item.titel, date: item.datum, time: item.tijd, allDay: item.heleDag, at: Date.now(), by });
     h.save(); h.changed(Part.CALENDAR);
+    // Only in the log: no push notification any more (Jelte, 2026-12-19), the app shows it at the appointment itself
     h.log(`Afspraak verstopt${by === 'fotolijst' ? ' op de fotolijst' : ''}: ${item.titel}`);
-    push(h, Notification.CALENDAR, 'Afspraak verstopt', `"${item.titel}" staat niet meer op de fotolijst. In de app kun je hem terugzetten bij Afspraken.`, '/agenda');
   }
   return item;
 }
@@ -370,7 +374,7 @@ export async function addAppointment(h, input, by) {
 export async function removeAppointment(h, id, by) {
   if (!canWrite(h)) throw notWritable(h);
   const ref = (h.calendarRefs || new Map()).get(id), item = h.calendar.items.find((x) => x.id === id);
-  if (!ref || !item) throw new AppointmentError(404, 'Deze afspraak staat niet meer in de agenda, of de app mag hem niet weghalen.');
+  if (!ref || !ref.writable || !item) throw new AppointmentError(404, 'Deze afspraak staat niet meer in de agenda, of de app mag hem niet weghalen.');
   try {
     await googleSend(h, 'DELETE', `/calendars/${encodeURIComponent(ref.calendarId)}/events/${encodeURIComponent(ref.eventId)}`);
   } catch (e) {

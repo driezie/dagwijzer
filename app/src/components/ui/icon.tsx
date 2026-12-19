@@ -46,6 +46,8 @@ export const ICONS = {
   share: { ios: 'square.and.arrow.up', md: 'ios_share' },
   link: { ios: 'link', md: 'link' },
   trash: { ios: 'trash', md: 'delete' },
+  eye: { ios: 'eye', md: 'visibility' },
+  eyeOff: { ios: 'eye.slash', md: 'visibility_off' },
   sun: { ios: 'sun.max.fill', md: 'wb_sunny' },
   moon: { ios: 'moon.zzz.fill', md: 'bedtime' },
   heart: { ios: 'heart.fill', md: 'favorite' },

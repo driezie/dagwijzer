@@ -39,9 +39,12 @@ export type AgendaItem = { id?: string; titel: string; locatie: string; heleDag:
   /** In a Google calendar the app may change: can be removed from the app. */
   weghalen?: boolean;
   /** One occurrence of a repeating appointment: removing it only removes this one. */
-  herhaalt?: boolean };
-/** `toevoegen` is missing on hubs from before appointments could be added in the app. */
-export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string;
+  herhaalt?: boolean;
+  /** Made in the app (missing on older hubs, and for everything from the calendar itself). */
+  viaApp?: boolean };
+/** `toevoegen` is missing on hubs from before appointments could be added in the app;
+ *  `verstoppen` on hubs from before the app could hide an appointment itself (/api/beheer/agenda/verstop). */
+export type Agenda = { items: AgendaItem[]; bijgewerkt: number; fout: string | null; bron?: string; verstoppen?: boolean;
   toevoegen?: { kan: true } | { kan: false; reden: 'geen-google' | 'opnieuw-koppelen' } };
 
 export type Apparaat = { id: string; naam: string; platform: string; gemaakt: number; laatst: number; door: string; push: boolean; ikzelf: boolean;

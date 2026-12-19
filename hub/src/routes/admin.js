@@ -15,7 +15,7 @@ import { birthdaysForApp, removeBirthdayPhoto, sendBirthdayPhoto, setBirthdayPho
 import { profileView, sendProfilePhoto, updateProfile } from '../features/profile.js';
 import { DEFAULT_DAY_PARTS, DEFAULT_RHYTHM, validateDayParts, validateRhythm } from '../features/rhythm.js';
 import { answerForAdmin, cleanMessage, clearMessage, messageForAdmin, sendMessageToApps, setMessage } from '../features/messages.js';
-import { addAppointment, calendarForApp, canWrite, googleApi, keepChannels, refreshCalendar, removeAppointment, stopChannels, unhideAppointment } from '../features/calendar.js';
+import { addAppointment, calendarForApp, canWrite, googleApi, hideAppointment, keepChannels, refreshCalendar, removeAppointment, stopChannels, unhideAppointment } from '../features/calendar.js';
 import { channelOf, publishUpdate, updateInfo } from '../features/updates.js';
 import { closePhoneConnections } from '../realtime/live.js';
 import { vncReady } from '../realtime/vnc.js';
@@ -215,6 +215,11 @@ export async function adminRoutes(req, res, url, access) {
   // ── Calendar ──
   if (p === '/api/beheer/agenda' && method === 'GET') return reply(200, calendarForApp(h));
   if (p === '/api/beheer/agenda/vernieuw' && method === 'POST') { await refreshCalendar(h); return reply(200, calendarForApp(h)); }
+  // Hide an appointment on the screens from the app or the admin page (it stays in the calendar itself)
+  if (p === '/api/beheer/agenda/verstop' && method === 'POST') {
+    const { id } = await body();
+    return hideAppointment(h, String(id || ''), phone ? phone.name : 'beheerpagina') ? reply(200, calendarForApp(h)) : reply(404, { fout: 'Deze afspraak staat niet meer in de agenda.' });
+  }
   // Put a hidden appointment back on the screens
   if (p === '/api/beheer/agenda/terug' && method === 'POST') {
     const { id } = await body();

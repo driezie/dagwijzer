@@ -150,6 +150,8 @@ try {
   check('in de hoofdagenda', sent && sent.calId === 'primary', sent && sent.calId);
   const kapper = r.json.items.find((i) => i.id === r.json.id);
   check('staat meteen in het antwoord, met tijd', kapper && kapper.titel === 'Kapper' && kapper.tijd === '14:30' && kapper.eindTijd === '15:30' && kapper.weghalen === true, JSON.stringify(kapper));
+  check('gemarkeerd als via de app', kapper && kapper.viaApp === true, JSON.stringify(kapper));
+  check('bestaande afspraak niet via de app', !r.json.items.find((i) => i.titel === 'Afspraak van jelte@example.com').viaApp);
   check('staat meteen op het scherm', (await screenItems(jelte.screen)).some((i) => i.titel === 'Kapper'));
   check('niet bij Kees', !(await screenItems(kees.screen)).some((i) => i.titel === 'Kapper'));
   check('niet op de fotolijst van oma', !(await screenItems(FRAME)).some((i) => i.titel === 'Kapper'));

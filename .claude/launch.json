@@ -4,33 +4,73 @@
     {
       "name": "dagwijzer-app-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8110"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8110"
+      ],
       "cwd": "app",
-      "env": { "EXPO_PUBLIC_HUB_URL": "http://localhost:5264", "EXPO_NO_TELEMETRY": "1" },
+      "env": {
+        "EXPO_PUBLIC_HUB_URL": "http://localhost:5264",
+        "EXPO_NO_TELEMETRY": "1"
+      },
       "port": 8110
     },
     {
       "name": "nuenzo-site",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve@14", "site", "-l", "5620", "--no-clipboard"],
+      "runtimeArgs": [
+        "--yes",
+        "serve@14",
+        "site",
+        "-l",
+        "5620",
+        "--no-clipboard"
+      ],
       "port": 5620
     },
     {
       "name": "dagwijzer-schermen",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve@14", ".", "-l", "5621", "--no-clipboard"],
+      "runtimeArgs": [
+        "--yes",
+        "serve@14",
+        ".",
+        "-l",
+        "5621",
+        "--no-clipboard"
+      ],
       "port": 5621
     },
     {
       "name": "dagwijzer-hub-lokaal",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["app/scripts/dev-hub.mjs", "hub"],
+      "runtimeArgs": [
+        "app/scripts/dev-hub.mjs",
+        "hub"
+      ],
+      "port": 5262
+    },
+    {
+      "name": "dagwijzer-hub-demo-agenda",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "app/scripts/dev-hub.mjs",
+        "hub"
+      ],
+      "env": {
+        "AGENDA_ICAL_URL": "data:text/calendar;base64,QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KUFJPRElEOi0vL2RlbW8vL05MDQpCRUdJTjpWRVZFTlQNClVJRDpkZW1vLWtvZmZpZQ0KRFRTVEFSVDtUWklEPUV1cm9wZS9BbXN0ZXJkYW06MjAyNjEyMDFUMTAzMDAwDQpEVEVORDtUWklEPUV1cm9wZS9BbXN0ZXJkYW06MjAyNjEyMDFUMTEzMDAwDQpSUlVMRTpGUkVRPURBSUxZDQpTVU1NQVJZOktvZmZpZSBtZXQgQW5zDQpMT0NBVElPTjpUaHVpcw0KRU5EOlZFVkVOVA0KQkVHSU46VkVWRU5UDQpVSUQ6ZGVtby1meXNpbw0KRFRTVEFSVDtUWklEPUV1cm9wZS9BbXN0ZXJkYW06MjAyNjEyMDFUMTQzMDAwDQpEVEVORDtUWklEPUV1cm9wZS9BbXN0ZXJkYW06MjAyNjEyMDFUMTUxNTAwDQpSUlVMRTpGUkVRPURBSUxZDQpTVU1NQVJZOkZ5c2lvdGhlcmFwaWUNCkVORDpWRVZFTlQNCkJFR0lOOlZFVkVOVA0KVUlEOmRlbW8ta2FwcGVyDQpEVFNUQVJUO1RaSUQ9RXVyb3BlL0Ftc3RlcmRhbToyMDI2MTIwMVQxOTAwMDANCkRURU5EO1RaSUQ9RXVyb3BlL0Ftc3RlcmRhbToyMDI2MTIwMVQyMDAwMDANClJSVUxFOkZSRVE9REFJTFkNClNVTU1BUlk6QmVsbGVuIG1ldCBTYW5uZQ0KRU5EOlZFVkVOVA0KRU5EOlZDQUxFTkRBUg0K"
+      },
       "port": 5262
     },
     {
       "name": "dagwijzer-scherm-lokaal",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["app/scripts/scherm-lokaal.mjs"],
+      "runtimeArgs": [
+        "app/scripts/scherm-lokaal.mjs"
+      ],
       "port": 5622
     }
   ]
