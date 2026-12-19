@@ -1,0 +1,18 @@
+/* Weather card: a picture of the weather, the outside temperature big, and in words what it is like.
+   Navy on aqua (at least 8:1 in every colour theme), so it reads from across the room. Glass: styles/glass.css */
+.weather { display: flex; align-items: center; margin-top: var(--s5); padding: var(--s3) var(--s6) var(--s3) var(--s4);
+           border-radius: 99px; background: var(--aqua); color: var(--navy); text-align: left; isolation: isolate; }
+.weather[hidden] { display: none; }
+.weather-icon { width: 8vmin; height: 8vmin; flex: none; margin-right: var(--s4); }
+.weather-temp { display: block; font-size: 6vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.weather-text { display: block; font-size: 2.8vmin; font-weight: 600; line-height: 1.2; margin-top: var(--s1); }
+/* Weather icon parts: flat, in the palette of the page */
+.wx-sun { fill: var(--yellow); }
+.wx-ray { stroke: var(--yellow); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.wx-moon { fill: var(--yellow); stroke: var(--navy); stroke-width: 2; stroke-linejoin: round; }
+.wx-cloud { fill: var(--white); stroke: var(--navy); stroke-width: 2.5; stroke-linejoin: round; }
+.wx-cloud-dark { fill: var(--grey); }
+.wx-drop { stroke: var(--blue); stroke-width: 3; stroke-linecap: round; fill: none; }
+.wx-flake { fill: var(--blue); }
+.wx-fog { stroke: var(--navy); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.wx-bolt { fill: var(--yellow); stroke: var(--navy); stroke-width: 1.8; stroke-linejoin: round; }

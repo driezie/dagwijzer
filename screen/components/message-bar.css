@@ -1,0 +1,14 @@
+/* The family's current message: a fixed card above the list in Vandaag and Week, and in one day. It never scrolls away. */
+.message-bar { flex: none; margin-top: var(--s5); }
+.sheet .message-bar { margin-top: 0; }
+.message-bar[hidden] { display: none; }
+.message-card { background: var(--surface); color: var(--white); border-radius: 4vmin; padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
+.message-card .text { display: block; width: 100%; min-height: 44px; padding: 0; background: none; color: inherit; text-align: left; }
+.message-card .from { display: block; color: var(--grey); font-size: 2.8vmin; }
+.message-card .body { font-size: 3.6vmin; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* Compact (every bar now): the text on at most two lines with the button beside it */
+.message-card.compact { flex-direction: row; align-items: center; padding: var(--s3) var(--s3) var(--s3) var(--s5); }
+.message-card.compact .text { flex: 1; min-width: 0; }
+.message-card.compact .body { font-size: 3vmin; -webkit-line-clamp: 2; }
+.message-card .btn.read { flex: none; height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; font-weight: 600; border-radius: 99999px; }
+.message-card.small .body { -webkit-line-clamp: 1; }

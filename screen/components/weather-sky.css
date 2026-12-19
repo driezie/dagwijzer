@@ -1,0 +1,28 @@
+/* ── Weather as a calm moving sky behind the left panel ── */
+.left-panel > .sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sky-sun { position: absolute; top: -16vmin; right: -16vmin; width: 52vmin; height: 52vmin; border-radius: 50%;
+           background: radial-gradient(circle, rgba(249,212,107,.95) 0 24%, rgba(249,212,107,.4) 44%, rgba(249,212,107,0) 70%);
+           animation: sun-breathe 9s ease-in-out infinite alternate; will-change: transform; }
+@keyframes sun-breathe { from { transform: scale(.96); } to { transform: scale(1.04); } }
+.sky-cloud { position: absolute; fill: var(--cloud); animation: cloud-drift 70s ease-in-out infinite alternate; will-change: transform; }
+.sky-cloud.dark { fill: rgba(14,53,80,.16); }
+@keyframes cloud-drift { from { transform: translateX(-6%); } to { transform: translateX(16%); } }
+@keyframes fall { to { transform: translateY(110vh); } }
+.sky-flake { position: absolute; top: -3vmin; width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(111,221,214,.45);
+             animation: fall linear infinite; will-change: transform; }
+.sky-fog { position: absolute; left: -20%; width: 140%; height: 11vmin; border-radius: 99px; background: rgba(255,255,255,.75);
+           animation: cloud-drift 40s ease-in-out infinite alternate; }
+/* Rain: two layers of drops, each one surface that slides down and repeats seamlessly (one tile is the whole panel,
+   so drops never line up in a visible pattern; the layer moves one tile). Only a transform on one composited layer each, so the graphics chip
+   does the work and it can run all the time, smoothly, even on the slow frame. The back layer is lighter and slower. */
+.sky-rain { position: absolute; left: -10%; width: 120%; top: -100%; height: 200%; background-size: 100% 50%; background-repeat: repeat-y;
+            animation: rain-fall 1.3s linear infinite; will-change: transform; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+.sky-rain.front { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='549.8' y='730.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='530.8' y='64.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='354.1' y='326.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='317.7' y='100.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='118.9' y='342.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='136.0' y='350.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='20.6' y='66.0' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='423.5' y='324.4' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='307.4' y='565.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3Crect x='217.1' y='44.3' width='3' height='30' rx='1.5' fill='rgba(14,102,151,.2)'/%3E%3C/svg%3E"); }
+.sky-rain.back { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 800' preserveAspectRatio='none'%3E%3Crect x='466.5' y='459.5' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='392.9' y='484.4' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='576.8' y='283.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='452.8' y='287.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.4' y='515.2' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='190.9' y='66.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='284.8' y='560.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='353.3' y='349.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='383.7' y='142.0' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='111.0' y='252.3' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='485.7' y='152.6' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='73.2' y='76.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='28.9' y='214.9' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3Crect x='342.8' y='640.1' width='3' height='20' rx='1.5' fill='rgba(14,102,151,.1)'/%3E%3C/svg%3E"); background-size: 100% 50%; animation-duration: 3.1s; }
+@keyframes rain-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 50%, 0); } }
+.sky .sky-rain { animation-play-state: running !important; }
+@media (prefers-reduced-motion: reduce) { .sky * { animation: none !important; } }
+/* The sky stands still by default. On the frame any running animation makes every layout ~200 ms slower
+   and halves the frame rate, so it only drifts in short spells while nobody touches the screen (html.drifting, app.js). */
+.sky * { animation-play-state: paused; }
+html.drifting:not(.touched) .sky * { animation-play-state: running; }

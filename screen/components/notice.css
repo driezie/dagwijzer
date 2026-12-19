@@ -1,0 +1,8 @@
+/* ── Small notice bottom right: a change from the family has arrived. Quiet, for the family, gone after 5 s. ── */
+.notice { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 40; display: flex; align-items: center; gap: var(--s3);
+          padding: var(--s3) var(--s5); border-radius: 99999px; background: var(--white); color: var(--ink); font-size: 2.4vmin; font-weight: 600;
+          box-shadow: 0 .4vmin 2vmin rgba(0,0,0,.18); opacity: 0; transform: translateY(2vmin); pointer-events: none;
+          transition: opacity 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1); }
+.notice.shown { opacity: 1; transform: none; }
+.notice .dot { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #2e9d5b; flex: none; }
+@media (prefers-reduced-motion: reduce) { .notice { transition: none; } }

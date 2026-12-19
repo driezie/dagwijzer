@@ -1,0 +1,15 @@
+/* ── Tabs Vandaag and Morgen, with a white indicator that slides to the chosen one ── */
+.tabs { display: flex; position: relative; background: var(--surface); border-radius: 5vmin; padding: var(--s2); flex: none; }
+.tabs .tab-indicator { position: absolute; top: var(--s2); bottom: var(--s2); left: 0; border-radius: 99999px; background: var(--white);
+                       transition: transform 320ms cubic-bezier(.2,.8,.2,1), width 320ms cubic-bezier(.2,.8,.2,1); }
+.tab { min-width: 20vmin; padding: 0 var(--s6); min-height: 44px; height: 9vmin; border-radius: 99999px; background: transparent; color: var(--grey); font-size: 3.4vmin; }  /* as tall as the profile button */
+.tab { position: relative; z-index: 1; transition: color 320ms; }
+.tab[hidden] { display: none; }
+.tabs[hidden], .back-button[hidden] { display: none; }
+.tab[aria-selected="true"] { color: var(--ink); }
+/* Another day from the day column: the tabs make way for one clear way back */
+.back-button { display: flex; align-items: center; gap: var(--s3); flex: none; min-height: 44px; height: 11vmin;
+               padding: 0 var(--s7) 0 var(--s6); border-radius: 99999px; background: var(--white); color: var(--ink); font-size: 3vmin; font-weight: 600; }
+.back-button svg { width: 2.6vmin; height: 2.6vmin; }
+.back-button:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .tabs .tab-indicator { transition: none; } }

@@ -48,6 +48,7 @@ def web_bundelen(assets):
         os.makedirs(os.path.dirname(doel), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), doel)
     shutil.copytree(os.path.join(ROOT, 'shared', 'themas'), os.path.join(www, 'shared', 'themas'))
+    shutil.copytree(os.path.join(ROOT, 'screen'), os.path.join(www, 'screen'))  # the components of wit.html (screen/core.js)
     shutil.copytree(os.path.join(ROOT, 'img', 'ill'), os.path.join(www, 'img', 'ill'))  # illustrations per moment
     shutil.copytree(os.path.join(ROOT, 'img', 'profiel'), os.path.join(www, 'img', 'profiel'))  # profile picture
     os.makedirs(os.path.join(www, 'vendor'), exist_ok=True)

@@ -1,0 +1,38 @@
+/* Design tokens of the screen page (wit.html): spacing, the palette and the colour themes.
+   Figtree is loaded locally by shared/dagwijzer.js. No body[data-dagdeel], so the shared themes do not apply.
+   Plain colours only: the frame is slow (no blur, no shadows). */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+
+/* Spacing scale on a 4px grid (at 1280x800): 4, 8, 12, 16, 24, 32, 48, 64 */
+html { --s1: 0.5vmin; --s2: 1vmin; --s3: 1.5vmin; --s4: 2vmin; --s5: 3vmin; --s6: 4vmin; --s7: 6vmin; --s8: 8vmin;
+  /* One outer margin for every screen edge */ --margin: var(--s6); }
+
+/* Palette: ice blue, warm yellow, aqua, turquoise, deep blue and navy.
+   --dark is the dark side of the screen, --surface a card on it, --muted the soft text on the light side. */
+html { --ice: #F3FBFC; --yellow: #F9D46B; --aqua: #B6F0F3; --turquoise: #6FDDD6; --blue: #0E6697; --navy: #0E3550; --pink: #F6B5BE;
+       --ink: #0E3550; --muted: #4F7891; --dark: #0E3550; --surface: #16445F; --white: #FFFFFF; --grey: #9CC0D2; --accent: #F9D46B; --cloud: #DDF4F7; }
+/* The old names, still read by shared/dagwijzer.js (the viewing-along banner): keep them as aliases */
+html { --rand: var(--margin); --zwart: var(--dark); }
+
+/* Colour themes, chosen on the profile (html[data-palette], the ids are stored settings). Same layout, only the colours
+   change; every text pair is at least 5:1 */
+html[data-palette="zand"] { --ice: #FBF5EA; --aqua: #F3DDBB; --blue: #8E4119; --navy: #3A2414; --ink: #3A2414; --muted: #6E4A30;
+  --dark: #3A2414; --surface: #523422; --grey: #E3CDB2; --cloud: #F3E6D2; }
+html[data-palette="bos"] { --ice: #F1F7EF; --aqua: #CDE9C9; --blue: #2B653B; --navy: #16361F; --ink: #16361F; --muted: #45624D;
+  --dark: #16361F; --surface: #214A2D; --grey: #B8D7BD; --cloud: #E1EFDD; }
+html[data-palette="lavendel"] { --ice: #F6F3FB; --aqua: #DDD4F4; --blue: #5A3E9E; --navy: #271C49; --ink: #271C49; --muted: #5B5080;
+  --dark: #271C49; --surface: #382B66; --grey: #CBC1EB; --cloud: #E9E3F7; }
+html[data-palette="roos"] { --ice: #FCF3F5; --aqua: #F6D3DC; --blue: #9C3557; --navy: #3F1424; --ink: #3F1424; --muted: #74404F;
+  --dark: #3F1424; --surface: #57203A; --grey: #EBC3CF; --cloud: #F7E3E9; }
+html[data-palette="oker"] { --ice: #FCF8EC; --aqua: #F5E3A8; --blue: #7A5000; --navy: #33260A; --ink: #33260A; --muted: #66542A;
+  --dark: #33260A; --surface: #4A3A14; --grey: #E8D59A; --cloud: #F6EDCF; }
+html[data-palette="mint"] { --ice: #EFF8F6; --aqua: #C4EAE2; --blue: #1D6B5F; --navy: #0F3530; --ink: #0F3530; --muted: #3F625C;
+  --dark: #0F3530; --surface: #184A43; --grey: #B0DAD2; --cloud: #DDF1EC; }
+html[data-palette="leisteen"] { --ice: #F3F5F7; --aqua: #D5DDE5; --blue: #3E5568; --navy: #1C2631; --ink: #1C2631; --muted: #4C5966;
+  --dark: #1C2631; --surface: #2A3846; --grey: #C2CDD8; --cloud: #E5EAEF; }
+html[data-palette="contrast"] { --ice: #FFFFFF; --aqua: #FFE14D; --blue: #000000; --navy: #000000; --ink: #000000; --muted: #2B2B2B;
+  --dark: #000000; --surface: #262626; --grey: #E6E6E6; --cloud: #EDEDED; }
+
+/* Shared motion: things slide in softly */
+@keyframes enter { from { opacity: 0; transform: translateY(3vmin); } to { transform: none; } }

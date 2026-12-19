@@ -1,0 +1,12 @@
+/* ── All messages, newest first, with reply buttons ── */
+.sheet .items { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s5); }
+.sheet .item { background: var(--surface); border-radius: 4vmin; padding: var(--s5) var(--s6); }
+.sheet .item .from { color: var(--grey); font-size: 2.8vmin; }
+.sheet .item .text { font-size: 3.8vmin; margin-top: var(--s1); text-wrap: pretty; }
+.sheet .item.unread { background: var(--white); color: var(--ink); }
+.sheet .item.unread .from { color: var(--navy) !important; opacity: 0.8; }
+.sheet .item .replies { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+.sheet .item .replies .btn { height: 8vmin; padding: 0 var(--s6); font-size: 3vmin; }
+.sheet .item.unread .replies .btn { background: var(--navy); color: var(--white); }
+.sheet .item .sent { margin-top: var(--s4); font-size: 2.8vmin; color: var(--grey); }
+.sheet .item.unread .sent { color: var(--muted); }

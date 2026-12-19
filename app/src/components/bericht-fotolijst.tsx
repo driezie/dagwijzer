@@ -1,4 +1,4 @@
-// The message as oma sees it: a small copy of the photo frame's message screen (wit.html, .volbericht), in the
+// The message as oma sees it: a small copy of the photo frame's message screen (screen/components/message-screen.css), in the
 // frame's own colour theme. Under it what happened: read or not, and oma's answer.
 // While you type in the bar below (components/bericht-schrijven.tsx) it shows your draft instead, so you see
 // how it will look before you send it.
@@ -16,7 +16,7 @@ import { geleden, uur } from '@/lib/format';
 import { useProfiel } from '@/lib/profiel';
 import type { Status } from '@/lib/types';
 
-// The frame's colour themes (wit.html, html[data-kleur]): the screen, its light accent, the soft grey, the ink.
+// The frame's colour themes (screen/styles/tokens.css, html[data-palette]): the screen, its light accent, the soft grey, the ink.
 const THEMA: Record<string, { vlak: string; accent: string; grijs: string; inkt: string }> = {
   zee: { vlak: '#0E3550', accent: '#B6F0F3', grijs: '#9CC0D2', inkt: '#0E3550' },
   zand: { vlak: '#3A2414', accent: '#F3DDBB', grijs: '#E3CDB2', inkt: '#3A2414' },

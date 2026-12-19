@@ -1,0 +1,21 @@
+/* ── Middle: a narrow column with the days of the week (concept, feedback 16 December 2026) ── */
+.day-column { display: flex; flex-direction: column; width: 13vmin; padding: 0; gap: 0; background: var(--surface); min-height: 0;
+              overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: none;
+              scroll-snap-type: y mandatory; }  /* let go and it settles on a whole week */
+.day-column::-webkit-scrollbar { display: none; }
+/* One week fills the column exactly: a label on top, then Monday to Sunday */
+.week-block { box-sizing: border-box; flex: 0 0 100%; height: 100%; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; }
+.week-number { flex: none; height: 6vmin; display: grid; place-items: center; background: var(--white); color: var(--ink);
+               font-size: 2.4vmin; font-weight: 600; letter-spacing: 0.02em; }
+.day-column button { flex: 1 1 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+                     border-radius: 0; background: transparent; color: var(--white); line-height: 1.1; }  /* square, edge to edge (Jelte) */
+.day-column .day-button b { font-size: 3.4vmin; font-weight: 600; }
+.day-column .day-button small { font-size: 2.4vmin; color: var(--grey); font-variant-numeric: tabular-nums; }
+.day-column .day-button.past { opacity: 0.55; }
+/* Today, when another day is shown: the background of the agenda, so it reads as one with the list */
+.day-column .day-button.today { background: var(--dark); }
+.day-column .day-button.today b { color: var(--aqua); }
+.day-column .day-button[aria-pressed="true"] { background: var(--white); color: var(--ink); opacity: 1; }
+.day-column .day-button[aria-pressed="true"] b { color: var(--ink); }
+.day-column .day-button[aria-pressed="true"] small { color: var(--muted); }
+.day-column .day-button:active { transform: scale(0.96); }

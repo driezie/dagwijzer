@@ -1,0 +1,19 @@
+/* ── Who the screen belongs to: the profile button top right, the avatar, and the pill with the unread counter ── */
+.pill { display: flex; align-items: center; gap: var(--s3); min-height: calc(44px + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); padding: 0 var(--s6);
+        border-radius: 99999px; background: var(--surface); color: var(--white); font-size: 2.8vmin; }
+.pill svg { width: 3.4vmin; height: 3.4vmin; }
+.pill.unread { background: var(--white); color: var(--ink); }
+.counter { min-width: 3.6vmin; height: 3.6vmin; padding: 0 var(--s2); border-radius: 1.8vmin; background: var(--navy); color: var(--white);
+           font-size: 2.2vmin; display: grid; place-items: center; }
+.counter[hidden] { display: none; }
+.avatar { width: calc(7.5vmin + 2 * var(--s2)); height: calc(7.5vmin + 2 * var(--s2)); min-width: calc(44px + 2 * var(--s2)); min-height: calc(44px + 2 * var(--s2)); flex: none; border-radius: 50%;  /* same height as Berichten */
+          background: var(--aqua); color: var(--navy); font-size: 3.2vmin; font-weight: 700; display: grid; place-items: center; flex: none;
+          background-size: cover; background-position: center; overflow: hidden; }
+.avatar.has-photo { color: transparent; }
+/* Unread message: a white ring around the profile button, since the messages sit behind it now */
+.profile-button.unread .avatar { outline: 0.6vmin solid var(--white); outline-offset: 0.3vmin; }
+.profile-button { display: flex; align-items: center; gap: var(--s4); flex: none; padding: var(--s1) var(--s1) var(--s1) var(--s6); border-radius: 99999px;
+                  background: var(--surface); color: var(--white); }
+.profile-button .avatar { width: 10vmin; height: 10vmin; min-width: 56px; min-height: 56px; }
+.profile-button .name { font-size: 3.6vmin; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; max-width: 24vmin; overflow: hidden; text-overflow: ellipsis; }
+.profile-button:active { transform: scale(0.98); }

@@ -1,6 +1,6 @@
 // Crop and move a photo before it goes to the screens (wish of Jelte, 17 December 2026). After choosing or
 // taking photos, the app shows each one the way a screen will show it (app/uitsnede.tsx): the photo frame is a
-// landscape screen of 1280 x 800 that shows every photo whole on black (wit.html, `.dia img { object-fit: contain }`),
+// landscape screen of 1280 x 800 that shows every photo whole on black (screen/components/slideshow.css, `.slideshow .photo { object-fit: contain }`),
 // oma's photo is round. What you see is what is sent: the app crops the photo to exactly that part and makes the
 // usual JPEG of it. The hub and the screens stay as they are; they only get a photo that is already cropped.
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
