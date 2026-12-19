@@ -35,7 +35,7 @@ const WeatherCard = (() => {
     drawnKey = key;
     $('weatherIcon').innerHTML = icon(weather.type, night);
     $('weatherTemp').textContent = `${weather.temp}°`;
-    $('weatherText').textContent = `Buiten · ${weather.label}`;
+    $('weatherText').textContent = weather.label;
   }
   return { draw };
 })();

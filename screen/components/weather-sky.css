@@ -1,11 +1,14 @@
 /* ── Weather as a calm moving sky behind the left panel ── */
 .left-panel > .sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.sky-sun { position: absolute; top: -16vmin; right: -16vmin; width: 52vmin; height: 52vmin; border-radius: 50%;
-           background: radial-gradient(circle, rgba(249,212,107,.95) 0 24%, rgba(249,212,107,.4) 44%, rgba(249,212,107,0) 70%);
+.sky-sun { position: absolute; top: -14vmin; right: -14vmin; width: 40vmin; height: 40vmin;
            animation: sun-breathe 9s ease-in-out infinite alternate; will-change: transform; }
+.sky-sun-disc { fill: var(--yellow); }
+.sky-sun-rays { fill: none; stroke: var(--yellow); stroke-width: 6; stroke-linecap: round; }
 @keyframes sun-breathe { from { transform: scale(.96); } to { transform: scale(1.04); } }
-.sky-cloud { position: absolute; fill: var(--cloud); animation: cloud-drift 70s ease-in-out infinite alternate; will-change: transform; }
-.sky-cloud.dark { fill: rgba(14,53,80,.16); }
+/* Clouds: navy with the opacity on the whole cloud, light enough to stay calm, dark enough to read as clouds
+   on the light panel (the panel's own --cloud colour made them nearly invisible). A storm cloud is darker. */
+.sky-cloud { position: absolute; fill: var(--navy); opacity: .1; animation: cloud-drift 70s ease-in-out infinite alternate; will-change: transform; }
+.sky-cloud.dark { opacity: .2; }
 @keyframes cloud-drift { from { transform: translateX(-6%); } to { transform: translateX(16%); } }
 @keyframes fall { to { transform: translateY(110vh); } }
 .sky-flake { position: absolute; top: -3vmin; width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(111,221,214,.45);

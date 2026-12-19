@@ -34,5 +34,5 @@
 .row.now .title { font-size: 4.6vmin; font-weight: 700; letter-spacing: -0.02em; }
 /* The activity of now also says when it ends: the start time, a short line under it, and the end time */
 .row.now .time-range { display: flex; flex-direction: column; align-items: center; justify-self: start; line-height: 1; }
-.time-range .time-divider { display: block; width: 4.4vmin; height: .6vmin; margin: var(--s2) 0; border-radius: 99px; background: currentColor; opacity: .25; }
+.time-range .time-divider { display: block; width: 6.4vmin; height: .4vmin; margin: var(--s2) 0; border-radius: 99px; background: var(--dark); opacity: .5; }  /* the colour of the right side, at half strength */
 .time-range .time-end { font-size: 3.2vmin; font-weight: 700; color: var(--muted); }
