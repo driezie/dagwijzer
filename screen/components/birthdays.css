@@ -1,0 +1,23 @@
+/* ── Upcoming birthday, top left: one line, tap for details ── */
+.birthday-badge { position: absolute; top: var(--margin); left: var(--margin); display: flex; align-items: center; gap: var(--s3); min-height: 44px;
+                  background: var(--navy); color: var(--white); border-radius: 99px; padding: var(--s2) var(--s4) var(--s2) var(--s2);
+                  max-width: calc(100% - 6vmin); font-size: 2.8vmin; font-weight: 600; letter-spacing: -0.01em; text-align: left; }
+.birthday-badge[hidden] { display: none; }
+.birthday-badge img { width: 6vmin; height: 6vmin; flex: none; border-radius: 50%; background: var(--white); padding: var(--s1); }
+.birthday-badge img.face { padding: 0; object-fit: cover; background: none; }
+.birthday-badge .chevron { width: 2vmin; height: 2vmin; color: var(--aqua); flex: none; }
+.birthday-badge.today { background: var(--aqua); color: var(--navy); }
+.birthday-badge.today .chevron { color: var(--navy); }
+
+/* ── Birthday sheet: the person's photo (or the birthday picture) and when ── */
+.birthday-card { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s8); min-height: 0; }
+.birthday-card .portrait { width: 30vmin; height: 30vmin; flex: none; }
+.birthday-card .portrait.face { width: 52vmin; height: 52vmin; border-radius: 4vmin; object-fit: cover; }
+.birthday-card .text { flex: 1; max-width: 90vmin; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s4); }
+.birthday-card .headline { font-size: 8vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+.birthday-card .date { font-size: 4.4vmin; color: var(--grey); }
+.birthday-card.switching .portrait, .birthday-card.switching .text > * { animation: enter 360ms cubic-bezier(.2,.8,.2,1) both; }
+.birthday-card.switching .text > :nth-child(2) { animation-delay: 40ms; }
+.birthday-card.switching .text > :nth-child(n+3) { animation-delay: 80ms; }
+.birthday-card .when[hidden] { display: none; }
+.birthday-card .when { font-size: 3.4vmin; font-weight: 600; color: var(--navy); background: var(--aqua); border-radius: 99px; padding: var(--s3) var(--s6); }

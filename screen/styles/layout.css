@@ -1,0 +1,23 @@
+/* Page layout: the light left panel (clock-panel.css), the day column in the middle (day-column.css)
+   and the dark right panel with the toolbar and the agenda. */
+body {
+  background: var(--dark); color: var(--ink);
+  font: 500 3vmin/1.35 'Figtree', system-ui, sans-serif;
+  display: grid; grid-template-columns: 40fr auto 60fr; overflow: hidden;
+  user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; border: 0; cursor: pointer; }
+
+/* ── Right: toolbar, the family's message and the agenda ── */
+.right-panel { color: var(--white); display: flex; flex-direction: column; min-height: 0; padding: var(--margin) var(--margin) 0; }
+.toolbar { display: flex; align-items: center; gap: var(--s4); }
+.spacer { flex: 1; }
+
+/* A new colour choice fades in instead of jumping (not with reduced motion or on slow hardware: html.dw-rustig) */
+body, .left-panel, .right-panel, .row, .message-card, .day-row, .btn, .sheet { transition: background-color 400ms ease, color 400ms ease; }
+html.dw-rustig body, html.dw-rustig .left-panel, html.dw-rustig .right-panel, html.dw-rustig .row, html.dw-rustig .message-card,
+html.dw-rustig .day-row, html.dw-rustig .btn, html.dw-rustig .sheet { transition: none; }
+@media (prefers-reduced-motion: reduce) { body, .left-panel, .right-panel, .row, .message-card, .day-row, .btn, .sheet { transition: none; } }
+
+/* Large letters (a profile setting) */
+html.large-text .agenda, html.large-text .sheet .items, html.large-text .sheet .day-items { zoom: 1.18; }

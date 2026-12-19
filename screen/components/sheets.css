@@ -1,0 +1,6 @@
+/* Sheets (messages, profile, a day, birthdays, pairing, maintenance): fill the screen */
+.sheet { position: fixed; inset: 0; background: var(--dark); color: var(--white); display: flex; flex-direction: column; padding: var(--margin); gap: var(--s5); z-index: 10; }
+.sheet[hidden] { display: none; }
+.sheet header { display: flex; align-items: center; gap: var(--s5); }
+.sheet h2 { flex: 1; font-size: 6vmin; font-weight: 700; letter-spacing: -0.03em; }
+.sheet .empty { color: var(--grey); font-size: 3.6vmin; }

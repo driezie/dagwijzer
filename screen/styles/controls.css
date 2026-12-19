@@ -1,0 +1,30 @@
+/* Controls used by several components: buttons, the big picture buttons, a row of two buttons and a confirm box */
+.btn { min-height: 44px; height: 9vmin; padding: 0 var(--s7); border-radius: 4.5vmin; background: var(--white); color: var(--ink); font-size: 3vmin; flex: none; }
+.btn.secondary { background: var(--surface); color: var(--white); }
+.btn:disabled { opacity: 0.35; }
+
+/* Two buttons side by side under a list (week navigation, previous and next birthday) */
+.nav-row { display: flex; gap: var(--s4); margin-top: var(--s2); }
+.nav-row .btn { flex: 1; }
+.nav-row .btn[hidden] { display: none; }
+
+/* Oma's buttons: big, one thing each, picture + word */
+.big-button { display: flex; align-items: center; gap: var(--s5); width: 100%; min-height: 13vmin; padding: var(--s3) var(--s6);
+              border-radius: 4vmin; background: var(--white); color: var(--ink); text-align: left; flex: none; }
+.big-button .picture { width: 10vmin; height: 10vmin; flex: none; object-fit: contain; }
+.big-button svg.picture { width: 8vmin; height: 8vmin; margin: 0 var(--s1); color: var(--blue); }
+.big-button span { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.big-button b { font-size: 4.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.big-button small { font-size: 2.8vmin; color: var(--muted); text-wrap: pretty; }
+.big-button small:empty { display: none; }
+.big-button[hidden] { display: none; }
+
+/* A white question box in the middle of the screen (hide an appointment, remove a photo) */
+.confirm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80vw, 90vmin); background: var(--white); color: var(--ink);
+           border-radius: 4vmin; padding: var(--s6); text-align: center; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.35); }
+.confirm h2 { font-size: 4.4vmin; line-height: 1.2; text-wrap: balance; }
+.confirm p { font-size: 3vmin; margin-top: var(--s2); color: var(--ink); opacity: .75; text-wrap: pretty; }
+.confirm .actions { display: flex; gap: var(--s4); justify-content: center; margin-top: var(--s6); padding: var(--s3) var(--s5); }
+.confirm .btn { border: 0.4vmin solid var(--ink); }
+.confirm .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.confirm .btn.danger { background: #A3231A; border-color: #A3231A; color: #fff; }

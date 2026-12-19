@@ -13,7 +13,7 @@ name: Kiosk publiceren
 on:
   push:
     branches: [main]
-    paths: ['dagritme.html', 'wit.html', 'img/**', 'shared/**', 'kiosk/**', '.github/workflows/kiosk.yml']
+    paths: ['dagritme.html', 'wit.html', 'screen/**', 'img/**', 'shared/**', 'kiosk/**', '.github/workflows/kiosk.yml']
   workflow_dispatch:
     inputs:
       app:

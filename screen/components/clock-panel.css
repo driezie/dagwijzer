@@ -1,0 +1,16 @@
+/* ── Left: the day and the time, on a light panel with the weather sky behind it ── */
+.left-panel { background: var(--ice); position: relative; overflow: hidden;
+              display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--margin); padding-top: calc(var(--s8) + var(--s7)); }
+.left-panel > * { position: relative; }
+.left-panel > :not(.sky) { z-index: 1; }
+#clock { width: 26vmin; height: 26vmin; }
+/* The analogue clock is drawn by shared/dagwijzer.js (DW.analogeKlok), with its own k-* classes */
+#clock .k-rand { fill: var(--white); stroke: var(--aqua); stroke-width: 6; }
+#clock .k-min, #clock .k-cijfer { display: none; }
+#clock .k-uur { stroke: var(--navy); stroke-opacity: 0.22; stroke-width: 4; stroke-linecap: round; }
+#clock .k-uurwijzer { stroke: var(--ink); stroke-width: 9; stroke-linecap: round; }
+#clock .k-minwijzer { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+#clock .k-as { fill: var(--ink); }
+#dayName { font-size: 8.4vmin; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-top: var(--s6); }
+#date { font-size: 5.6vmin; font-weight: 600; letter-spacing: -0.02em; color: var(--muted); margin-top: var(--s3); }  /* day and month only, larger (feedback 16 December 2026) */
+#time { font-size: 15vmin; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-top: var(--s5); font-variant-numeric: tabular-nums; }

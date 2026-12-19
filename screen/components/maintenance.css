@@ -1,0 +1,7 @@
+/* ── Maintenance sheet (hold the clock 5 s): wifi, Android settings, reload, and the state of the connection ── */
+.maintenance { flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: var(--s3); min-height: 0; }
+.maintenance-buttons { display: flex; flex-direction: column; gap: var(--s2); }
+.maintenance-buttons .big-button { flex: 1; }
+.maintenance-info { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s3); align-content: start; font-size: 3vmin; color: var(--white); }
+.maintenance-info dt { font-weight: 600; color: var(--muted); }
+.maintenance-info dd { margin: 0; text-wrap: pretty; }

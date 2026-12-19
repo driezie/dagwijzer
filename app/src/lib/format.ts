@@ -1,6 +1,6 @@
 const tz = 'Europe/Amsterdam';
 
-/** The way the photo frame's slideshow says when it is: "Woensdag middag" (wit.html, diaTijd; parts of the day as in shared/dagwijzer.js). */
+/** The way the photo frame's slideshow says when it is: "Woensdag middag" (screen/components/slideshow.js, drawClock; parts of the day as in shared/dagwijzer.js). */
 export function dagEnDagdeel(t: number) {
   const dag = new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'long' }).format(new Date(t));
   const h = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));

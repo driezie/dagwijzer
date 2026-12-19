@@ -27,7 +27,7 @@ export type KaderGreep = {
   deel: () => Deel | null;
 };
 
-/** The text the slideshow shows over a photo (wit.html, diaVerhaal), already worded. */
+/** The text the slideshow shows over a photo (screen/components/slideshow.js, caption), already worded. */
 export type DiaTekst = { tijd: string; dag: string; titel?: string; beschrijving?: string; van?: string; jarig?: boolean };
 
 /** The size of the window in the preview: the photo frame is 16:10, oma's photo square (shown round). */

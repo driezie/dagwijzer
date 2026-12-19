@@ -1,6 +1,6 @@
 // An own photo per birthday, chosen in the app. Birthdays come from the calendar: a title with "verjaardag"
 // or "jarig", or a name with an age or birth year in brackets ("Maritza Cost (73)", "Sam (2013)"), read the
-// same way as the screen does (wit.html, verjaardagen()). A photo belongs to the person's name, not to one
+// same way as the screen does (screen/components/birthdays.js, Birthdays.list). A photo belongs to the person's name, not to one
 // appointment, so it comes back every year until someone replaces or removes it. One photo per person.
 // Like the slideshow, the app makes each photo a JPEG of at most 1600 px before sending.
 import fs from 'node:fs';
@@ -63,7 +63,7 @@ export function birthdaysForApp(h) {
 export const birthdaysForScreens = (h) => ({ fotos: h.state.birthdayPhotos.map((p) => ({ sleutel: p.key, naam: p.name, id: p.id })) });
 
 function birthdaysChanged(h) {
-  queueForFrames(h, 'verjaardagen');  // the frame fetches the list again (wit.html, laadJarigFotos)
+  queueForFrames(h, 'verjaardagen');  // the frame fetches the list again (screen/components/birthdays.js)
   h.save(); h.changed(Part.BIRTHDAYS, Part.COMMANDS);
 }
 

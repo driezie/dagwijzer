@@ -8,7 +8,7 @@ import { C, Radius, Space, stijlen } from '@/constants/theme';
 import { hub, opdracht, useHub } from '@/lib/api';
 import type { Status } from '@/lib/types';
 
-// The screen's own colours (wit.html, KLEUREN): light side and dark side of the screen.
+// The screen's own colours (screen/components/theme.js, PALETTES): light side and dark side of the screen.
 const KLEUREN = [
   { id: 'zee', naam: 'Zee', links: '#F3FBFC', rechts: '#0E3550' },
   { id: 'zand', naam: 'Zand', links: '#FBF5EA', rechts: '#3A2414' },

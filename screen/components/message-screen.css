@@ -1,0 +1,21 @@
+/* ── Fullscreen message ── */
+.message-screen { position: fixed; inset: 0; z-index: 20; background: var(--navy); color: var(--white);
+                  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--margin); gap: var(--s5); }
+.message-screen[hidden] { display: none; }
+/* A new message comes onto the whole screen at night too (white on dark navy, readable on a dimmed screen); only sound and light stay off */
+.message-screen .label { position: absolute; top: var(--margin); left: var(--margin); display: flex; align-items: center; gap: var(--s3); font-size: 3vmin; color: var(--aqua); }
+.message-screen .label svg { width: 3.4vmin; height: 3.4vmin; }
+.message-screen .sender { width: 18vmin; height: 18vmin; border-radius: 50%; background: var(--aqua); color: var(--navy);
+                          display: grid; place-items: center; font-size: 8vmin; font-weight: 700; }
+.message-screen .from { font-size: 3.2vmin; color: var(--grey); }
+.message-screen .text { font-size: 6.4vmin; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; max-width: 80vw; text-wrap: balance; }
+.message-screen .replies { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4); margin-top: var(--s4); }
+.message-screen .replies .btn { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; }
+.message-screen .read-button[hidden] { display: none; }
+.message-screen .read-button { height: 11vmin; padding: 0 var(--s7); font-size: 3.6vmin; font-weight: 600; background: var(--aqua); color: var(--navy); }
+.message-screen .later { background: transparent; color: var(--grey); height: 9vmin; font-size: 3vmin; }
+.message-screen .answered { font-size: 4vmin; color: var(--aqua); }
+.message-screen.entering > * { animation: enter 420ms cubic-bezier(.2,.8,.2,1) both; }
+.message-screen.entering > :nth-child(3) { animation-delay: 60ms; }
+.message-screen.entering > :nth-child(4) { animation-delay: 120ms; }
+.message-screen.entering > :nth-child(n+5) { animation-delay: 180ms; }

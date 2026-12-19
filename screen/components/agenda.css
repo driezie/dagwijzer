@@ -1,0 +1,38 @@
+/* ── The agenda on the right: a heading and one row per moment (time, picture, title) ── */
+.agenda { flex: 1; overflow-y: auto; padding: var(--s5) 0 var(--s7); display: flex; flex-direction: column; gap: var(--s2); scrollbar-width: none; }
+.agenda::-webkit-scrollbar { display: none; }
+.heading { color: var(--grey); font-size: 2.8vmin; margin: var(--s3) 0 var(--s1); }
+/* The list slides in softly after switching */
+.agenda.switching > * { animation: enter 360ms cubic-bezier(.2,.8,.2,1) both; }
+.agenda.switching > *:nth-child(2) { animation-delay: 40ms; }
+.agenda.switching > *:nth-child(3) { animation-delay: 80ms; }
+.agenda.switching > *:nth-child(n+4) { animation-delay: 120ms; }
+.agenda.switching .week > * { animation: enter 360ms cubic-bezier(.2,.8,.2,1) both; }
+.agenda.switching .week > *:nth-child(2) { animation-delay: 40ms; }
+.agenda.switching .week > *:nth-child(3) { animation-delay: 80ms; }
+.agenda.switching .week > *:nth-child(n+4) { animation-delay: 120ms; }
+@media (prefers-reduced-motion: reduce) { .agenda.switching > *, .agenda.switching .week > * { animation: none; } }
+
+.row { display: grid; grid-template-columns: 11vmin 7vmin 1fr; align-items: center; gap: var(--s5); padding: var(--s3) var(--s5); border-radius: 4vmin; }
+.row .time { color: var(--grey); font-size: 3vmin; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* "hele dag" as a small white tag next to the picture, on one line */
+.row .time.all-day { justify-self: start; white-space: nowrap; font-size: 2.2vmin; font-weight: 600; line-height: 1;
+                     color: var(--ink); background: var(--white); border-radius: 99px; padding: var(--s2) var(--s3); }
+.row .icon { width: 7vmin; height: 7vmin; display: grid; place-items: center; font-size: 4.4vmin; }
+.row .icon img { width: 100%; height: 100%; object-fit: contain; }
+/* The whole title, over as many lines as it needs: never cut off with "..." (Jelte, 17 December 2026) */
+.row .title { font-size: 3.6vmin; line-height: 1.2; min-width: 0; overflow-wrap: break-word; text-wrap: pretty; }
+/* Place and description of an appointment keep their own lines */
+.row .hint { color: var(--muted); font-size: 2.8vmin; line-height: 1.3; white-space: pre-line; overflow-wrap: break-word; text-wrap: pretty; }
+.agenda .row .hint { color: var(--grey); }  /* on the dark list the soft colour was only about 2:1: now as clear as the times */
+.row.done { opacity: 0.4; }
+/* The moment of now: white, bigger. On white the secondary text stays navy, for contrast */
+.row.now .hint { color: var(--navy) !important; opacity: 0.8; }
+.row.now { background: var(--white); color: var(--ink); padding: var(--s5); margin: var(--s2) 0; grid-template-columns: 11vmin 11vmin 1fr; }
+.row.now .time { color: var(--ink); font-size: 4vmin; font-weight: 700; }
+.row.now .icon { width: 11vmin; height: 11vmin; font-size: 7vmin; }
+.row.now .title { font-size: 4.6vmin; font-weight: 700; letter-spacing: -0.02em; }
+/* The activity of now also says when it ends: the start time, a short line under it, and the end time */
+.row.now .time-range { display: flex; flex-direction: column; align-items: center; justify-self: start; line-height: 1; }
+.time-range .time-divider { display: block; width: 4.4vmin; height: .6vmin; margin: var(--s2) 0; border-radius: 99px; background: currentColor; opacity: .25; }
+.time-range .time-end { font-size: 3.2vmin; font-weight: 700; color: var(--muted); }

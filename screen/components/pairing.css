@@ -1,0 +1,17 @@
+/* ── Pair a phone: the disc with the code, or the question of a phone nearby ── */
+.sheet .pairing { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s7); min-height: 0; }
+/* The pairing disc (shared/koppelbeeld.js, its own kb-* classes): the app reads the dots, the dark sheet around it is part of the code */
+.sheet .pairing .pair-disc { width: 64vmin; height: 64vmin; }
+.sheet .pairing .pair-disc .kb-schijf { background: var(--cloud); }
+.sheet .pairing-text { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
+.sheet .pairing-text .explanation { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
+.sheet .pairing-text .code { font-size: 9vmin; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.sheet .pairing-text .validity { font-size: 3vmin; color: var(--grey); min-height: 1.4em; }
+.sheet .pairing-text .btn { height: 10vmin; padding: 0 var(--s7); font-size: 3.4vmin; font-weight: 600; }
+.sheet .pairing-text .btn[hidden], .sheet .pairing-text [hidden] { display: none; }
+/* A phone nearby asks to pair (same wifi): a plain question with two big answers */
+.sheet .pair-request { display: flex; flex-direction: column; gap: var(--s5); align-items: flex-start; }
+.sheet .pair-request .question { font-size: 6vmin; font-weight: 700; line-height: 1.2; text-wrap: balance; max-width: 18ch; }
+.sheet .pair-request .explanation { font-size: 3.6vmin; line-height: 1.35; text-wrap: pretty; max-width: 34ch; }
+.sheet .pair-request .answers { display: flex; gap: var(--s4); }
+.sheet .pair-request .btn { height: 12vmin; min-width: 24vmin; padding: 0 var(--s7); font-size: 4vmin; font-weight: 700; }

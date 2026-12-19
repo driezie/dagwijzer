@@ -157,12 +157,12 @@ try {
   // ── The frame page ──
   tekst = await bekijk('wit.html?tijd=10:30', 'wit', async (page) => {
     // The pairing sheet (a disc with the code since the Apple-style pairing): a javascript: link is refused, never put in the page
-    await page.evaluate(() => nieuweKoppelcode());
+    await page.evaluate(() => Pairing.newCode());
     await page.waitForTimeout(500);
     const html = await page.evaluate(() => document.body.innerHTML);
     check('wit: javascript-link van de hub komt niet in de pagina', !/javascript:/i.test(html));
     // Only photos with a plain id are kept
-    const ids = await page.evaluate(() => fotos.map((f) => f.id));
+    const ids = await page.evaluate(() => Photos.list().map((f) => f.id));
     check('wit: alleen foto met een gewoon id', ids.length === 1 && ids[0] === 'abc123', JSON.stringify(ids));
     // The hub key only goes to the hub itself
     const weg = await page.evaluate(() => DW.hubFetch('https://example.org/api').then(() => 'verstuurd', () => 'tegengehouden'));
